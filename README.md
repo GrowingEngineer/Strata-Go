@@ -127,6 +127,7 @@ platform/
 ├── schema/                  # mysql_schema.sql (single DDL source for 9 databases / 62 tables), increments, seed_dev.sql
 ├── deploy/                  # docker-compose.yml, .env, mysql/init, clickhouse, monitoring, certs
 ├── docs/                    # architecture design, phase plan, naming conventions, prototype
+├── backup/                  # business-data snapshots (see backup/README.md)
 ├── web/                     # front-end project (see web/README.md)
 └── platform-data/           # local Docker middleware data directory (runtime data, do not commit)
 ```

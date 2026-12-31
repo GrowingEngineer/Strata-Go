@@ -127,6 +127,7 @@ platform/
 ├── schema/                  # mysql_schema.sql（9 库 62 表唯一 DDL 来源）、增量脚本、seed_dev.sql
 ├── deploy/                  # docker-compose.yml、.env、mysql/init、clickhouse、monitoring、certs
 ├── docs/                    # 架构说明书、阶段计划、命名口径、prototype 静态原型
+├── backup/                  # 业务数据备份快照（说明见 backup/README.zh.md）
 ├── web/                     # 前端工程（独立文档见 web/README.zh.md）
 └── platform-data/           # 本机 Docker 中间件数据目录（属运行时数据，勿提交）
 ```
