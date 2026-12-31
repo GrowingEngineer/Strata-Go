@@ -1,2 +1,2 @@
 # Strata-Go
-流程引擎驱动、十个业务域合一的平台，核心是「组织权限、流程编排、多业务域、消息与数据」
+A platform driven by a process engine and integrating ten business domains, with the core of "organizing permissions, process orchestration, multiple business domains, messages and data"
