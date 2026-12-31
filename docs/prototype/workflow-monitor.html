@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流程实例监控 · 流程中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .filter-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .filter-row .fld { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-3); }
+  .filter-row .fld input, .filter-row .fld select { height: 32px; }
+  .tb td .pi { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--primary); cursor: pointer; }
+  .tb tr.sel td { background: #F5F8FF; }
+  .tb tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+  .row-acts { display: flex; gap: 10px; }
+  .row-acts a { font-size: 12.5px; color: var(--primary); }
+  .row-acts a.mute { color: var(--text-3); }
+  .row-acts a:hover { text-decoration: underline; }
+  .stay.warn { color: var(--danger); font-weight: 600; }
+  .stay.mid { color: var(--warning); font-weight: 600; }
+  .cnt { font-size: 11px; color: var(--text-3); margin-left: 4px; }
+  .gantt-mini { display: flex; align-items: center; gap: 6px; }
+  .gbar { height: 6px; border-radius: 3px; background: #EAF0FF; flex: 1; position: relative; overflow: hidden; }
+  .gbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--primary); border-radius: 3px; }
+  .gbar i.warn { background: var(--danger); }
+  .snap-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .snap-row:last-child { border-bottom: none; }
+  .snap-row .k { color: var(--text-3); flex: 0 0 88px; }
+  .snap-row .v { color: var(--text-1); text-align: right; flex: 1; }
+  .ops { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ops .btn { flex: 1 1 45%; justify-content: center; }
+  .legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--text-3); align-items: center; flex-wrap: wrap; }
+  .legend span i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .legend .l-done i { background: var(--success); }
+  .legend .l-cur i { background: var(--primary); }
+  .legend .l-wait i { background: var(--text-4); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item active" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">集团 · 信息技术部</div>
+        <div class="org-card-s">数据权限：ALL（全组织）</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        流程中心 <span class="sep">/</span> 运行监控 <span class="sep">/</span> <b>流程实例监控</b>
+        <span class="proto-tag">原型 - 流程实例监控</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option selected>集团</option>
+          <option>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">赵</div>
+          <div>
+            <div class="user-name">赵鹏</div>
+            <div class="user-org">流程管理员</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">流程实例监控</div>
+          <div class="page-desc">实时查看在途实例所在节点、当前处理人与停留时长，支持催办、转办、挂起与终止；点击实例可查看完整审批记录与表单快照。</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" onclick="toast('已导出在途实例清单（原型演示）')">导出</button>
+          <a class="btn" href="workflow-list.html">流程定义</a>
+          <button class="btn btn-primary" onclick="toast('已刷新在途实例（原型演示）')">刷新数据</button>
+        </div>
+      </div>
+
+      <div class="grid g4">
+        <div class="stat blue">
+          <div class="stat-label">在途实例</div>
+          <div class="stat-value">128<span class="stat-unit">个</span></div>
+          <div class="stat-sub">较昨日 <b>+9</b></div>
+        </div>
+        <div class="stat green">
+          <div class="stat-label">今日新增 / 完成</div>
+          <div class="stat-value">46<span class="stat-unit">/ 38</span></div>
+          <div class="stat-sub">完成率 82.6%</div>
+        </div>
+        <div class="stat orange">
+          <div class="stat-label">待认领节点</div>
+          <div class="stat-value">7<span class="stat-unit">个</span></div>
+          <div class="stat-sub">采购总监 / 法务审核岗</div>
+        </div>
+        <div class="stat red">
+          <div class="stat-label">超时实例</div>
+          <div class="stat-value">6<span class="stat-unit">个</span></div>
+          <div class="stat-sub">已自动催办 4 次</div>
+        </div>
+      </div>
+
+      <div class="card mt16">
+        <div class="card-hd">
+          <div class="tabs">
+            <div class="tab active">全部在途 <span class="cnt">128</span></div>
+            <div class="tab">审批中 <span class="cnt">115</span></div>
+            <div class="tab">待认领 <span class="cnt">7</span></div>
+            <div class="tab">超时 <span class="cnt">6</span></div>
+            <div class="tab">挂起 <span class="cnt">0</span></div>
+          </div>
+          <div class="card-extra">数据更新时间 12-04 11:36</div>
+        </div>
+        <div class="card-bd">
+          <div class="filter-row" style="margin-bottom:14px">
+            <div class="fld">流程
+              <select class="select" style="width:180px">
+                <option>全部流程</option>
+                <option>请假申请 oa_leave</option>
+                <option>费用报销单 fin_expense_report</option>
+                <option>付款申请 fin_payment</option>
+                <option>采购申请 oa_purchase</option>
+                <option>合同评审 fin_contract_review</option>
+              </select>
+            </div>
+            <div class="fld">发起人
+              <input class="input" style="width:140px" placeholder="姓名 / 工号">
+            </div>
+            <div class="fld">发起时间
+              <input class="input" style="width:130px" value="2026-12-01">
+              <span>至</span>
+              <input class="input" style="width:130px" value="2026-12-04">
+            </div>
+            <div class="fld">当前处理人
+              <input class="input" style="width:130px" placeholder="姓名">
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="toast('已按条件查询（原型演示）')">查询</button>
+            <button class="btn btn-sm" onclick="toast('筛选条件已重置')">重置</button>
+          </div>
+
+          <table class="tb">
+            <thead>
+              <tr>
+                <th style="width:170px">实例编号</th>
+                <th>流程 / 标题</th>
+                <th style="width:120px">发起人</th>
+                <th style="width:120px">发起时间</th>
+                <th style="width:150px">当前节点</th>
+                <th style="width:120px">当前处理人</th>
+                <th style="width:110px">停留时长</th>
+                <th style="width:96px">状态</th>
+                <th style="width:150px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="sel" onclick="selectRow(this,'PI202612040031')">
+                <td><span class="pi">PI202612040031</span></td>
+                <td><b>请假申请</b><div class="sub">张敏 · 12 月年假 5 天（12-08 至 12-12）</div></td>
+                <td>张敏<div class="sub">财务部</div></td>
+                <td>12-04 09:12</td>
+                <td>分管副总审批<div class="sub">上级第 2 级</div></td>
+                <td>王建国</td>
+                <td><span class="stay">6.5h</span><div class="gbar" style="margin-top:4px"><i style="width:27%"></i></div></td>
+                <td><span class="badge b-blue">审批中</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已向王建国发送催办提醒（原型演示）')">催办</a>
+                    <a href="approval-detail.html">详情</a>
+                  </div>
+                </td>
+              </tr>
+              <tr onclick="selectRow(this,'PI202612040028')">
+                <td><span class="pi">PI202612040028</span></td>
+                <td><b>费用报销单</b><div class="sub">王磊 · 12 月华东出差报销 ¥8,642.00</div></td>
+                <td>王磊<div class="sub">销售部</div></td>
+                <td>12-04 08:40</td>
+                <td>财务经理审批<div class="sub">角色：财务经理</div></td>
+                <td>张敏</td>
+                <td><span class="stay warn">8.2h</span><div class="gbar" style="margin-top:4px"><i class="warn" style="width:68%"></i></div></td>
+                <td><span class="badge b-orange">超时</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已发送超时催办并抄送财务总监（原型演示）')">催办</a>
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('转办需选择接收人（原型演示）')" class="mute">转办</a>
+                  </div>
+                </td>
+              </tr>
+              <tr onclick="selectRow(this,'PI202612030117')">
+                <td><span class="pi">PI202612030117</span></td>
+                <td><b>付款申请</b><div class="sub">周婷 · 供应商 12 月货款第 2 批 ¥286,400.00</div></td>
+                <td>周婷<div class="sub">财务部</div></td>
+                <td>12-03 16:20</td>
+                <td>出纳付款<div class="sub">角色：出纳</div></td>
+                <td>陈洁</td>
+                <td><span class="stay mid">1.2h</span><div class="gbar" style="margin-top:4px"><i style="width:10%"></i></div></td>
+                <td><span class="badge b-blue">审批中</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已发送催办提醒（原型演示）')">催办</a>
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已打开实例详情（原型演示）')" class="mute">详情</a>
+                  </div>
+                </td>
+              </tr>
+              <tr onclick="selectRow(this,'PI202612030098')">
+                <td><span class="pi">PI202612030098</span></td>
+                <td><b>采购申请</b><div class="sub">刘洋 · 研发服务器采购（18 台）¥186,000.00</div></td>
+                <td>刘洋<div class="sub">信息技术部</div></td>
+                <td>12-03 14:05</td>
+                <td>采购总监审批<div class="sub">金额 &gt; 10 万分支</div></td>
+                <td><span class="badge b-orange">待认领</span></td>
+                <td><span class="stay warn">22.4h</span><div class="gbar" style="margin-top:4px"><i class="warn" style="width:92%"></i></div></td>
+                <td><span class="badge b-orange">超时</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已指定采购总监孙浩认领（原型演示）')">指派</a>
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已发送催办提醒（原型演示）')" class="mute">催办</a>
+                  </div>
+                </td>
+              </tr>
+              <tr onclick="selectRow(this,'PI202612030071')">
+                <td><span class="pi">PI202612030071</span></td>
+                <td><b>合同评审</b><div class="sub">郑浩 · 华东物流框架合同（年度 ¥1,240 万）</div></td>
+                <td>郑浩<div class="sub">经营管理部</div></td>
+                <td>12-03 10:30</td>
+                <td>法务 / 财务并行评审<div class="sub">会签 · 2 人</div></td>
+                <td>法务组（2 人）<div class="sub">已通过 1/2</div></td>
+                <td><span class="stay">30.1h</span><div class="gbar" style="margin-top:4px"><i style="width:45%"></i></div></td>
+                <td><span class="badge b-purple">会签中</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已催办未处理会签人（原型演示）')">催办</a>
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已加签法务顾问李楠（原型演示）')" class="mute">加签</a>
+                  </div>
+                </td>
+              </tr>
+              <tr onclick="selectRow(this,'PI202612020055')">
+                <td><span class="pi">PI202612020055</span></td>
+                <td><b>转正申请</b><div class="sub">何静 · 陈晨（研发工程师）试用期转正</div></td>
+                <td>何静<div class="sub">人力资源部</div></td>
+                <td>12-02 15:10</td>
+                <td>部门负责人审批<div class="sub">组织负责人</div></td>
+                <td>孙浩</td>
+                <td><span class="stay mid">44.4h</span><div class="gbar" style="margin-top:4px"><i class="warn" style="width:80%"></i></div></td>
+                <td><span class="badge b-blue">审批中</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已发送催办提醒（原型演示）')">催办</a>
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已打开实例详情（原型演示）')" class="mute">详情</a>
+                  </div>
+                </td>
+              </tr>
+              <tr onclick="selectRow(this,'PI202612040035')">
+                <td><span class="pi">PI202612040035</span></td>
+                <td><b>用章申请</b><div class="sub">吴敏 · 投标文件用章（公章 3 份）</div></td>
+                <td>吴敏<div class="sub">市场部</div></td>
+                <td>12-04 10:05</td>
+                <td>部门负责人审批<div class="sub">组织负责人</div></td>
+                <td>李伟</td>
+                <td><span class="stay mid">0.8h</span><div class="gbar" style="margin-top:4px"><i style="width:8%"></i></div></td>
+                <td><span class="badge b-blue">审批中</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已发送催办提醒（原型演示）')">催办</a>
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已打开实例详情（原型演示）')" class="mute">详情</a>
+                  </div>
+                </td>
+              </tr>
+              <tr onclick="selectRow(this,'PI202612010012')">
+                <td><span class="pi">PI202612010012</span></td>
+                <td><b>预算调整单</b><div class="sub">周婷 · 市场部 Q4 预算追加 ¥120,000.00</div></td>
+                <td>周婷<div class="sub">财务部</div></td>
+                <td>12-01 11:00</td>
+                <td>发起人重新提交<div class="sub">已驳回</div></td>
+                <td>周婷</td>
+                <td><span class="stay">2.1h</span><div class="gbar" style="margin-top:4px"><i style="width:16%"></i></div></td>
+                <td><span class="badge b-red">已驳回</span></td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('已查看驳回意见（原型演示）')">驳回意见</a>
+                    <a href="javascript:void(0)" onclick="event.stopPropagation();toast('终止实例需二次确认（原型演示）')" class="mute">终止</a>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cols-2-1 mt16">
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-title">流程跟踪 · PI202612040031</div>
+            <div class="legend">
+              <span class="l-done"><i></i>已完成</span>
+              <span class="l-cur"><i></i>处理中</span>
+              <span class="l-wait"><i></i>未开始</span>
+            </div>
+          </div>
+          <div class="card-bd">
+            <div class="alert" style="margin-bottom:18px">
+              <div class="alert-ico"><span>i</span></div>
+              <div>当前停留节点「分管副总审批」已等待 <b>6.5 小时</b>，未超出 24 小时时限；如超时将按节点策略自动转办至上级第 3 级。</div>
+            </div>
+            <div class="timeline">
+              <div class="tl-item done">
+                <div class="tl-dot"></div>
+                <div class="tl-time">2026-12-04 09:12</div>
+                <div class="tl-title">发起申请 · 张敏 <span class="badge b-green">已完成</span></div>
+                <div class="tl-desc">财务部 财务经理 · 提交请假申请 QA202612040001（实例 PI202612040031）</div>
+              </div>
+              <div class="tl-item done">
+                <div class="tl-dot"></div>
+                <div class="tl-time">2026-12-04 10:26</div>
+                <div class="tl-title">部门负责人审批 · 李伟 <span class="badge b-green">已通过</span></div>
+                <div class="tl-desc">财务部 副经理（解析规则：组织负责人 · ORG_LEADER）· 耗时 1 小时 14 分</div>
+                <div class="tl-opinion">工作已交接给陈晨，同意。注意 12 月结账节点，请提前完成凭证复核。</div>
+              </div>
+              <div class="tl-item done">
+                <div class="tl-dot"></div>
+                <div class="tl-time">2026-12-04 10:26</div>
+                <div class="tl-title">条件分支判定 <span class="badge b-green">已通过</span></div>
+                <div class="tl-desc">表达式 <code>#{form.leaveDays} &gt; 2</code> 成立（5.0 天）→ 进入「分管副总审批」支路</div>
+              </div>
+              <div class="tl-item current">
+                <div class="tl-dot"></div>
+                <div class="tl-time">待处理 · 已等待 6.5 小时</div>
+                <div class="tl-title">分管副总审批 · 王建国 <span class="badge b-blue">审批中</span></div>
+                <div class="tl-desc">当前处理人 · 上级第 2 级（SUPERIOR_N=2）· 已催办 1 次（11:05）</div>
+              </div>
+              <div class="tl-item">
+                <div class="tl-dot"></div>
+                <div class="tl-time">预计到达</div>
+                <div class="tl-title">并行网关 · 财务复核与人力资源备案 <span class="badge b-gray">未开始</span></div>
+                <div class="tl-desc">会签 · 财务复核岗 + HRBP 同时处理，全部通过后汇聚</div>
+              </div>
+              <div class="tl-item">
+                <div class="tl-dot"></div>
+                <div class="tl-time">预计到达</div>
+                <div class="tl-title">服务节点 · 通知与写回 OA <span class="badge b-gray">未开始</span></div>
+                <div class="tl-desc">发布事件 <code>oa.leave.approved</code>，回写请假单状态与考勤数据</div>
+              </div>
+              <div class="tl-item">
+                <div class="tl-dot"></div>
+                <div class="tl-time">—</div>
+                <div class="tl-title">审批完成 <span class="badge b-gray">未开始</span></div>
+                <div class="tl-desc">结束事件 · 流程实例归档，审批快照写入审计日志</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-hd"><div class="card-title">实例信息</div></div>
+            <div class="card-bd">
+              <div class="kv-grid">
+                <div class="kv"><div class="kv-k">实例编号</div><div class="kv-v">PI202612040031</div></div>
+                <div class="kv"><div class="kv-k">业务单号</div><div class="kv-v">QA202612040001</div></div>
+                <div class="kv"><div class="kv-k">流程定义</div><div class="kv-v">请假申请 oa_leave</div></div>
+                <div class="kv"><div class="kv-k">流程版本</div><div class="kv-v">v3.2（发起时快照）</div></div>
+                <div class="kv"><div class="kv-k">发起人</div><div class="kv-v">张敏 · 财务部</div></div>
+                <div class="kv"><div class="kv-k">发起时间</div><div class="kv-v">12-04 09:12</div></div>
+                <div class="kv"><div class="kv-k">当前节点</div><div class="kv-v">分管副总审批</div></div>
+                <div class="kv"><div class="kv-k">已流转</div><div class="kv-v">3 / 8 节点</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">表单快照</div>
+              <div class="card-extra">只读</div>
+            </div>
+            <div class="card-bd" style="padding:14px 20px">
+              <div class="snap-row"><span class="k">请假类型</span><span class="v">年假</span></div>
+              <div class="snap-row"><span class="k">请假区间</span><span class="v">12-08 09:00 ~ 12-12 18:00</span></div>
+              <div class="snap-row"><span class="k">请假天数</span><span class="v">5.0 天</span></div>
+              <div class="snap-row"><span class="k">工作交接人</span><span class="v">陈晨（财务部）</span></div>
+              <div class="snap-row"><span class="k">请假事由</span><span class="v">家中有事需返乡处理，期间月度凭证复核已交接。</span></div>
+              <div class="snap-row"><span class="k">附件</span><span class="v">交接说明.pdf</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">管理操作</div></div>
+            <div class="card-bd">
+              <div class="ops">
+                <button class="btn btn-sm" onclick="toast('已向当前处理人发送催办（原型演示）')">催办</button>
+                <button class="btn btn-sm" onclick="toast('转办需选择接收人（原型演示）')">转办</button>
+                <button class="btn btn-sm" onclick="toast('已加签指定审批人（原型演示）')">加签</button>
+                <button class="btn btn-sm" onclick="toast('实例已挂起，暂停超时计时（原型演示）')">挂起</button>
+                <button class="btn btn-sm" onclick="toast('已跳转到流程设计器查看定义（原型演示）')">查看定义</button>
+                <button class="btn btn-sm" onclick="toast('终止实例属高风险操作，需二次确认并填写原因（原型演示）')" style="color:var(--danger);border-color:#FFD5D5">终止</button>
+              </div>
+              <div class="hint-line" style="margin-top:12px">终止将撤销在途审批并回写业务单据为「已作废」，操作记录写入流程审计日志并通知发起人。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert mt16">
+        <div class="alert-ico"><span>i</span></div>
+        <div>
+          <b>监控口径：</b>停留时长按节点激活时间至当前计算，仅统计工作日 09:00–18:00（可在流程全局设置中调整）；超时判定依据节点「超时策略」阈值，超时实例自动催办并进入超时统计。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+  function selectRow(tr, id) {
+    var rows = document.querySelectorAll('.tb tbody tr');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.remove('sel');
+    tr.classList.add('sel');
+    toast('已切换跟踪实例：' + id + '（原型演示）');
+  }
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+</script>
+</body>
+</html>

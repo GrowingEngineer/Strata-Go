@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>统一登录 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { background: #fff; }
+  .login-wrap { display: flex; min-height: 100vh; }
+  .login-left {
+    position: relative;
+    flex: 0 0 54%;
+    background: linear-gradient(150deg, #101B36 0%, #1B3A7A 55%, #2F6BFF 100%);
+    color: #fff;
+    padding: 48px 64px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .login-left::before {
+    content: "";
+    position: absolute;
+    right: -160px; top: -120px;
+    width: 520px; height: 520px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: 0 0 0 80px rgba(255, 255, 255, .03), 0 0 0 160px rgba(255, 255, 255, .02);
+  }
+  .login-left::after {
+    content: "";
+    position: absolute;
+    left: -80px; bottom: -160px;
+    width: 360px; height: 360px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 194, 255, .28), transparent 65%);
+  }
+  .lg-brand { display: flex; align-items: center; gap: 12px; position: relative; z-index: 2; }
+  .lg-logo {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #4E8BFF, #00C2FF);
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 15px; letter-spacing: .5px;
+    box-shadow: 0 6px 18px rgba(0, 194, 255, .28);
+  }
+  .lg-brand h1 { font-size: 19px; font-weight: 600; letter-spacing: 1px; }
+  .lg-brand p { font-size: 11.5px; color: rgba(255, 255, 255, .6); letter-spacing: 2px; margin-top: 2px; }
+  .lg-hero { margin: auto 0; position: relative; z-index: 2; max-width: 520px; }
+  .lg-hero h2 { font-size: 34px; line-height: 1.35; font-weight: 600; letter-spacing: 1px; }
+  .lg-hero h2 span { color: #7FD4FF; }
+  .lg-hero p { margin-top: 16px; font-size: 14px; line-height: 1.9; color: rgba(255, 255, 255, .72); }
+  .lg-feats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 36px; }
+  .lg-feat {
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 8px;
+    padding: 14px 16px;
+    backdrop-filter: blur(4px);
+  }
+  .lg-feat b { display: block; font-size: 13.5px; font-weight: 500; margin-bottom: 4px; }
+  .lg-feat span { font-size: 11.5px; color: rgba(255, 255, 255, .58); line-height: 1.6; }
+  .lg-foot { font-size: 11.5px; color: rgba(255, 255, 255, .42); position: relative; z-index: 2; }
+
+  .login-right { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 48px 8vw; position: relative; }
+  .proto-abs { position: absolute; top: 24px; right: 32px; }
+  .login-card { width: 100%; max-width: 372px; margin: 0 auto; }
+  .login-card h3 { font-size: 24px; font-weight: 600; letter-spacing: .5px; }
+  .login-card .sub { font-size: 13px; color: var(--text-3); margin-top: 6px; }
+  .login-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--border); margin: 28px 0 24px; }
+  .login-tabs div {
+    padding-bottom: 12px;
+    font-size: 14px;
+    color: var(--text-2);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  .login-tabs div.on { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+  .lfield { margin-bottom: 18px; }
+  .lfield label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+  .lfield .input { height: 42px; font-size: 14px; }
+  .lrow { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 24px; font-size: 12.5px; }
+  .lrow a { color: var(--primary); }
+  .btn-login { height: 44px; font-size: 15px; letter-spacing: 2px; border-radius: 6px; }
+  .login-alt { text-align: center; font-size: 12px; color: var(--text-3); margin: 22px 0 14px; position: relative; }
+  .login-alt::before, .login-alt::after {
+    content: ""; position: absolute; top: 50%; width: 34%; height: 1px; background: var(--border);
+  }
+  .login-alt::before { left: 0; }
+  .login-alt::after { right: 0; }
+  .qr-box { display: flex; align-items: center; gap: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: #FAFBFC; }
+  .qr {
+    width: 84px; height: 84px; flex: 0 0 84px;
+    background:
+      repeating-linear-gradient(90deg, #1D2129 0 6px, transparent 6px 12px),
+      repeating-linear-gradient(0deg, #1D2129 0 6px, transparent 6px 12px);
+    background-blend-mode: multiply;
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  .qr::after {
+    content: "企业微信";
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 10px;
+    color: #1D2129;
+    letter-spacing: .5px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+  }
+  .qr-txt b { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .qr-txt span { font-size: 11.5px; color: var(--text-3); line-height: 1.7; display: block; }
+  .login-tip { margin-top: 24px; }
+  .demo-accounts { margin-top: 12px; font-size: 12px; color: var(--text-3); line-height: 1.9; }
+  .demo-accounts code { background: #F2F3F5; padding: 1px 6px; border-radius: 3px; font-family: ui-monospace, Menlo, monospace; color: var(--text-2); }
+  @media (max-width: 1100px) {
+    .login-left { display: none; }
+    .login-right { padding: 40px 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="login-wrap">
+  <section class="login-left">
+    <div class="lg-brand">
+      <div class="lg-logo">EP</div>
+      <div>
+        <h1>企业一体化管理平台</h1>
+        <p>ENTERPRISE  INTEGRATED  PLATFORM</p>
+      </div>
+    </div>
+
+    <div class="lg-hero">
+      <h2>一次登录<br>贯通 <span>OA · 流程 · 财务 · 经营</span></h2>
+      <p>统一身份认证中心（IAM）提供 OIDC 单点登录与跨系统免登，组织树与数据权限由平台统一下发，业务系统只关注业务本身。</p>
+      <div class="lg-feats">
+        <div class="lg-feat"><b>统一登录</b><span>OIDC 授权码 + PKCE，一处登录全平台通行</span></div>
+        <div class="lg-feat"><b>多组织隔离</b><span>集团 / 分公司 / 部门三级组织，数据权限下推</span></div>
+        <div class="lg-feat"><b>唯一审批引擎</b><span>OA 与财务共用流程中心，在途单据锁定版本</span></div>
+        <div class="lg-feat"><b>指标口径唯一</b><span>指标中心单点定义，大屏与看板同源</span></div>
+      </div>
+    </div>
+
+    <div class="lg-foot">© 2026 企业一体化管理平台 · 单租户多组织版 v1.0 · 仅支持 PC 端访问</div>
+  </section>
+
+  <section class="login-right">
+    <span class="proto-tag proto-abs">原型 - 统一登录页</span>
+    <div class="login-card">
+      <h3>欢迎登录</h3>
+      <div class="sub">请使用企业账号登录，登录后可直接访问有权限的全部子系统</div>
+
+      <div class="login-tabs">
+        <div class="on" onclick="switchTab(0)">账号密码登录</div>
+        <div onclick="switchTab(1)">企业微信扫码</div>
+      </div>
+
+      <div id="pane0">
+        <form onsubmit="return doLogin(event)">
+          <div class="lfield">
+            <label>账号 / 工号</label>
+            <input class="input" id="uname" value="zhangmin" placeholder="请输入账号或工号">
+          </div>
+          <div class="lfield">
+            <label>密码</label>
+            <input class="input" id="pwd" type="password" value="········" placeholder="请输入密码">
+          </div>
+          <div class="lfield">
+            <label>默认组织</label>
+            <select class="select" style="height:42px">
+              <option>集团</option>
+              <option selected>华东分公司</option>
+              <option>华南分公司</option>
+              <option>财务部</option>
+            </select>
+          </div>
+          <div class="lrow">
+            <label class="chk-row"><input type="checkbox" checked> 记住账号</label>
+            <a href="javascript:void(0)" onclick="toast('原型演示：请联系 IAM 管理员重置密码')">忘记密码？</a>
+          </div>
+          <button class="btn btn-primary btn-block btn-login" type="submit">登 录</button>
+        </form>
+        <div class="login-alt">其他登录方式</div>
+        <div class="qr-box">
+          <div class="qr"></div>
+          <div class="qr-txt">
+            <b>企业微信扫码登录</b>
+            <span>打开企业微信「扫一扫」<br>扫码后需在手机端确认登录</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="pane1" style="display:none">
+        <div style="text-align:center;padding:8px 0 4px">
+          <div class="qr" style="width:168px;height:168px;margin:0 auto;flex:none"></div>
+          <div style="font-size:13px;color:var(--text-2);margin-top:16px">请使用企业微信扫描二维码</div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:6px">扫码成功后自动完成身份校验并跳转工作台</div>
+          <div style="display:inline-flex;align-items:center;gap:6px;margin-top:14px" class="badge b-blue">
+            <span class="b-dot"></span>二维码有效期 120 秒
+          </div>
+          <div style="margin-top:20px">
+            <button class="btn btn-primary btn-block btn-login" onclick="doLogin()">模拟扫码成功登录</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert login-tip">
+        <div class="alert-ico"><span>i</span></div>
+        <div>本页为静态原型：点击登录将跳转至 OA 工作台，不产生真实认证请求。</div>
+      </div>
+
+      <div class="demo-accounts">
+        演示账号：<code>zhangmin</code> 财务经理 · <code>liwei</code> 部门负责人 · <code>wangqiang</code> 分管副总
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+  function switchTab(i) {
+    var tabs = document.querySelectorAll('.login-tabs div');
+    tabs[0].className = i === 0 ? 'on' : '';
+    tabs[1].className = i === 1 ? 'on' : '';
+    document.getElementById('pane0').style.display = i === 0 ? 'block' : 'none';
+    document.getElementById('pane1').style.display = i === 1 ? 'block' : 'none';
+  }
+  function doLogin(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var u = document.getElementById('uname');
+    if (u && !u.value.trim()) { toast('请输入账号'); return false; }
+    toast('登录成功，正在跳转工作台…');
+    setTimeout(function () { window.location.href = 'oa-workbench.html'; }, 600);
+    return false;
+  }
+</script>
+</body>
+</html>

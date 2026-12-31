@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>费用报销单 · 财务中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .exp-table td { padding: 8px 10px; }
+  .exp-table .input, .exp-table .select { height: 32px; padding: 0 8px; font-size: 12.5px; }
+  .exp-table th:first-child, .exp-table td:first-child { text-align: center; width: 44px; }
+  .money-sum {
+    display: flex; align-items: baseline; justify-content: flex-end; gap: 10px;
+    font-size: 13px; color: var(--text-2);
+  }
+  .money-sum .big { font-size: 22px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+  .money-cn { font-size: 12.5px; color: var(--text-3); }
+  .inv-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px;
+    background: #FAFBFC; margin-bottom: 8px;
+  }
+  .inv-thumb {
+    width: 40px; height: 40px; flex: 0 0 40px; border-radius: 6px;
+    background: #EEF2FB; color: var(--primary);
+    display: grid; place-items: center; font-size: 12px; font-weight: 600;
+  }
+  .inv-info { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.7; }
+  .inv-info b { color: var(--text-1); font-weight: 500; }
+  .upload-box {
+    border: 1px dashed #C9D4EA; border-radius: 8px; background: #FAFCFF;
+    padding: 18px; text-align: center; font-size: 12.5px; color: var(--text-3);
+    cursor: pointer;
+  }
+  .upload-box:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .budget-line { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
+  .del-btn { color: var(--danger); cursor: pointer; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item active" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">华东分公司 · 财务部</div>
+        <div class="org-card-s">数据权限：DEPT_AND_SUB</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        财务中心 <span class="sep">/</span> 费用管理 <span class="sep">/</span> <b>费用报销单</b>
+        <span class="proto-tag">原型 - 财务报销单</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option>集团</option>
+          <option selected>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">张</div>
+          <div>
+            <div class="user-name">张敏</div>
+            <div class="user-org">财务经理</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">费用报销单</div>
+          <div class="page-desc">单号 BX20261204007（新建）· 报销组织 华东分公司 / 财务部 · 预算年度 2026 年 12 期</div>
+        </div>
+        <div class="page-actions">
+          <span class="badge b-gray">草稿</span>
+          <a class="btn" href="finance-budget.html">查看预算</a>
+        </div>
+      </div>
+
+      <div class="cols-2-1">
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd"><div class="card-title">报销信息</div><div class="card-extra">带 * 为必填项</div></div>
+            <div class="card-bd">
+              <div class="form-grid c3">
+                <div class="field">
+                  <label class="req">报销人</label>
+                  <input class="input" value="张敏" readonly>
+                </div>
+                <div class="field">
+                  <label class="req">报销部门</label>
+                  <select class="select">
+                    <option>华东分公司 / 财务部</option>
+                    <option>华东分公司 / 市场部</option>
+                    <option>华东分公司 / 采购部</option>
+                    <option>集团 / 财务管理中心</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="req">费用类型</label>
+                  <select class="select">
+                    <option>差旅费</option>
+                    <option>业务招待费</option>
+                    <option>办公费</option>
+                    <option>职工福利费</option>
+                    <option>会议费</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="req">预算科目</label>
+                  <select class="select">
+                    <option>6602 管理费用 - 差旅费</option>
+                    <option>6602 管理费用 - 业务招待费</option>
+                    <option>6602 管理费用 - 办公费</option>
+                    <option>6602 管理费用 - 职工福利费</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>费用归属期间</label>
+                  <select class="select"><option>2026 年 12 期</option><option>2026 年 11 期</option></select>
+                </div>
+                <div class="field">
+                  <label class="req">收款账户</label>
+                  <select class="select">
+                    <option>张敏 · 招商银行 **** 8821</option>
+                    <option>张敏 · 工商银行 **** 3306</option>
+                  </select>
+                </div>
+                <div class="field span-2">
+                  <label class="req">报销事由</label>
+                  <input class="input" value="上海、杭州重点客户年度续约拜访差旅费用（11-24 至 11-28，共 5 天）">
+                </div>
+                <div class="field">
+                  <label>关联项目</label>
+                  <select class="select">
+                    <option>PJ2026-HD-018 华东重点客户续约项目</option>
+                    <option>PJ2026-HD-021 杭州区域渠道拓展</option>
+                    <option>不关联项目</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">费用明细</div>
+              <div class="card-extra">
+                <span>共 <b id="rowCount">6</b> 行</span>
+                <button class="btn btn-sm" onclick="addRow()">+ 添加明细行</button>
+              </div>
+            </div>
+            <div class="card-bd" style="padding:0 20px 8px">
+              <table class="tb exp-table" id="expTable">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th style="width:130px">发生日期</th>
+                    <th style="width:120px">费用明细类型</th>
+                    <th>费用说明</th>
+                    <th style="width:120px" class="num">金额（元）</th>
+                    <th style="width:110px" class="num">税额（元）</th>
+                    <th style="width:150px">发票号</th>
+                    <th style="width:60px" class="center">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="expBody">
+                  <tr>
+                    <td class="seq">1</td>
+                    <td><input class="input" value="2026-11-24"></td>
+                    <td><select class="select"><option>城市间交通</option><option>住宿费</option><option>市内交通</option><option>业务招待</option></select></td>
+                    <td><input class="input" value="上海虹桥 - 杭州东 高铁二等座（2 人）"></td>
+                    <td><input class="input num amt" value="1,460.00" oninput="recalc()"></td>
+                    <td><input class="input num tax" value="41.51" oninput="recalc()"></td>
+                    <td><input class="input" value="25317000000123456789"></td>
+                    <td class="center"><span class="del-btn" onclick="delRow(this)">删除</span></td>
+                  </tr>
+                  <tr>
+                    <td class="seq">2</td>
+                    <td><input class="input" value="2026-11-24"></td>
+                    <td><select class="select"><option>住宿费</option><option>城市间交通</option><option>市内交通</option></select></td>
+                    <td><input class="input" value="杭州某酒店 标准间 2 晚（含早餐）"></td>
+                    <td><input class="input num amt" value="2,760.00" oninput="recalc()"></td>
+                    <td><input class="input num tax" value="156.23" oninput="recalc()"></td>
+                    <td><input class="input" value="25317000000123456790"></td>
+                    <td class="center"><span class="del-btn" onclick="delRow(this)">删除</span></td>
+                  </tr>
+                  <tr>
+                    <td class="seq">3</td>
+                    <td><input class="input" value="2026-11-25"></td>
+                    <td><select class="select"><option>市内交通</option><option>城市间交通</option></select></td>
+                    <td><input class="input" value="客户拜访往返打车费（6 次，附行程单）"></td>
+                    <td><input class="input num amt" value="486.00" oninput="recalc()"></td>
+                    <td><input class="input num tax" value="14.16" oninput="recalc()"></td>
+                    <td><input class="input" value="—"></td>
+                    <td class="center"><span class="del-btn" onclick="delRow(this)">删除</span></td>
+                  </tr>
+                  <tr>
+                    <td class="seq">4</td>
+                    <td><input class="input" value="2026-11-26"></td>
+                    <td><select class="select"><option>住宿费</option><option>业务招待</option></select></td>
+                    <td><input class="input" value="上海某酒店 标准间 2 晚"></td>
+                    <td><input class="input num amt" value="3,280.00" oninput="recalc()"></td>
+                    <td><input class="input num tax" value="185.66" oninput="recalc()"></td>
+                    <td><input class="input" value="25317000000123456791"></td>
+                    <td class="center"><span class="del-btn" onclick="delRow(this)">删除</span></td>
+                  </tr>
+                  <tr>
+                    <td class="seq">5</td>
+                    <td><input class="input" value="2026-11-27"></td>
+                    <td><select class="select"><option>业务招待</option><option>会议费</option></select></td>
+                    <td><input class="input" value="客户商务宴请（4 人，人均 380 元）"></td>
+                    <td><input class="input num amt" value="1,520.00" oninput="recalc()"></td>
+                    <td><input class="input num tax" value="89.81" oninput="recalc()"></td>
+                    <td><input class="input" value="—"></td>
+                    <td class="center"><span class="del-btn" onclick="delRow(this)">删除</span></td>
+                  </tr>
+                  <tr>
+                    <td class="seq">6</td>
+                    <td><input class="input" value="2026-11-28"></td>
+                    <td><select class="select"><option>城市间交通</option></select></td>
+                    <td><input class="input" value="上海虹桥 - 南京南 高铁二等座（2 人）"></td>
+                    <td><input class="input num amt" value="3,354.00" oninput="recalc()"></td>
+                    <td><input class="input num tax" value="240.93" oninput="recalc()"></td>
+                    <td><input class="input" value="—"></td>
+                    <td class="center"><span class="del-btn" onclick="delRow(this)">删除</span></td>
+                  </tr>
+                  <tr class="total">
+                    <td colspan="4">合计</td>
+                    <td class="num" id="sumAmt">¥12,860.00</td>
+                    <td class="num" id="sumTax">¥728.30</td>
+                    <td colspan="2"></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="money-sum" style="padding:12px 0 16px">
+                <span>报销金额合计</span>
+                <span class="big" id="sumBig">¥12,860.00</span>
+                <span class="money-cn" id="sumCn">壹万贰仟捌佰陆拾元整</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">发票关联</div>
+              <div class="card-extra"><span class="badge b-green">已查验 2 张</span><span class="badge b-orange">待查验 1 张</span></div>
+            </div>
+            <div class="card-bd">
+              <div class="inv-item">
+                <div class="inv-thumb">票</div>
+                <div class="inv-info">
+                  <b>铁路电子客票</b> · 号码 25317000000123456789<br>
+                  金额 ¥1,460.00 ｜ 税额 ¥41.51 ｜ 开票日 2026-11-24 ｜ 关联明细行 1
+                </div>
+                <span class="badge b-green">已查验</span>
+                <span class="link" onclick="toast('原型演示：预览发票影像')">查看</span>
+              </div>
+              <div class="inv-item">
+                <div class="inv-thumb">票</div>
+                <div class="inv-info">
+                  <b>住宿服务增值税专用发票</b> · 号码 25317000000123456790<br>
+                  金额 ¥2,760.00 ｜ 税额 ¥156.23 ｜ 开票方 杭州某酒店管理有限公司 ｜ 关联明细行 2
+                </div>
+                <span class="badge b-green">已查验</span>
+                <span class="link" onclick="toast('原型演示：预览发票影像')">查看</span>
+              </div>
+              <div class="inv-item" style="border-color:#FFE0C2;background:#FFFBF5">
+                <div class="inv-thumb" style="background:#FFF3E8;color:#C25B00">票</div>
+                <div class="inv-info">
+                  <b>住宿服务增值税专用发票</b> · 号码 25317000000123456791<br>
+                  金额 ¥3,280.00 ｜ 税额 ¥185.66 ｜ 开票方 上海某酒店有限公司 ｜ 关联明细行 4
+                </div>
+                <span class="badge b-orange">待查验</span>
+                <span class="link" onclick="toast('原型演示：重新发起发票查验')">重新查验</span>
+              </div>
+              <div class="upload-box" style="margin-top:12px" onclick="toast('原型演示：打开本地文件选择，支持 OCR 识别票面信息')">
+                ＋ 上传发票影像（支持 PDF / JPG / PNG，OCR 自动识别号码、金额、税额）
+              </div>
+              <div class="hint" style="margin-top:10px">发票金额合计 ¥7,500.00，与明细行 1、2、4 合计一致；无票明细行需在提交时说明原因。</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd"><div class="card-title">预算占用校验</div><div class="card-extra">6602 差旅费</div></div>
+            <div class="card-bd">
+              <div class="budget-line"><span>年度预算</span><b>¥480,000.00</b></div>
+              <div class="budget-line"><span>已执行</span><b>¥319,200.00</b></div>
+              <div class="budget-line"><span>已占用（在途）</span><b>¥12,860.00</b></div>
+              <div class="budget-line"><span>本单申请</span><b style="color:var(--primary)">¥12,860.00</b></div>
+              <div class="progress" style="margin:10px 0 6px"><div class="bar" style="width:69%"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-3)">
+                <span>执行率 66.5%</span><span>剩余额度 ¥147,940.00</span>
+              </div>
+              <div class="alert success" style="margin-top:14px">
+                <div class="alert-ico"><span>√</span></div>
+                <div>预算充足，提交后系统将冻结 ¥12,860.00 额度，审批通过后转为已执行。</div>
+              </div>
+              <div class="hint" style="margin-top:10px">校验接口 <code>POST /api/v1/finance/budgets/check</code> 返回 <b>budgetAvailable=147940.00</b>，占用成功返回占用凭证号。</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">费用标准提示</div></div>
+            <div class="card-bd">
+              <div class="kv-grid" style="grid-template-columns:1fr 1fr;gap:12px 16px">
+                <div><div class="kv-label">住宿标准（一线城市）</div><div class="kv-value">¥700 / 人 / 晚</div></div>
+                <div><div class="kv-label">本单住宿均价</div><div class="kv-value">¥755 / 人 / 晚</div></div>
+                <div><div class="kv-label">招待标准</div><div class="kv-value">¥350 / 人</div></div>
+                <div><div class="kv-label">本单人均招待</div><div class="kv-value" style="color:var(--danger)">¥380 / 人</div></div>
+              </div>
+              <div class="alert warn" style="margin-top:14px">
+                <div class="alert-ico"><span>!</span></div>
+                <div>2 项费用超标准（住宿 1 晚、招待 1 次），提交后需分管副总审批；超标金额合计 ¥540.00。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">审批流程预览</div></div>
+            <div class="card-bd">
+              <div class="timeline">
+                <div class="tl-item done"><div class="tl-dot"></div><div class="tl-time">发起</div><div class="tl-title">张敏 · 财务部</div><div class="tl-desc">提交报销单并冻结预算</div></div>
+                <div class="tl-item"><div class="tl-dot"></div><div class="tl-time">节点 1</div><div class="tl-title">部门负责人 · 李伟</div><div class="tl-desc">ORG_LEADER · 或签</div></div>
+                <div class="tl-item"><div class="tl-dot"></div><div class="tl-time">节点 2</div><div class="tl-title">财务复核 · 周婷</div><div class="tl-desc">ROLE_IN_ORG(finance_checker)</div></div>
+                <div class="tl-item"><div class="tl-dot"></div><div class="tl-time">节点 3</div><div class="tl-title">分管副总 · 王强</div><div class="tl-desc">金额 &gt; ¥10,000 或存在超标</div></div>
+                <div class="tl-item"><div class="tl-dot"></div><div class="tl-time">节点 4</div><div class="tl-title">出纳付款 · 系统节点</div><div class="tl-desc">生成付款单与记账凭证</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar">
+        <div class="actionbar-left">
+          <span>保存草稿不占用预算，提交后立即冻结额度</span>
+        </div>
+        <div class="actionbar-right">
+          <a class="btn" href="oa-workbench.html">取消</a>
+          <button class="btn" onclick="toast('已保存草稿（原型演示）')">保存草稿</button>
+          <button class="btn btn-primary" onclick="submitForm()">提交审批</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 2000);
+  }
+  function fmt(n) {
+    n = Number(n) || 0;
+    var s = n.toFixed(2).split('.');
+    s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return s.join('.');
+  }
+  function parseNum(v) { return parseFloat(String(v).replace(/,/g, '')) || 0; }
+  function recalc() {
+    var amts = document.querySelectorAll('#expBody .amt');
+    var taxes = document.querySelectorAll('#expBody .tax');
+    var sa = 0, st = 0;
+    for (var i = 0; i < amts.length; i++) sa += parseNum(amts[i].value);
+    for (var j = 0; j < taxes.length; j++) st += parseNum(taxes[j].value);
+    document.getElementById('sumAmt').textContent = '¥' + fmt(sa);
+    document.getElementById('sumTax').textContent = '¥' + fmt(st);
+    document.getElementById('sumBig').textContent = '¥' + fmt(sa);
+    document.getElementById('sumCn').textContent = sa >= 10000 ? '金额合计（含税）' : '金额合计（含税）';
+    document.getElementById('rowCount').textContent = amts.length;
+  }
+  function renumber() {
+    var trs = document.querySelectorAll('#expBody tr');
+    var n = 0;
+    for (var i = 0; i < trs.length; i++) {
+      if (trs[i].classList.contains('total')) continue;
+      n++;
+      trs[i].querySelector('.seq').textContent = n;
+    }
+  }
+  function addRow() {
+    var body = document.getElementById('expBody');
+    var total = body.querySelector('tr.total');
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td class="seq"></td>' +
+      '<td><input class="input" value="2026-12-04"></td>' +
+      '<td><select class="select"><option>城市间交通</option><option>住宿费</option><option>市内交通</option><option>业务招待</option><option>办公费</option></select></td>' +
+      '<td><input class="input" placeholder="请输入费用说明"></td>' +
+      '<td><input class="input num amt" value="0.00" oninput="recalc()"></td>' +
+      '<td><input class="input num tax" value="0.00" oninput="recalc()"></td>' +
+      '<td><input class="input" placeholder="未关联发票"></td>' +
+      '<td class="center"><span class="del-btn" onclick="delRow(this)">删除</span></td>';
+    body.insertBefore(tr, total);
+    renumber();
+    recalc();
+    toast('已添加 1 行费用明细');
+  }
+  function delRow(el) {
+    var tr = el.closest('tr');
+    var rows = document.querySelectorAll('#expBody tr:not(.total)').length;
+    if (rows <= 1) { toast('至少保留 1 行费用明细'); return; }
+    tr.parentNode.removeChild(tr);
+    renumber();
+    recalc();
+    toast('已删除该行明细');
+  }
+  function submitForm() {
+    toast('原型演示：单据已提交，预算冻结 ¥12,860.00，进入「部门负责人」审批节点');
+  }
+</script>
+</body>
+</html>

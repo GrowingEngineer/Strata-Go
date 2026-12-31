@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OA 工作台 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item active" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">华东分公司 · 财务部</div>
+        <div class="org-card-s">数据权限：DEPT_AND_SUB</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        我的工作 <span class="sep">/</span> <b>工作台</b>
+        <span class="proto-tag">原型 - OA 工作台</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option>集团</option>
+          <option selected>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">张</div>
+          <div>
+            <div class="user-name">张敏</div>
+            <div class="user-org">财务经理</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">下午好，张敏</div>
+          <div class="page-desc">华东分公司 · 财务部｜2026年12月4日 星期四｜今日待办 12 项，其中 2 项已超时</div>
+        </div>
+        <div class="page-actions">
+          <a class="btn" href="finance-expense.html">发起报销</a>
+          <a class="btn" href="oa-leave-form.html">发起请假</a>
+          <a class="btn btn-primary" href="oa-workbench.html#todo">进入待办中心</a>
+        </div>
+      </div>
+
+      <div class="grid g4">
+        <div class="stat">
+          <div class="stat-label">待我审批 <span class="badge b-red">2 项超时</span></div>
+          <div class="stat-value">12<span class="stat-unit">项</span></div>
+          <div class="stat-sub">较昨日 <span class="up">+3</span>，平均处理时长 4.2 小时</div>
+        </div>
+        <div class="stat green">
+          <div class="stat-label">我发起的</div>
+          <div class="stat-value">8<span class="stat-unit">项</span></div>
+          <div class="stat-sub">在途 3 项 · 已通过 5 项</div>
+        </div>
+        <div class="stat orange">
+          <div class="stat-label">本月已办结</div>
+          <div class="stat-value">126<span class="stat-unit">项</span></div>
+          <div class="stat-sub">审批通过率 94.4%，驳回 7 项</div>
+        </div>
+        <div class="stat red">
+          <div class="stat-label">财务待处理</div>
+          <div class="stat-value">5<span class="stat-unit">项</span></div>
+          <div class="stat-sub">报销 3 单 · 付款 1 单 · 凭证 1 张待审核</div>
+        </div>
+      </div>
+
+      <div class="cols-2-1 mt16">
+        <div class="card" style="margin-top:0">
+          <div class="tabs" id="tabs">
+            <div class="tab active" data-panel="p-todo" onclick="switchTab(this)">待办事项 <span class="count">12</span></div>
+            <div class="tab" data-panel="p-done" onclick="switchTab(this)">已办事项 <span class="count">126</span></div>
+            <div class="tab" data-panel="p-mine" onclick="switchTab(this)">我发起的 <span class="count">8</span></div>
+          </div>
+
+          <!-- 待办 -->
+          <div class="tab-panel active" id="p-todo">
+            <div style="display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap">
+              <select class="select" style="width:140px;height:30px">
+                <option>全部业务类型</option>
+                <option>OA 请假</option>
+                <option>费用报销</option>
+                <option>付款申请</option>
+                <option>合同审批</option>
+              </select>
+              <select class="select" style="width:120px;height:30px">
+                <option>全部状态</option>
+                <option>审批中</option>
+                <option>超时预警</option>
+              </select>
+              <span class="tag tag-primary">默认按紧急度排序</span>
+              <span style="flex:1"></span>
+              <span class="hint">共 12 条 · 每页 10 条</span>
+            </div>
+
+            <div class="todo-item">
+              <div class="todo-ico red">急</div>
+              <div class="todo-main">
+                <div class="todo-top">
+                  <span class="todo-title">费用报销单审批 · 华东区域客户拜访差旅费</span>
+                  <span class="badge b-orange">已超时 6 小时</span>
+                  <span class="badge b-red">财务审批</span>
+                </div>
+                <div class="todo-meta">
+                  <span>单号 <b>BX20261204007</b></span>
+                  <span>发起人 <b>张敏</b> · 财务部</span>
+                  <span>金额 <b>¥12,860.00</b></span>
+                  <span>提交于 <b>2026-12-03 18:42</b></span>
+                </div>
+              </div>
+              <div class="todo-side"><a class="btn btn-primary btn-sm" href="approval-detail.html">去审批</a></div>
+            </div>
+
+            <div class="todo-item">
+              <div class="todo-ico red">急</div>
+              <div class="todo-main">
+                <div class="todo-top">
+                  <span class="todo-title">付款申请 · 上海某科技有限公司 11 月服务费</span>
+                  <span class="badge b-orange">已超时 2 小时</span>
+                  <span class="badge b-blue">财务复核</span>
+                </div>
+                <div class="todo-meta">
+                  <span>单号 <b>FK20261203012</b></span>
+                  <span>发起人 <b>陈静</b> · 采购部</span>
+                  <span>金额 <b>¥386,000.00</b></span>
+                  <span>提交于 <b>2026-12-04 09:15</b></span>
+                </div>
+              </div>
+              <div class="todo-side"><a class="btn btn-primary btn-sm" href="approval-detail.html">去审批</a></div>
+            </div>
+
+            <div class="todo-item">
+              <div class="todo-ico orange">假</div>
+              <div class="todo-main">
+                <div class="todo-top">
+                  <span class="todo-title">请假单审批 · 年假 3 天</span>
+                  <span class="badge b-gray">审批中</span>
+                  <span class="badge b-green">OA</span>
+                </div>
+                <div class="todo-meta">
+                  <span>单号 <b>QJ20261204001</b></span>
+                  <span>发起人 <b>刘洋</b> · 财务部 核算一组</span>
+                  <span>请假区间 <b>12-08 至 12-10</b></span>
+                  <span>剩余年假 <b>6 天</b></span>
+                </div>
+              </div>
+              <div class="todo-side"><a class="btn btn-primary btn-sm" href="approval-detail.html">去审批</a></div>
+            </div>
+
+            <div class="todo-item">
+              <div class="todo-ico">报</div>
+              <div class="todo-main">
+                <div class="todo-top">
+                  <span class="todo-title">费用报销单审批 · 部门团建费用</span>
+                  <span class="badge b-gray">审批中</span>
+                  <span class="badge b-red">财务审批</span>
+                </div>
+                <div class="todo-meta">
+                  <span>单号 <b>BX20261204003</b></span>
+                  <span>发起人 <b>周婷</b> · 财务部</span>
+                  <span>金额 <b>¥4,280.00</b></span>
+                  <span>预算科目 <b>职工福利费</b></span>
+                </div>
+              </div>
+              <div class="todo-side"><a class="btn btn-primary btn-sm" href="approval-detail.html">去审批</a></div>
+            </div>
+
+            <div class="todo-item">
+              <div class="todo-ico green">合</div>
+              <div class="todo-main">
+                <div class="todo-top">
+                  <span class="todo-title">合同审批 · 2027 年度华东区办公用品框架采购合同</span>
+                  <span class="badge b-gray">审批中</span>
+                  <span class="badge b-purple">经营</span>
+                </div>
+                <div class="todo-meta">
+                  <span>单号 <b>HT20261202008</b></span>
+                  <span>发起人 <b>陈静</b> · 采购部</span>
+                  <span>合同金额 <b>¥1,860,000.00</b></span>
+                  <span>对方 <b>上海某办公用品有限公司</b></span>
+                </div>
+              </div>
+              <div class="todo-side"><a class="btn btn-primary btn-sm" href="approval-detail.html">去审批</a></div>
+            </div>
+
+            <div class="todo-item">
+              <div class="todo-ico green">章</div>
+              <div class="todo-main">
+                <div class="todo-top">
+                  <span class="todo-title">用章申请 · 华东分公司投标文件用印</span>
+                  <span class="badge b-gray">审批中</span>
+                  <span class="badge b-green">OA</span>
+                </div>
+                <div class="todo-meta">
+                  <span>单号 <b>YZ20261204006</b></span>
+                  <span>发起人 <b>王磊</b> · 市场部</span>
+                  <span>用章类型 <b>合同专用章</b></span>
+                  <span>提交于 <b>2026-12-04 10:22</b></span>
+                </div>
+              </div>
+              <div class="todo-side"><a class="btn btn-primary btn-sm" href="approval-detail.html">去审批</a></div>
+            </div>
+
+            <div style="padding:14px 20px;text-align:right;border-top:1px solid var(--line)">
+              <a class="link" href="oa-workbench.html#todo">查看全部 12 条待办 →</a>
+            </div>
+          </div>
+
+          <!-- 已办 -->
+          <div class="tab-panel" id="p-done">
+            <table class="tb compact">
+              <thead>
+                <tr><th>单号</th><th>单据标题</th><th>业务类型</th><th>发起人</th><th class="num">金额</th><th>处理结果</th><th>处理时间</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>BX20261202011</td><td>市场部 11 月差旅费用报销</td><td>费用报销</td><td>王磊</td><td class="num">¥8,420.00</td><td><span class="badge b-green">已通过</span></td><td>2026-12-02 16:20</td></tr>
+                <tr><td>QJ20261201005</td><td>刘洋 事假 1 天</td><td>OA 请假</td><td>刘洋</td><td class="num">—</td><td><span class="badge b-green">已通过</span></td><td>2026-12-01 10:05</td></tr>
+                <tr><td>FK20261128003</td><td>办公场地租金付款申请</td><td>付款申请</td><td>陈静</td><td class="num">¥268,000.00</td><td><span class="badge b-green">已通过</span></td><td>2026-11-28 15:41</td></tr>
+                <tr><td>BX20261126018</td><td>客户招待费用报销（超标准）</td><td>费用报销</td><td>周婷</td><td class="num">¥6,800.00</td><td><span class="badge b-red">已驳回</span></td><td>2026-11-26 09:33</td></tr>
+                <tr><td>HT20261124002</td><td>2026 年度物流服务补充协议</td><td>合同审批</td><td>陈静</td><td class="num">¥420,000.00</td><td><span class="badge b-green">已通过</span></td><td>2026-11-24 17:12</td></tr>
+              </tbody>
+            </table>
+            <div style="padding:14px 20px;text-align:right"><a class="link" href="javascript:void(0)" onclick="toast('原型演示：跳转已办列表分页')">查看更多已办 →</a></div>
+          </div>
+
+          <!-- 我发起的 -->
+          <div class="tab-panel" id="p-mine">
+            <table class="tb compact">
+              <thead>
+                <tr><th>单号</th><th>单据标题</th><th>业务类型</th><th class="num">金额</th><th>当前节点</th><th>流程状态</th><th>操作</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>BX20261204007</td><td>华东区域客户拜访差旅费</td><td>费用报销</td><td class="num">¥12,860.00</td>
+                  <td>财务经理审批</td><td><span class="badge b-blue">审批中</span></td>
+                  <td><a class="link" href="approval-detail.html">查看</a></td>
+                </tr>
+                <tr>
+                  <td>QJ20261203002</td><td>张敏 年假 2 天</td><td>OA 请假</td><td class="num">—</td>
+                  <td>已完成</td><td><span class="badge b-green">已通过</span></td>
+                  <td><a class="link" href="approval-detail.html">查看</a></td>
+                </tr>
+                <tr>
+                  <td>BX20261127009</td><td>财务部 11 月办公用品采购报销</td><td>费用报销</td><td class="num">¥1,260.00</td>
+                  <td>已完成</td><td><span class="badge b-green">已通过</span></td>
+                  <td><a class="link" href="approval-detail.html">查看</a></td>
+                </tr>
+                <tr>
+                  <td>YZ20261125004</td><td>银行开户资料用印申请</td><td>用章申请</td><td class="num">—</td>
+                  <td>已完成</td><td><span class="badge b-green">已通过</span></td>
+                  <td><a class="link" href="approval-detail.html">查看</a></td>
+                </tr>
+                <tr>
+                  <td>BX20261120015</td><td>年度审计差旅费用报销</td><td>费用报销</td><td class="num">¥18,600.00</td>
+                  <td>发起人</td><td><span class="badge b-gray">已撤回</span></td>
+                  <td><a class="link" href="approval-detail.html">查看</a></td>
+                </tr>
+              </tbody>
+            </table>
+            <div style="padding:14px 20px;text-align:right"><a class="link" href="javascript:void(0)" onclick="toast('原型演示：跳转我发起的列表分页')">查看更多 →</a></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd"><div class="card-title">快捷入口</div><div class="card-extra">常用单据</div></div>
+            <div class="card-bd">
+              <div class="quick-grid">
+                <a class="quick-item" href="oa-leave-form.html"><span class="quick-ico">假</span>请假申请</a>
+                <a class="quick-item" href="finance-expense.html"><span class="quick-ico">报</span>费用报销</a>
+                <a class="quick-item" href="finance-budget.html"><span class="quick-ico">预</span>预算查询</a>
+                <a class="quick-item" href="finance-voucher.html"><span class="quick-ico">凭</span>凭证查询</a>
+                <a class="quick-item" href="operation-dashboard.html"><span class="quick-ico">经</span>经营看板</a>
+                <a class="quick-item" href="bigscreen.html"><span class="quick-ico">屏</span>数据大屏</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">通知公告</div><a class="link" style="font-size:12.5px" href="javascript:void(0)" onclick="toast('原型演示：进入通知公告列表')">更多</a></div>
+            <div class="card-bd" style="padding:8px 20px 16px">
+              <ul class="notice-list">
+                <li><span class="ntxt">关于开展 2027 年度预算编制工作的通知<span class="nnew">NEW</span></span><span class="ntime">12-04</span></li>
+                <li><span class="ntxt">12 月薪资发放时间调整说明</span><span class="ntime">12-03</span></li>
+                <li><span class="ntxt">财务系统 12 期结账时间安排（12-28 封账）</span><span class="ntime">12-02</span></li>
+                <li><span class="ntxt">关于规范差旅费报销标准的补充规定</span><span class="ntime">11-28</span></li>
+                <li><span class="ntxt">华东分公司第四季度经营分析会通知</span><span class="ntime">11-26</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">本月审批效率</div></div>
+            <div class="card-bd">
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+                <span style="color:var(--text-2)">平均审批时长</span><b>4.2 小时</b>
+              </div>
+              <div class="progress"><div class="bar green" style="width:72%"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin:16px 0 6px">
+                <span style="color:var(--text-2)">一次通过率</span><b>94.4%</b>
+              </div>
+              <div class="progress"><div class="bar" style="width:94%"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin:16px 0 6px">
+                <span style="color:var(--text-2)">超时单据占比</span><b style="color:var(--danger)">6.2%</b>
+              </div>
+              <div class="progress"><div class="bar red" style="width:6%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+  function switchTab(el) {
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+    el.classList.add('active');
+    var ps = document.querySelectorAll('.tab-panel');
+    for (var j = 0; j < ps.length; j++) ps[j].classList.remove('active');
+    document.getElementById(el.getAttribute('data-panel')).classList.add('active');
+  }
+  (function () {
+    var h = location.hash;
+    var map = { '#done': 'p-done', '#mine': 'p-mine' };
+    var id = map[h];
+    if (id) {
+      var tab = document.querySelector('[data-panel="' + id + '"]');
+      if (tab) switchTab(tab);
+    }
+  })();
+</script>
+</body>
+</html>

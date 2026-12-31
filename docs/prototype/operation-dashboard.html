@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>经营驾驶舱 · 经营分析 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .filter-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: linear-gradient(90deg, #F4F8FF, #FBFDFF);
+    border: 1px solid #E4ECFF; border-radius: 8px;
+    padding: 12px 18px; margin-bottom: 16px;
+  }
+  .filter-bar .lb { font-size: 12.5px; color: var(--text-3); }
+  .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg span {
+    padding: 6px 14px; font-size: 12.5px; color: var(--text-2); cursor: pointer;
+    border-right: 1px solid var(--line);
+  }
+  .seg span:last-child { border-right: none; }
+  .seg span.on { background: var(--primary); color: #fff; }
+  .chart-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  .donut-wrap { display: flex; align-items: center; gap: 20px; }
+  .donut {
+    width: 150px; height: 150px; border-radius: 50%; flex: 0 0 150px;
+    background: conic-gradient(#2F6BFF 0 42%, #00B42A 42% 68%, #FF7D00 68% 86%, #8C6BFF 86% 96%, #C9D3E3 96% 100%);
+    position: relative; display: grid; place-items: center;
+  }
+  .donut::after {
+    content: ""; position: absolute; inset: 26px; background: #fff; border-radius: 50%;
+  }
+  .donut-txt { position: relative; z-index: 2; text-align: center; }
+  .donut-txt b { display: block; font-size: 18px; }
+  .donut-txt span { font-size: 11px; color: var(--text-3); }
+  .lgd { flex: 1; font-size: 12.5px; line-height: 2.1; color: var(--text-2); }
+  .lgd i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .lgd .v { float: right; color: var(--text-1); font-variant-numeric: tabular-nums; }
+  .proj-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+  .proj-item:last-child { border-bottom: none; }
+  .proj-rank {
+    width: 22px; height: 22px; flex: 0 0 22px; border-radius: 6px; background: #EEF2FB;
+    color: var(--primary); font-size: 12px; font-weight: 600; display: grid; place-items: center;
+  }
+  .proj-rank.top { background: #FFF1E8; color: #C25B00; }
+  .proj-main { flex: 1; min-width: 0; }
+  .proj-name { font-size: 13px; color: var(--text-1); margin-bottom: 4px; }
+  .proj-meta { font-size: 12px; color: var(--text-3); margin-bottom: 6px; }
+  .kpi-mini { display: flex; gap: 24px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+  .kpi-mini b { color: var(--text-1); font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item active" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">集团 · 经营管理部</div>
+        <div class="org-card-s">数据权限：SELF_AND_SUB（全部下级）</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        经营分析 <span class="sep">/</span> 经营看板 <span class="sep">/</span> <b>经营驾驶舱</b>
+        <span class="proto-tag">原型 - 经营驾驶舱</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option selected>集团</option>
+          <option>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">陈</div>
+          <div>
+            <div class="user-name">陈磊</div>
+            <div class="user-org">经营分析主管</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">经营驾驶舱</div>
+          <div class="page-desc">统计期间 2026-01-01 至 2026-12-04 · 数据更新 10:00（ETL 每日增量 + 指标中心预聚合）</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" onclick="toast('原型演示：导出经营分析报表')">导出</button>
+          <a class="btn btn-primary" href="bigscreen.html">进入数据大屏</a>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <span class="lb">组织维度</span>
+        <div class="seg">
+          <span class="on" onclick="pick(this,'组织：集团')">集团</span>
+          <span onclick="pick(this,'组织：华东分公司')">华东分公司</span>
+          <span onclick="pick(this,'组织：华南分公司')">华南分公司</span>
+          <span onclick="pick(this,'组织：华北分公司')">华北分公司</span>
+        </div>
+        <span class="lb" style="margin-left:8px">业务板块</span>
+        <select class="select" style="width:150px;height:32px">
+          <option>全部板块</option><option>软件与解决方案</option><option>系统集成</option><option>运维服务</option>
+        </select>
+        <span class="lb">时间粒度</span>
+        <select class="select" style="width:130px;height:32px">
+          <option>本年度累计</option><option>本月</option><option>本季度</option><option>近 12 个月</option>
+        </select>
+        <span style="flex:1"></span>
+        <button class="btn btn-sm btn-primary" onclick="toast('已按当前筛选条件刷新（原型演示）')">查询</button>
+      </div>
+
+      <div class="grid g4">
+        <div class="stat">
+          <div class="stat-label">新签合同额</div>
+          <div class="stat-value">¥18,642.50<span class="stat-unit">万</span></div>
+          <div class="stat-sub">合同 126 份 · 同比 <span class="up">+12.4%</span></div>
+        </div>
+        <div class="stat green">
+          <div class="stat-label">回款金额</div>
+          <div class="stat-value">¥15,308.20<span class="stat-unit">万</span></div>
+          <div class="stat-sub">回款率 82.1% · 同比 <span class="up">+5.8%</span></div>
+        </div>
+        <div class="stat orange">
+          <div class="stat-label">在执行项目</div>
+          <div class="stat-value">37<span class="stat-unit">个</span></div>
+          <div class="stat-sub">本月新启动 5 个 · 逾期 3 个</div>
+        </div>
+        <div class="stat blue">
+          <div class="stat-label">经营目标完成率</div>
+          <div class="stat-value">96.1<span class="stat-unit">%</span></div>
+          <div class="stat-sub">目标 ¥19,400.00 万 · 缺口 ¥757.50 万</div>
+        </div>
+      </div>
+
+      <div class="chart-grid mt16">
+        <div class="card" style="margin-top:0">
+          <div class="card-hd">
+            <div class="card-title">合同额与回款月度走势</div>
+            <div class="card-extra">
+              <span class="badge b-blue">合同额</span> <span class="badge b-green">回款额</span>
+            </div>
+          </div>
+          <div class="card-bd">
+            <div class="bar-chart" style="height:190px">
+              <div class="bar-col"><span class="bv">1,286</span><div class="b" style="height:56%"></div><div class="b green" style="height:44%"></div><span class="bl">1月</span></div>
+              <div class="bar-col"><span class="bv">1,042</span><div class="b" style="height:45%"></div><div class="b green" style="height:38%"></div><span class="bl">2月</span></div>
+              <div class="bar-col"><span class="bv">1,868</span><div class="b" style="height:78%"></div><div class="b green" style="height:62%"></div><span class="bl">3月</span></div>
+              <div class="bar-col"><span class="bv">1,520</span><div class="b" style="height:64%"></div><div class="b green" style="height:53%"></div><span class="bl">4月</span></div>
+              <div class="bar-col"><span class="bv">1,694</span><div class="b" style="height:71%"></div><div class="b green" style="height:58%"></div><span class="bl">5月</span></div>
+              <div class="bar-col"><span class="bv">2,086</span><div class="b" style="height:86%"></div><div class="b green" style="height:70%"></div><span class="bl">6月</span></div>
+              <div class="bar-col"><span class="bv">1,432</span><div class="b" style="height:60%"></div><div class="b green" style="height:49%"></div><span class="bl">7月</span></div>
+              <div class="bar-col"><span class="bv">1,568</span><div class="b" style="height:65%"></div><div class="b green" style="height:55%"></div><span class="bl">8月</span></div>
+              <div class="bar-col"><span class="bv">1,842</span><div class="b" style="height:77%"></div><div class="b green" style="height:64%"></div><span class="bl">9月</span></div>
+              <div class="bar-col"><span class="bv">1,706</span><div class="b" style="height:72%"></div><div class="b green" style="height:60%"></div><span class="bl">10月</span></div>
+              <div class="bar-col"><span class="bv">2,148</span><div class="b" style="height:90%"></div><div class="b green" style="height:74%"></div><span class="bl">11月</span></div>
+              <div class="bar-col"><span class="bv">448</span><div class="b" style="height:19%"></div><div class="b green" style="height:15%"></div><span class="bl">12月</span></div>
+            </div>
+            <div class="hint" style="margin-top:8px">单位：万元。折线趋势以柱高示意；12 月为截至 12-04 的当月累计。</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:0">
+          <div class="card-hd"><div class="card-title">收入结构（按业务板块）</div><div class="card-extra">累计 ¥18,642.50 万</div></div>
+          <div class="card-bd">
+            <div class="donut-wrap">
+              <div class="donut">
+                <div class="donut-txt"><b>18,642</b><span>万元</span></div>
+              </div>
+              <div class="lgd">
+                <div><i style="background:#2F6BFF"></i>软件与解决方案<span class="v">42%</span></div>
+                <div><i style="background:#00B42A"></i>系统集成<span class="v">26%</span></div>
+                <div><i style="background:#FF7D00"></i>运维服务<span class="v">18%</span></div>
+                <div><i style="background:#8C6BFF"></i>硬件分销<span class="v">10%</span></div>
+                <div><i style="background:#C9D3E3"></i>其他<span class="v">4%</span></div>
+              </div>
+            </div>
+            <div class="divider" style="margin:16px 0"></div>
+            <div class="kpi-mini">
+              <div>毛利率<br><b>38.6%</b></div>
+              <div>人均产值<br><b>¥86.4 万</b></div>
+              <div>应收账龄 &gt; 180 天<br><b style="color:var(--danger)">¥1,286 万</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cols-2-1 mt16">
+        <div class="card" style="margin-top:0">
+          <div class="card-hd"><div class="card-title">重点项目执行情况</div><div class="card-extra">Top 5（按合同额）</div></div>
+          <div class="card-bd" style="padding-top:4px">
+            <div class="proj-item">
+              <div class="proj-rank top">1</div>
+              <div class="proj-main">
+                <div class="proj-name">某省级政务云平台建设及运维服务项目</div>
+                <div class="proj-meta">PJ2026-GR-006 · 华东分公司 · 客户：某省大数据局 · 合同额 ¥4,860.00 万 · 交付期至 2027-03</div>
+                <div class="progress"><div class="bar" style="width:68%"></div></div>
+              </div>
+              <div style="text-align:right;flex:0 0 90px">
+                <span class="badge b-green">执行中</span>
+                <div style="font-size:12px;color:var(--text-3);margin-top:6px">进度 68%</div>
+              </div>
+            </div>
+            <div class="proj-item">
+              <div class="proj-rank top">2</div>
+              <div class="proj-main">
+                <div class="proj-name">集团财务共享中心系统升级（二期）</div>
+                <div class="proj-meta">PJ2026-GR-011 · 集团 / 财务管理中心 · 客户：内部项目 · 合同额 ¥2,280.00 万 · 交付期至 2026-12</div>
+                <div class="progress"><div class="bar orange" style="width:86%"></div></div>
+              </div>
+              <div style="text-align:right;flex:0 0 90px">
+                <span class="badge b-orange">临近交付</span>
+                <div style="font-size:12px;color:var(--text-3);margin-top:6px">进度 86%</div>
+              </div>
+            </div>
+            <div class="proj-item">
+              <div class="proj-rank">3</div>
+              <div class="proj-main">
+                <div class="proj-name">华东区制造业客户 MES 集成项目</div>
+                <div class="proj-meta">PJ2026-HD-018 · 华东分公司 · 客户：某智能制造集团 · 合同额 ¥1,940.00 万 · 交付期至 2027-01</div>
+                <div class="progress"><div class="bar" style="width:54%"></div></div>
+              </div>
+              <div style="text-align:right;flex:0 0 90px">
+                <span class="badge b-green">执行中</span>
+                <div style="font-size:12px;color:var(--text-3);margin-top:6px">进度 54%</div>
+              </div>
+            </div>
+            <div class="proj-item">
+              <div class="proj-rank">4</div>
+              <div class="proj-main">
+                <div class="proj-name">华南区连锁零售数据中台项目</div>
+                <div class="proj-meta">PJ2026-HN-004 · 华南分公司 · 客户：某零售连锁集团 · 合同额 ¥1,620.00 万 · 交付期已逾期 12 天</div>
+                <div class="progress"><div class="bar red" style="width:74%"></div></div>
+              </div>
+              <div style="text-align:right;flex:0 0 90px">
+                <span class="badge b-red">逾期风险</span>
+                <div style="font-size:12px;color:var(--text-3);margin-top:6px">进度 74%</div>
+              </div>
+            </div>
+            <div class="proj-item">
+              <div class="proj-rank">5</div>
+              <div class="proj-main">
+                <div class="proj-name">集团统一身份认证与流程中心实施项目</div>
+                <div class="proj-meta">PJ2026-GR-021 · 集团 / 信息技术部 · 客户：内部项目 · 合同额 ¥1,180.00 万 · 交付期至 2027-06</div>
+                <div class="progress"><div class="bar" style="width:32%"></div></div>
+              </div>
+              <div style="text-align:right;flex:0 0 90px">
+                <span class="badge b-blue">启动阶段</span>
+                <div style="font-size:12px;color:var(--text-3);margin-top:6px">进度 32%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd"><div class="card-title">经营目标完成度</div><div class="card-extra">2026 年度</div></div>
+            <div class="card-bd">
+              <div style="margin-bottom:16px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>合同额目标</span><b>96.1%</b></div>
+                <div class="progress"><div class="bar" style="width:96%"></div></div>
+                <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">18,642.50 / 19,400.00 万元</div>
+              </div>
+              <div style="margin-bottom:16px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>回款目标</span><b>87.5%</b></div>
+                <div class="progress"><div class="bar green" style="width:88%"></div></div>
+                <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">15,308.20 / 17,500.00 万元</div>
+              </div>
+              <div style="margin-bottom:16px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>毛利目标</span><b style="color:var(--warning)">82.4%</b></div>
+                <div class="progress"><div class="bar orange" style="width:82%"></div></div>
+                <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">7,196.00 / 8,730.00 万元</div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>新签客户数</span><b>93.3%</b></div>
+                <div class="progress"><div class="bar" style="width:93%"></div></div>
+                <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">28 / 30 家</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">经营风险提示</div></div>
+            <div class="card-bd">
+              <div class="alert danger">
+                <div class="alert-ico">!</div>
+                <div><b>逾期项目 3 个</b>，涉及合同额 ¥2,760.00 万，其中华南零售数据中台项目已逾期 12 天。</div>
+              </div>
+              <div class="alert warn" style="margin-top:10px">
+                <div class="alert-ico">!</div>
+                <div><b>应收超 180 天 ¥1,286.00 万</b>，建议启动专项催收并冻结对应客户新签授信。</div>
+              </div>
+              <div class="alert" style="margin-top:10px">
+                <div class="alert-ico"><span>i</span></div>
+                <div>毛利率低于年度目标 4.6 个百分点，主因系统集成板块硬件采购成本上升。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+  function pick(el, msg) {
+    var items = el.parentNode.querySelectorAll('span');
+    for (var i = 0; i < items.length; i++) items[i].classList.remove('on');
+    el.classList.add('on');
+    toast(msg + '（原型演示：按组织维度重算指标）');
+  }
+</script>
+</body>
+</html>

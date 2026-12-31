@@ -1,0 +1,414 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"platform/app/workflow/internal/workflow/model"
+	"platform/app/workflow/internal/workflow/repo"
+	"platform/pkg/authx"
+	"platform/pkg/dbx"
+	"platform/pkg/errcode"
+)
+
+// NodeInput 是创建流程定义时的节点入参。 | NodeInput is the node input parameter when creating the process definition.
+type NodeInput struct {
+	NodeKey       string          `json:"node_key"`
+	NodeName      string          `json:"node_name"`
+	NodeType      string          `json:"node_type"`
+	MultiMode     string          `json:"multi_mode,omitempty"`
+	AssigneeType  string          `json:"assignee_type,omitempty"`
+	AssigneeValue json.RawMessage `json:"assignee_value,omitempty"`
+	TimeoutHours  *int            `json:"timeout_hours,omitempty"`
+	TimeoutAction string          `json:"timeout_action,omitempty"`
+	ServiceTopic  string          `json:"service_topic,omitempty"`
+	AllowReject   *int8           `json:"allow_reject,omitempty"`
+	SortNo        int             `json:"sort_no"`
+	// PositionX / PositionY 是画布坐标，仅用于可视化设计器还原布局。 | PositionX / PositionY are canvas coordinates, used only for the visual designer to restore layouts.
+	// 坐标 0 是合法值（画布原点），因此不加 omitempty，避免 0 值被省略后 | Coordinate 0 is a valid value (canvas origin), so omitempty is not added to prevent the 0 value from being omitted.
+	// 前端无法区分「坐标就是 0」与「没有坐标」。 | The front end cannot distinguish between "coordinate is 0" and "no coordinate".
+	PositionX int `json:"position_x"`
+	PositionY int `json:"position_y"`
+}
+
+// EdgeInput 是创建流程定义时的连线入参。 | EdgeInput is a connected input parameter when creating a flow definition.
+type EdgeInput struct {
+	SourceKey     string `json:"source_key"`
+	TargetKey     string `json:"target_key"`
+	ConditionExpr string `json:"condition_expr,omitempty"`
+	Priority      int    `json:"priority"`
+}
+
+// CreateDefInput 是创建流程定义的入参。 | CreateDefInput is the parameter used to create the process definition.
+type CreateDefInput struct {
+	ProcKey     string      `json:"proc_key"`
+	Name        string      `json:"name"`
+	FormCode    string      `json:"form_code,omitempty"`
+	OwnerSystem string      `json:"owner_system,omitempty"`
+	Remark      string      `json:"remark,omitempty"`
+	Nodes       []NodeInput `json:"nodes"`
+	Edges       []EdgeInput `json:"edges,omitempty"`
+}
+
+// DefDetail 是流程定义详情，含节点与连线。 | DefDetail contains process definition details, including nodes and connections.
+type DefDetail struct {
+	Def   *model.ProcessDef   `json:"def"`
+	Nodes []model.ProcessNode `json:"nodes"`
+	Edges []model.ProcessEdge `json:"edges"`
+}
+
+// DefListFilter 是流程定义列表筛选条件。 | DefListFilter are filter conditions for the process definition list.
+type DefListFilter struct {
+	ProcKey     string
+	Status      string
+	OwnerSystem string
+}
+
+// CreateDef 创建流程定义：同 proc_key 版本号自增，初始状态为草稿。 | CreateDef Creation Process Definition: Same as proc_key Version number increments, initial state is Draft.
+func (s *Service) CreateDef(ctx context.Context, claims *authx.Claims, in CreateDefInput) (*DefDetail, error) {
+	if claims == nil {
+		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	procKey := strings.TrimSpace(in.ProcKey)
+	if procKey == "" {
+		return nil, errcode.New(errcode.CodeInvalidArgument, "proc_key 不能为空")
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return nil, errcode.New(errcode.CodeInvalidArgument, "流程名称不能为空")
+	}
+	nodes, edges, err := buildDefinitionNodes(in.Nodes, in.Edges)
+	if err != nil {
+		return nil, err
+	}
+	if len(nodes) == 0 {
+		return nil, errcode.New(errcode.CodeInvalidArgument, "流程节点不能为空")
+	}
+	if err := s.validateDef(ctx, nil, claims.CompanyID, optionalString(in.FormCode), nodes, edges); err != nil {
+		return nil, err
+	}
+
+	tenantID := claims.CompanyID
+	def := &model.ProcessDef{
+		TenantID:    tenantID,
+		ProcKey:     procKey,
+		Name:        name,
+		FormCode:    optionalString(in.FormCode),
+		OwnerSystem: defaultString(in.OwnerSystem, "workflow"),
+		Status:      model.DefStatusDraft,
+		Remark:      optionalString(in.Remark),
+	}
+
+	err = s.repo.WithTx(ctx, func(ctx context.Context, tx dbx.Querier) error {
+		version, err := s.repo.NextDefVersion(ctx, tx, tenantID, procKey)
+		if err != nil {
+			return err
+		}
+		def.Version = version
+		if err := s.repo.CreateDef(ctx, tx, def); err != nil {
+			return err
+		}
+		for i := range nodes {
+			nodes[i].TenantID = tenantID
+			nodes[i].DefID = def.ID
+			if err := s.repo.CreateNode(ctx, tx, &nodes[i]); err != nil {
+				return err
+			}
+		}
+		for i := range edges {
+			edges[i].DefID = def.ID
+			if err := s.repo.CreateEdge(ctx, tx, &edges[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, translateRepoErr(err, "创建流程定义失败")
+	}
+	return s.GetDef(ctx, claims, def.ID)
+}
+
+// ListDefs 分页查询流程定义。 | ListDefs Paginate and query process definitions.
+func (s *Service) ListDefs(ctx context.Context, claims *authx.Claims, in DefListFilter, page dbx.PageReq) (dbx.PageResp[model.ProcessDef], error) {
+	if claims == nil {
+		return dbx.PageResp[model.ProcessDef]{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	normalized := page.Normalize()
+	items, total, err := s.repo.ListDefs(ctx, nil, repo.DefFilter{
+		TenantID:    claims.CompanyID,
+		ProcKey:     in.ProcKey,
+		Status:      in.Status,
+		OwnerSystem: in.OwnerSystem,
+		Offset:      normalized.Offset(),
+		Limit:       normalized.Limit(),
+	})
+	if err != nil {
+		return dbx.PageResp[model.ProcessDef]{}, translateRepoErr(err, "查询流程定义失败")
+	}
+	return dbx.NewPageResp(items, total, normalized), nil
+}
+
+// GetDef 查询流程定义详情，含节点与连线。 | GetDef query process definition details, including nodes and connections.
+func (s *Service) GetDef(ctx context.Context, claims *authx.Claims, id int64) (*DefDetail, error) {
+	if claims == nil {
+		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	def, err := s.repo.GetDefByID(ctx, nil, claims.CompanyID, id)
+	if err != nil {
+		return nil, translateRepoErr(err, "流程定义不存在")
+	}
+	nodes, err := s.repo.ListNodesByDefID(ctx, nil, def.ID)
+	if err != nil {
+		return nil, translateRepoErr(err, "查询流程节点失败")
+	}
+	edges, err := s.repo.ListEdgesByDefID(ctx, nil, def.ID)
+	if err != nil {
+		return nil, translateRepoErr(err, "查询流程连线失败")
+	}
+	return &DefDetail{Def: def, Nodes: nodes, Edges: edges}, nil
+}
+
+// PublishDef 发布流程定义：同 proc_key 旧版本自动停用。 | PublishDef publishes a process definition: old versions with the same proc_key are automatically deactivated.
+func (s *Service) PublishDef(ctx context.Context, claims *authx.Claims, id int64) (*DefDetail, error) {
+	if claims == nil {
+		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	tenantID := claims.CompanyID
+	def, err := s.repo.GetDefByID(ctx, nil, tenantID, id)
+	if err != nil {
+		return nil, translateRepoErr(err, "流程定义不存在")
+	}
+	if def.Status == model.DefStatusPublished {
+		return nil, errcode.New(errcode.CodeConflict, "流程定义已处于发布状态")
+	}
+	nodes, err := s.repo.ListNodesByDefID(ctx, nil, def.ID)
+	if err != nil {
+		return nil, translateRepoErr(err, "查询流程节点失败")
+	}
+	edges, err := s.repo.ListEdgesByDefID(ctx, nil, def.ID)
+	if err != nil {
+		return nil, translateRepoErr(err, "查询流程连线失败")
+	}
+	if err := s.validateDef(ctx, nil, tenantID, def.FormCode, nodes, edges); err != nil {
+		return nil, err
+	}
+	err = s.repo.WithTx(ctx, func(ctx context.Context, tx dbx.Querier) error {
+		if err := s.repo.OfflineOtherPublished(ctx, tx, tenantID, def.ProcKey, def.ID); err != nil {
+			return err
+		}
+		affected, err := s.repo.UpdateDefStatus(ctx, tx, tenantID, def.ID, model.DefStatusPublished)
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return repo.ErrNotFound
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, translateRepoErr(err, "发布流程定义失败")
+	}
+	return s.GetDef(ctx, claims, def.ID)
+}
+
+// OfflineDef 停用流程定义。 | OfflineDef deactivates a process definition.
+func (s *Service) OfflineDef(ctx context.Context, claims *authx.Claims, id int64) (*DefDetail, error) {
+	if claims == nil {
+		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	tenantID := claims.CompanyID
+	def, err := s.repo.GetDefByID(ctx, nil, tenantID, id)
+	if err != nil {
+		return nil, translateRepoErr(err, "流程定义不存在")
+	}
+	if def.Status != model.DefStatusPublished {
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "只有已发布的流程定义可以停用")
+	}
+	if _, err := s.repo.UpdateDefStatus(ctx, nil, tenantID, def.ID, model.DefStatusOffline); err != nil {
+		return nil, translateRepoErr(err, "停用流程定义失败")
+	}
+	return s.GetDef(ctx, claims, def.ID)
+}
+
+// buildDefinitionNodes 校验并归一化节点与连线入参。 | buildDefinitionNodes validate and normalize nodes and connections as parameters.
+func buildDefinitionNodes(inputs []NodeInput, edgeInputs []EdgeInput) ([]model.ProcessNode, []model.ProcessEdge, error) {
+	nodes := make([]model.ProcessNode, 0, len(inputs))
+	edges := make([]model.ProcessEdge, 0, len(edgeInputs))
+	seen := make(map[string]struct{}, len(inputs))
+
+	for i, in := range inputs {
+		nodeKey := strings.TrimSpace(in.NodeKey)
+		if nodeKey == "" {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "第 %d 个节点的 node_key 不能为空", i+1)
+		}
+		if _, ok := seen[nodeKey]; ok {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "节点 %s 重复定义", nodeKey)
+		}
+		seen[nodeKey] = struct{}{}
+
+		nodeType := strings.ToUpper(strings.TrimSpace(in.NodeType))
+		if nodeType == "" {
+			nodeType = model.NodeTypeApproval
+		}
+		nodeName := strings.TrimSpace(in.NodeName)
+		if nodeName == "" {
+			nodeName = nodeKey
+		}
+		sortNo := in.SortNo
+		if sortNo <= 0 {
+			sortNo = (i + 1) * 10
+		}
+		allowReject := int8(1)
+		if in.AllowReject != nil {
+			allowReject = *in.AllowReject
+		}
+		multiMode := strings.ToUpper(strings.TrimSpace(in.MultiMode))
+		if nodeType == model.NodeTypeApproval && multiMode == "" {
+			multiMode = model.MultiModeAny
+		}
+		assigneeType := strings.ToUpper(strings.TrimSpace(in.AssigneeType))
+		if nodeType == model.NodeTypeApproval && assigneeType == "" {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "审批节点 %s 必须配置 assignee_type", nodeKey)
+		}
+		if nodeType == model.NodeTypeApproval && len(in.AssigneeValue) == 0 {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "审批节点 %s 必须配置 assignee_value", nodeKey)
+		}
+
+		nodes = append(nodes, model.ProcessNode{
+			NodeKey:       nodeKey,
+			NodeName:      nodeName,
+			NodeType:      nodeType,
+			MultiMode:     optionalString(multiMode),
+			AssigneeType:  optionalString(assigneeType),
+			AssigneeValue: in.AssigneeValue,
+			TimeoutHours:  in.TimeoutHours,
+			TimeoutAction: optionalString(strings.ToUpper(strings.TrimSpace(in.TimeoutAction))),
+			ServiceTopic:  optionalString(strings.TrimSpace(in.ServiceTopic)),
+			AllowReject:   allowReject,
+			SortNo:        sortNo,
+			PositionX:     in.PositionX,
+			PositionY:     in.PositionY,
+		})
+	}
+
+	for i, in := range edgeInputs {
+		source := strings.TrimSpace(in.SourceKey)
+		target := strings.TrimSpace(in.TargetKey)
+		if source == "" || target == "" {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "第 %d 条连线缺少 source_key 或 target_key", i+1)
+		}
+		if _, ok := seen[source]; !ok {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "连线起点 %s 未定义", source)
+		}
+		if _, ok := seen[target]; !ok {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "连线终点 %s 未定义", target)
+		}
+		edges = append(edges, model.ProcessEdge{
+			SourceKey:     source,
+			TargetKey:     target,
+			ConditionExpr: optionalString(strings.TrimSpace(in.ConditionExpr)),
+			Priority:      in.Priority,
+		})
+	}
+	return nodes, edges, nil
+}
+
+// translateRepoErr 把仓储错误转换为对外错误码。 | translateRepoErr converts warehouse errors into external error codes.
+func translateRepoErr(err error, message string) error {
+	if err == nil {
+		return nil
+	}
+	var coded *errcode.Error
+	if errors.As(err, &coded) {
+		return err
+	}
+	switch {
+	case errors.Is(err, repo.ErrNotFound):
+		return errcode.New(errcode.CodeNotFound, message)
+	case errors.Is(err, repo.ErrDuplicate):
+		return errcode.Newf(errcode.CodeConflict, "%s: 数据已存在", message)
+	default:
+		return errcode.Newf(errcode.CodeInternal, "%s: %v", message, err)
+	}
+}
+
+// optionalString 把空字符串转为 nil，保持可空列语义。 | optionalString converts an empty string to nil, maintaining nullable column semantics.
+func optionalString(v string) *string {
+	trimmed := strings.TrimSpace(v)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+// defaultString 为空时返回默认值。 | defaultString returns a default value if empty.
+func defaultString(v, def string) string {
+	trimmed := strings.TrimSpace(v)
+	if trimmed == "" {
+		return def
+	}
+	return trimmed
+}
+
+// validateDef 在创建与发布时校验流程定义：必须有开始/结束节点与审批节点， | validateDef verifies process definitions during creation and publishing: there must be start/end nodes and approval nodes,
+// 绑定的表单 schema 必须合法，条件表达式必须通过白名单与语法校验，且同一节点只能有一条默认分支。 | The bound form schema must be valid, conditional expressions must pass whitelisting and syntax validation, and only one default branch can exist within the same node.
+func (s *Service) validateDef(ctx context.Context, q dbx.Querier, tenantID int64, formCode *string,
+	nodes []model.ProcessNode, edges []model.ProcessEdge) error {
+	var hasStart, hasEnd, hasApproval bool
+	keys := make(map[string]struct{}, len(nodes))
+	for i := range nodes {
+		keys[nodes[i].NodeKey] = struct{}{}
+		switch nodes[i].NodeType {
+		case model.NodeTypeStart:
+			hasStart = true
+		case model.NodeTypeEnd:
+			hasEnd = true
+		case model.NodeTypeApproval:
+			hasApproval = true
+		}
+	}
+	if !hasStart {
+		return errcode.New(errcode.CodeInvalidArgument, "流程定义缺少开始节点（node_type=START）")
+	}
+	if !hasEnd {
+		return errcode.New(errcode.CodeInvalidArgument, "流程定义缺少结束节点（node_type=END）")
+	}
+	if !hasApproval {
+		return errcode.New(errcode.CodeInvalidArgument, "流程定义缺少审批节点（node_type=APPROVAL）")
+	}
+
+	schema, _, err := s.resolveFormSchema(ctx, q, tenantID, formCode)
+	if err != nil {
+		return err
+	}
+	allowedVars := ConditionVars(schema)
+
+	defaults := make(map[string]int, len(nodes))
+	for i := range edges {
+		edge := &edges[i]
+		if _, ok := keys[edge.SourceKey]; !ok {
+			return errcode.Newf(errcode.CodeInvalidArgument, "连线起点 %s 未定义", edge.SourceKey)
+		}
+		if _, ok := keys[edge.TargetKey]; !ok {
+			return errcode.Newf(errcode.CodeInvalidArgument, "连线终点 %s 未定义", edge.TargetKey)
+		}
+		expr := ""
+		if edge.ConditionExpr != nil {
+			expr = strings.TrimSpace(*edge.ConditionExpr)
+		}
+		if expr == "" {
+			defaults[edge.SourceKey]++
+			if defaults[edge.SourceKey] > 1 {
+				return errcode.Newf(errcode.CodeInvalidArgument, "节点 %s 存在多条默认分支（无条件连线），最多只能有一条", edge.SourceKey)
+			}
+			continue
+		}
+		if err := ValidateCondition(expr, allowedVars); err != nil {
+			return err
+		}
+	}
+	return nil
+}

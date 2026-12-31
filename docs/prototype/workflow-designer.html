@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流程设计器 · 流程中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .designer { display: grid; grid-template-columns: 208px minmax(0, 1fr) 344px; gap: 16px; align-items: stretch; }
+
+  /* 左侧节点工具栏 */
+  .palette .card-bd { padding: 12px 12px 16px; }
+  .pal-group + .pal-group { margin-top: 14px; }
+  .pal-group-t { font-size: 11.5px; color: var(--text-3); letter-spacing: .4px; padding: 0 4px 6px; }
+  .pal-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: 6px; font-size: 12.5px; color: var(--text-2); background: #fff; cursor: grab; margin-bottom: 6px;
+  }
+  .pal-item:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .pal-ico { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; color: #fff; flex: 0 0 18px; }
+  .ic-green { background: #00B42A; } .ic-blue { background: #2F6BFF; } .ic-purple { background: #722ED1; }
+  .ic-orange { background: #FF7D00; } .ic-cyan { background: #0FC6C2; } .ic-gray { background: #86909C; }
+  .pal-tip { font-size: 11.5px; color: var(--text-3); line-height: 1.6; padding: 8px 4px 0; border-top: 1px dashed var(--border); margin-top: 10px; }
+
+  /* 画布 */
+  .canvas-card { display: flex; flex-direction: column; min-width: 0; }
+  .canvas-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #FCFCFD; }
+  .canvas-bar .flow-id { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .canvas-bar .key-code { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; background: #F2F4F8; color: #4E5C75; padding: 2px 6px; border-radius: 4px; }
+  .canvas-tools { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+  .zoom-btn { width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 4px; background: #fff; color: var(--text-2); font-size: 13px; cursor: pointer; }
+  .canvas-scroll { overflow: auto; background: #FAFBFD; flex: 1; }
+  .canvas {
+    position: relative; width: 1790px; height: 560px;
+    background-image: radial-gradient(#E3E6EC 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-color: #FAFBFD;
+  }
+  .canvas svg { position: absolute; inset: 0; width: 1790px; height: 560px; pointer-events: none; }
+  .edge-label { font-size: 11px; fill: #86909C; }
+
+  .node {
+    position: absolute; box-sizing: border-box; background: #fff; border: 1px solid var(--border);
+    border-radius: 8px; box-shadow: 0 2px 8px rgba(29,33,41,.06); cursor: pointer;
+    display: flex; flex-direction: column; justify-content: center; padding: 6px 12px 6px 12px; gap: 2px;
+  }
+  .node:before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 2px 2px 0; background: var(--primary); }
+  .node .n-type { font-size: 10.5px; color: var(--text-3); line-height: 1.2; }
+  .node .n-name { font-size: 12.5px; font-weight: 600; color: var(--text-1); line-height: 1.3; }
+  .node .n-owner { font-size: 10.5px; color: var(--text-3); line-height: 1.2; }
+  .node.selected { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(47,107,255,.14), 0 4px 14px rgba(47,107,255,.18); }
+  .node.t-approval:before { background: #2F6BFF; }
+  .node.t-service:before { background: #0FC6C2; }
+  .node.t-cc:before { background: #86909C; }
+  .node.t-start { border-radius: 28px; border-color: #A9E5B6; }
+  .node.t-start:before, .node.t-end:before { display: none; }
+  .node.t-start { padding-left: 18px; }
+  .node.t-end { border-color: #E5E6EB; background: #F7F8FA; }
+  .node.t-end .n-name { color: var(--text-2); }
+
+  .diamond { border: none; background: transparent; box-shadow: none; padding: 0; }
+  .diamond:before { display: none; }
+  .dia-sq { position: absolute; left: 33px; top: 18px; width: 85px; height: 85px; transform: rotate(45deg); border-radius: 8px; border: 1px solid #D3BBFF; background: #FAF6FF; box-shadow: 0 2px 8px rgba(114,46,209,.08); }
+  .diamond.g-con { border: none; }
+  .dia-sq.g-orange { border-color: #FFD2A6; background: #FFF9F2; }
+  .dia-label { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 0 18px; }
+  .dia-label .n-type { font-size: 10px; color: var(--text-3); }
+  .dia-label .n-name { font-size: 11.5px; font-weight: 600; color: var(--text-1); line-height: 1.25; }
+  .diamond.selected .dia-sq { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(47,107,255,.14); }
+
+  /* 右侧属性面板 */
+  .props .card-bd { padding: 0 0 16px; }
+  .prop-sec { padding: 14px 16px 4px; border-bottom: 1px solid var(--line); }
+  .prop-sec:last-child { border-bottom: none; }
+  .prop-sec-t { font-size: 12px; font-weight: 600; color: var(--text-1); display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .prop-sec-t::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--primary); }
+  .prop-item { margin-bottom: 10px; }
+  .prop-item > label { display: block; font-size: 12px; color: var(--text-3); margin-bottom: 5px; }
+  .prop-item .input, .prop-item .select, .prop-item textarea { width: 100%; font-size: 12.5px; }
+  .prop-item textarea { min-height: 62px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.6; }
+  .prop-item .input, .prop-item .select { height: 32px; }
+  .prop-inline { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; width: 100%; }
+  .seg button { flex: 1; height: 30px; border: none; background: #fff; font-size: 12.5px; color: var(--text-2); cursor: pointer; border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: none; }
+  .seg button.on { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .perm-tb { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .perm-tb th { background: #F7F8FA; color: var(--text-3); font-weight: 500; padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+  .perm-tb td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); color: var(--text-2); }
+  .perm-tb td:first-child, .perm-tb th:first-child { text-align: left; padding-left: 6px; }
+  .chk { color: var(--primary); font-weight: 700; }
+  .dash { color: var(--text-4); }
+  .prop-foot { padding: 12px 16px; display: flex; gap: 8px; }
+  .prop-foot .btn { flex: 1; justify-content: center; }
+  .hint-line { font-size: 11.5px; color: var(--text-3); line-height: 1.6; background: #F7F8FA; border-radius: 6px; padding: 8px 10px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item active" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">集团 · 信息技术部</div>
+        <div class="org-card-s">数据权限：ALL（全组织）</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        流程中心 <span class="sep">/</span> 流程管理 <span class="sep">/</span> <b>流程设计器</b>
+        <span class="proto-tag">原型 - 流程设计器</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option selected>集团</option>
+          <option>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">赵</div>
+          <div>
+            <div class="user-name">赵鹏</div>
+            <div class="user-org">流程管理员</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">流程设计器 · 请假申请 oa_leave</div>
+          <div class="page-desc">基于 BPMN 2.0 简化模型：串行审批链路 + 条件分支 + 并行会签 + 服务节点回调。审批人由组织负责人、上级第 N 级、角色等规则动态解析。</div>
+        </div>
+        <div class="page-actions">
+          <a class="btn" href="workflow-form-design.html">绑定表单</a>
+          <button class="btn" onclick="toast('流程校验通过：8 个节点、12 条连线，无孤立节点（原型演示）')">校验流程</button>
+          <button class="btn" onclick="toast('草稿已保存：oa_leave v3.3（原型演示）')">保存草稿</button>
+          <a class="btn btn-primary" href="workflow-list.html" onclick="toast('v3.3 已发布，历史实例仍按原版本执行（原型演示）')">发布 v3.3</a>
+        </div>
+      </div>
+
+      <div class="designer">
+        <!-- 节点工具栏 -->
+        <div class="card palette">
+          <div class="card-hd" style="padding:12px 14px">
+            <div class="card-title" style="font-size:13.5px">节点工具栏</div>
+          </div>
+          <div class="card-bd">
+            <div class="pal-group">
+              <div class="pal-group-t">事件</div>
+              <div class="pal-item" onclick="toast('拖拽「开始事件」到画布（原型演示）')"><span class="pal-ico ic-green">▶</span>开始事件</div>
+              <div class="pal-item" onclick="toast('拖拽「结束事件」到画布（原型演示）')"><span class="pal-ico ic-gray">■</span>结束事件</div>
+            </div>
+            <div class="pal-group">
+              <div class="pal-group-t">审批</div>
+              <div class="pal-item" onclick="toast('拖拽「审批节点」到画布（原型演示）')"><span class="pal-ico ic-blue">审</span>审批节点</div>
+              <div class="pal-item" onclick="toast('拖拽「会签节点」到画布（原型演示）')"><span class="pal-ico ic-blue">签</span>会签 / 或签</div>
+              <div class="pal-item" onclick="toast('拖拽「抄送节点」到画布（原型演示）')"><span class="pal-ico ic-gray">抄</span>抄送节点</div>
+            </div>
+            <div class="pal-group">
+              <div class="pal-group-t">网关</div>
+              <div class="pal-item" onclick="toast('拖拽「条件分支」到画布（原型演示）')"><span class="pal-ico ic-orange">◇</span>条件分支</div>
+              <div class="pal-item" onclick="toast('拖拽「并行网关」到画布（原型演示）')"><span class="pal-ico ic-purple">＋</span>并行网关</div>
+              <div class="pal-item" onclick="toast('拖拽「汇聚网关」到画布（原型演示）')"><span class="pal-ico ic-purple">×</span>汇聚网关</div>
+            </div>
+            <div class="pal-group">
+              <div class="pal-group-t">服务</div>
+              <div class="pal-item" onclick="toast('拖拽「服务节点」到画布（原型演示）')"><span class="pal-ico ic-cyan">服</span>服务节点</div>
+              <div class="pal-item" onclick="toast('拖拽「定时器」到画布（原型演示）')"><span class="pal-ico ic-cyan">时</span>定时器</div>
+            </div>
+            <div class="pal-tip">单击画布节点可查看并编辑右侧属性；支持连线拖拽、节点对齐与流程校验（原型仅演示静态结构与属性面板）。</div>
+          </div>
+        </div>
+
+        <!-- 画布 -->
+        <div class="card canvas-card">
+          <div class="canvas-bar">
+            <div class="flow-id">请假申请 <span class="key-code">oa_leave</span> <span class="badge b-orange">草稿 v3.3</span></div>
+            <div class="canvas-tools">
+              <span>版本对比</span>
+              <button class="zoom-btn" onclick="toast('画布缩放 90%（原型演示）')">−</button>
+              <span>100%</span>
+              <button class="zoom-btn" onclick="toast('画布缩放 110%（原型演示）')">＋</button>
+            </div>
+          </div>
+          <div class="canvas-scroll">
+            <div class="canvas" id="canvas">
+              <svg viewBox="0 0 1790 560" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#B4BCD0"></path>
+                  </marker>
+                </defs>
+                <g fill="none" stroke="#B4BCD0" stroke-width="1.5" marker-end="url(#arrow)">
+                  <path d="M140,270 H190"></path>
+                  <path d="M350,270 H400"></path>
+                  <path d="M550,270 H575 V158 H600"></path>
+                  <path d="M550,270 H575 V408 H600"></path>
+                  <path d="M760,158 H785 V270 H810"></path>
+                  <path d="M760,408 H785 V270 H810"></path>
+                  <path d="M960,270 H985 V158 H1010"></path>
+                  <path d="M960,270 H985 V408 H1010"></path>
+                  <path d="M1170,158 H1195 V270 H1220"></path>
+                  <path d="M1170,408 H1195 V270 H1220"></path>
+                  <path d="M1370,270 H1420"></path>
+                  <path d="M1590,270 H1640"></path>
+                </g>
+                <g class="edge-label">
+                  <text x="556" y="252">是</text>
+                  <text x="556" y="440">否</text>
+                  <text x="966" y="150">分支 A</text>
+                  <text x="966" y="432">分支 B</text>
+                </g>
+              </svg>
+
+              <!-- 开始 -->
+              <div class="node t-start" data-type="start" data-name="发起人提交" data-key="start_1"
+                   style="left:30px;top:242px;width:110px;height:56px">
+                <span class="n-type">开始事件</span>
+                <span class="n-name">发起人提交</span>
+              </div>
+
+              <!-- 部门负责人 -->
+              <div class="node t-approval" data-type="approval" data-name="部门负责人审批" data-key="approve_dept_leader"
+                   style="left:190px;top:242px;width:160px;height:56px">
+                <span class="n-type">审批节点</span>
+                <span class="n-name">部门负责人审批</span>
+                <span class="n-owner">组织负责人 · 或签</span>
+              </div>
+
+              <!-- 条件分支 -->
+              <div class="node diamond g-con" data-type="condition" data-name="请假天数 &gt; 2 天" data-key="gw_days"
+                   style="left:400px;top:210px;width:150px;height:120px">
+                <div class="dia-sq g-orange"></div>
+                <div class="dia-label">
+                  <span class="n-type">条件分支</span>
+                  <span class="n-name">请假天数 &gt; 2 天</span>
+                </div>
+              </div>
+
+              <!-- 分管副总 -->
+              <div class="node t-approval" data-type="approval" data-name="分管副总审批" data-key="approve_vp"
+                   style="left:600px;top:130px;width:160px;height:56px">
+                <span class="n-type">审批节点 · 会签</span>
+                <span class="n-name">分管副总审批</span>
+                <span class="n-owner">上级第 2 级 · 会签</span>
+              </div>
+
+              <!-- 自动跳过 -->
+              <div class="node t-service" data-type="service" data-name="自动跳过（不足 2 天）" data-key="svc_skip"
+                   style="left:600px;top:380px;width:160px;height:56px">
+                <span class="n-type">服务节点</span>
+                <span class="n-name">自动跳过</span>
+                <span class="n-owner">写回审批备注</span>
+              </div>
+
+              <!-- 并行网关 -->
+              <div class="node diamond" data-type="parallel" data-name="并行网关 · 分叉" data-key="gw_parallel"
+                   style="left:810px;top:210px;width:150px;height:120px">
+                <div class="dia-sq"></div>
+                <div class="dia-label">
+                  <span class="n-type">并行网关</span>
+                  <span class="n-name">并行分叉</span>
+                </div>
+              </div>
+
+              <!-- 财务复核 -->
+              <div class="node t-approval" data-type="approval" data-name="财务复核（薪酬扣减核算）" data-key="approve_fin"
+                   style="left:1010px;top:130px;width:160px;height:56px">
+                <span class="n-type">审批节点</span>
+                <span class="n-name">财务复核</span>
+                <span class="n-owner">角色：财务复核岗 · 依次</span>
+              </div>
+
+              <!-- 人力备案 -->
+              <div class="node t-approval" data-type="approval" data-name="人力资源备案" data-key="approve_hr"
+                   style="left:1010px;top:380px;width:160px;height:56px">
+                <span class="n-type">审批节点</span>
+                <span class="n-name">人力资源备案</span>
+                <span class="n-owner">角色：HRBP · 或签</span>
+              </div>
+
+              <!-- 汇聚 -->
+              <div class="node diamond" data-type="parallel" data-name="汇聚网关" data-key="gw_join"
+                   style="left:1220px;top:210px;width:150px;height:120px">
+                <div class="dia-sq"></div>
+                <div class="dia-label">
+                  <span class="n-type">汇聚网关</span>
+                  <span class="n-name">并行汇聚</span>
+                </div>
+              </div>
+
+              <!-- 服务节点 -->
+              <div class="node t-service" data-type="service" data-name="通知与写回 OA" data-key="svc_publish"
+                   style="left:1420px;top:242px;width:170px;height:56px">
+                <span class="n-type">服务节点</span>
+                <span class="n-name">通知与写回 OA</span>
+                <span class="n-owner">事件：oa.leave.approved</span>
+              </div>
+
+              <!-- 结束 -->
+              <div class="node t-end" data-type="end" data-name="审批完成" data-key="end_1"
+                   style="left:1640px;top:242px;width:110px;height:56px">
+                <span class="n-type">结束事件</span>
+                <span class="n-name">审批完成</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 属性面板 -->
+        <div class="card props">
+          <div class="card-hd" style="padding:12px 16px">
+            <div class="card-title" style="font-size:13.5px">节点属性 <span class="badge b-blue" id="pTypeBadge">审批节点</span></div>
+          </div>
+          <div class="card-bd">
+            <div class="prop-sec">
+              <div class="prop-sec-t">基础信息</div>
+              <div class="prop-item">
+                <label>节点名称</label>
+                <input class="input" id="pName" value="部门负责人审批">
+              </div>
+              <div class="prop-item">
+                <label>节点标识（Key）</label>
+                <input class="input" id="pKey" value="approve_dept_leader" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">
+              </div>
+            </div>
+
+            <!-- 审批属性 -->
+            <div class="prop-sec" id="secApprove">
+              <div class="prop-sec-t">审批人设置</div>
+              <div class="prop-item">
+                <label>审批人解析规则</label>
+                <select class="select" id="pRule" onchange="onRuleChange()">
+                  <option value="ORG_LEADER">组织负责人（提交人所在部门）</option>
+                  <option value="SUPERIOR_N" selected>上级第 N 级</option>
+                  <option value="ROLE_IN_ORG">指定角色（组织内）</option>
+                  <option value="SPECIFIED_USER">指定人员</option>
+                  <option value="FORM_FIELD">表单字段（人员 / 部门）</option>
+                </select>
+              </div>
+              <div class="prop-item" id="rowSuperior">
+                <label>上级层级 N</label>
+                <div class="prop-inline">
+                  <input class="input" value="2" type="number" min="1" max="8">
+                  <select class="select"><option>不跨组织</option><option>允许跨组织</option></select>
+                </div>
+              </div>
+              <div class="prop-item hidden" id="rowRole">
+                <label>指定角色</label>
+                <select class="select">
+                  <option>部门负责人</option>
+                  <option>财务复核岗</option>
+                  <option>HRBP</option>
+                  <option>法务审核</option>
+                </select>
+              </div>
+              <div class="prop-item">
+                <label>多人处理方式</label>
+                <div class="seg" id="segMode">
+                  <button type="button" class="on" onclick="pickSeg(this,'会签')">会签（全部通过）</button>
+                  <button type="button" onclick="pickSeg(this,'或签')">或签（一人即可）</button>
+                  <button type="button" onclick="pickSeg(this,'依次')">依次审批</button>
+                </div>
+              </div>
+              <div class="prop-item">
+                <label>超时策略</label>
+                <div class="prop-inline">
+                  <select class="select">
+                    <option>超时提醒</option>
+                    <option>超时自动转办上级</option>
+                    <option>超时自动通过</option>
+                    <option>不处理</option>
+                  </select>
+                  <input class="input" value="24" type="number">&nbsp;
+                </div>
+                <div class="hint-line" style="margin-top:8px">超时时长（小时），超过后按策略执行；同时写入催办记录并在工作台提醒。</div>
+              </div>
+            </div>
+
+            <!-- 条件属性 -->
+            <div class="prop-sec hidden" id="secCondition">
+              <div class="prop-sec-t">条件表达式</div>
+              <div class="prop-item">
+                <label>分支条件（SpEL / 表单字段）</label>
+                <textarea class="input" spellcheck="false">#{form.leaveDays} &gt; 2
+&amp;&amp; #{form.leaveType} != 'MATERNITY'</textarea>
+              </div>
+              <div class="prop-item">
+                <label>优先级</label>
+                <div class="prop-inline">
+                  <input class="input" value="10" type="number">
+                  <select class="select"><option>默认分支</option><option>条件分支</option></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 服务属性 -->
+            <div class="prop-sec hidden" id="secService">
+              <div class="prop-sec-t">服务节点设置</div>
+              <div class="prop-item">
+                <label>事件主题（Event Topic）</label>
+                <input class="input" value="oa.leave.approved" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">
+              </div>
+              <div class="prop-item">
+                <label>调用方式</label>
+                <select class="select">
+                  <option>事件发布（异步，经消息队列）</option>
+                  <option>HTTP 同步回调</option>
+                </select>
+              </div>
+              <div class="prop-item">
+                <label>失败策略</label>
+                <div class="prop-inline">
+                  <input class="input" value="3" type="number">
+                  <select class="select"><option>重试后阻断</option><option>重试后跳过</option></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 并行网关 -->
+            <div class="prop-sec hidden" id="secParallel">
+              <div class="prop-sec-t">网关设置</div>
+              <div class="prop-item">
+                <label>网关类型</label>
+                <select class="select">
+                  <option>并行网关（全部分支执行）</option>
+                  <option>包容网关（满足条件分支执行）</option>
+                </select>
+              </div>
+              <div class="prop-item">
+                <label>汇聚完成条件</label>
+                <select class="select">
+                  <option>全部分支到达</option>
+                  <option>任一分支到达</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 开始/结束 -->
+            <div class="prop-sec hidden" id="secStartEnd">
+              <div class="prop-sec-t">事件设置</div>
+              <div class="prop-item">
+                <label>可发起范围</label>
+                <select class="select">
+                  <option>集团全体员工</option>
+                  <option>指定部门及其下级</option>
+                  <option>指定角色</option>
+                </select>
+              </div>
+              <div class="prop-item">
+                <label>提交表单</label>
+                <select class="select">
+                  <option>请假申请表单（leave_form）</option>
+                  <option>费用报销表单（expense_form）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="prop-sec">
+              <div class="prop-sec-t">表单字段权限</div>
+              <table class="perm-tb">
+                <thead>
+                  <tr><th>字段</th><th>可见</th><th>可编辑</th><th>必填</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>申请人</td><td><span class="chk">✓</span></td><td><span class="dash">—</span></td><td><span class="chk">✓</span></td></tr>
+                  <tr><td>请假类型</td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td></tr>
+                  <tr><td>请假天数</td><td><span class="chk">✓</span></td><td><span class="dash">—</span></td><td><span class="chk">✓</span></td></tr>
+                  <tr><td>工作交接人</td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td><span class="dash">—</span></td></tr>
+                  <tr><td>审批意见</td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="prop-foot">
+              <button class="btn btn-sm" onclick="toast('已复制节点规则到剪贴板（原型演示）')">复制节点</button>
+              <button class="btn btn-sm" onclick="toast('节点删除需二次确认（原型演示）')">删除节点</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert mt16">
+        <div class="alert-ico"><span>i</span></div>
+        <div>
+          <b>执行说明：</b>审批人规则在实例创建时即按组织快照解析并固化；若人员调动导致解析为空，流程按「超时策略」兜底并推送流程管理员。服务节点通过 <i>ProcessCompleted / 节点事件主题</i> 向业务模块回写，业务单据状态由回写结果驱动。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+  var typeLabel = {
+    start: '开始事件', end: '结束事件', approval: '审批节点',
+    condition: '条件分支', parallel: '并行网关', service: '服务节点'
+  };
+
+  function show(id, on) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList[on ? 'remove' : 'add']('hidden');
+  }
+
+  function onRuleChange() {
+    var v = document.getElementById('pRule').value;
+    show('rowSuperior', v === 'SUPERIOR_N');
+    show('rowRole', v === 'ROLE_IN_ORG');
+  }
+
+  function pickSeg(btn) {
+    var btns = btn.parentNode.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('on');
+    btn.classList.add('on');
+  }
+
+  var nodes = document.querySelectorAll('.node');
+  for (var i = 0; i < nodes.length; i++) {
+    nodes[i].addEventListener('click', function (e) {
+      e.stopPropagation();
+      var all = document.querySelectorAll('.node');
+      for (var j = 0; j < all.length; j++) all[j].classList.remove('selected');
+      this.classList.add('selected');
+
+      var t = this.getAttribute('data-type');
+      var nameEl = this.querySelector('.n-name');
+      var nName = nameEl ? nameEl.textContent.trim() : this.getAttribute('data-name');
+      document.getElementById('pName').value = nName;
+      document.getElementById('pKey').value = this.getAttribute('data-key');
+      document.getElementById('pTypeBadge').textContent = typeLabel[t] || '节点';
+
+      show('secApprove', t === 'approval');
+      show('secCondition', t === 'condition');
+      show('secService', t === 'service');
+      show('secParallel', t === 'parallel');
+      show('secStartEnd', t === 'start' || t === 'end');
+      if (t === 'approval') onRuleChange();
+      document.getElementById('pTypeBadge').className = 'badge ' +
+        (t === 'approval' ? 'b-blue' : t === 'condition' ? 'b-orange' : t === 'parallel' ? 'b-purple' : t === 'service' ? 'b-green' : 'b-gray');
+    });
+  }
+
+  // 默认选中部门负责人节点
+  document.querySelector('[data-key="approve_dept_leader"]').classList.add('selected');
+  onRuleChange();
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+</script>
+</body>
+</html>

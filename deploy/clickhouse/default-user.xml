@@ -1,0 +1,14 @@
+<clickhouse>
+  <!-- 本地开发环境：放开 default 用户网络限制，允许从容器外（宿主/compose 服务）访问 | Local development environment: loosen default user network restrictions to allow access from outside the container (host/compose services) -->
+  <users>
+    <default>
+      <password></password>
+      <networks>
+        <ip>::/0</ip>
+      </networks>
+      <profile>default</profile>
+      <quota>default</quota>
+      <access_management>1</access_management>
+    </default>
+  </users>
+</clickhouse>

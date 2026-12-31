@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>表单设计器 · 流程中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .fd { display: grid; grid-template-columns: 196px minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+  .pal-group + .pal-group { margin-top: 12px; }
+  .pal-group-t { font-size: 11.5px; color: var(--text-3); letter-spacing: .4px; padding: 0 4px 6px; }
+  .pal-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px dashed var(--border); border-radius: 6px; font-size: 12.5px; color: var(--text-2); background: #fff; cursor: grab; margin-bottom: 6px; }
+  .pal-item:hover { border-color: var(--primary); border-style: solid; color: var(--primary); background: var(--primary-light); }
+  .pal-ico { width: 16px; height: 16px; border-radius: 3px; background: #EAF0FF; color: var(--primary); display: grid; place-items: center; font-size: 10px; flex: 0 0 16px; }
+  .pal-tip { font-size: 11.5px; color: var(--text-3); line-height: 1.6; border-top: 1px dashed var(--border); padding: 8px 4px 0; margin-top: 10px; }
+
+  .form-paper { background: #FAFBFD; padding: 18px; }
+  .paper { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 22px 24px; }
+  .paper-hd { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; }
+  .paper-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .paper-sub { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+  .fs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .f-field { border: 1px dashed transparent; border-radius: 6px; padding: 6px 8px; position: relative; cursor: pointer; }
+  .f-field:hover { border-color: #B9CBF5; background: #FAFCFF; }
+  .f-field.active { border-color: var(--primary); background: #F5F8FF; }
+  .f-field.active::after { content: "已选中"; position: absolute; top: -9px; right: 6px; font-size: 10px; background: var(--primary); color: #fff; border-radius: 3px; padding: 1px 5px; }
+  .f-field.span2 { grid-column: span 2; }
+  .f-label { font-size: 12px; color: var(--text-3); margin-bottom: 5px; display: flex; align-items: center; gap: 4px; }
+  .f-label em { color: var(--danger); font-style: normal; }
+  .f-label .f-type { margin-left: auto; font-size: 10px; color: var(--text-4); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; }
+  .f-ctl { height: 32px; border: 1px solid var(--border); border-radius: 4px; background: #fff; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; color: var(--text-2); }
+  .f-ctl.ph { color: var(--text-4); }
+  .f-ctl.readonly { background: #F7F8FA; color: var(--text-2); }
+  .f-ctl .caret { margin-left: auto; color: var(--text-4); font-size: 10px; }
+  .f-ctl.area { height: 66px; align-items: flex-start; padding-top: 8px; }
+  .f-upload { border: 1px dashed var(--border); border-radius: 4px; height: 56px; display: grid; place-items: center; font-size: 12px; color: var(--text-3); background: #FCFCFD; }
+  .mini-tb { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .mini-tb th { background: #F7F8FA; color: var(--text-3); font-weight: 500; padding: 6px 8px; border: 1px solid var(--line); text-align: left; }
+  .mini-tb td { padding: 6px 8px; border: 1px solid var(--line); color: var(--text-2); }
+  .mini-tb .add-row { color: var(--primary); }
+
+  .prop-sec { padding: 14px 16px 4px; border-bottom: 1px solid var(--line); }
+  .prop-sec:last-of-type { border-bottom: none; }
+  .prop-sec-t { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .prop-sec-t::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--primary); }
+  .prop-item { margin-bottom: 10px; }
+  .prop-item > label { display: block; font-size: 12px; color: var(--text-3); margin-bottom: 5px; }
+  .prop-item .input, .prop-item .select { width: 100%; height: 32px; font-size: 12.5px; }
+  .prop-item textarea.input { height: 58px; font-size: 12px; line-height: 1.6; }
+  .prop-inline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; width: 100%; }
+  .seg button { flex: 1; height: 29px; border: none; background: #fff; font-size: 12px; color: var(--text-2); cursor: pointer; border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: none; }
+  .seg button.on { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .perm-tb { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .perm-tb th { background: #F7F8FA; color: var(--text-3); font-weight: 500; padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+  .perm-tb td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); color: var(--text-2); }
+  .perm-tb td:first-child, .perm-tb th:first-child { text-align: left; padding-left: 6px; }
+  .chk { color: var(--primary); font-weight: 700; }
+  .dash { color: var(--text-4); }
+  .hint-line { font-size: 11.5px; color: var(--text-3); line-height: 1.6; background: #F7F8FA; border-radius: 6px; padding: 8px 10px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item active" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">集团 · 信息技术部</div>
+        <div class="org-card-s">数据权限：ALL（全组织）</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        流程中心 <span class="sep">/</span> 流程管理 <span class="sep">/</span> <b>表单设计器</b>
+        <span class="proto-tag">原型 - 表单设计器</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option selected>集团</option>
+          <option>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">赵</div>
+          <div>
+            <div class="user-name">赵鹏</div>
+            <div class="user-org">流程管理员</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">表单设计器 · 请假申请表单</div>
+          <div class="page-desc">表单与流程定义解耦：同一表单可被多个流程版本引用，字段权限按审批节点单独配置；提交数据写入表单快照，供审批链路与审计追溯。</div>
+        </div>
+        <div class="page-actions">
+          <a class="btn" href="workflow-designer.html">流程设计器</a>
+          <button class="btn" onclick="toast('已生成表单预览（原型演示）')">预览</button>
+          <button class="btn" onclick="toast('表单已保存：leave_form v2.4（原型演示）')">保存</button>
+          <a class="btn btn-primary" href="workflow-list.html" onclick="toast('表单已发布并绑定 oa_leave v3.3（原型演示）')">发布并绑定流程</a>
+        </div>
+      </div>
+
+      <div class="fd">
+        <!-- 控件库 -->
+        <div class="card">
+          <div class="card-hd" style="padding:12px 14px"><div class="card-title" style="font-size:13.5px">控件库</div></div>
+          <div class="card-bd" style="padding:12px">
+            <div class="pal-group">
+              <div class="pal-group-t">基础控件</div>
+              <div class="pal-item" onclick="toast('拖拽「单行文本」到画布（原型演示）')"><span class="pal-ico">A</span>单行文本</div>
+              <div class="pal-item" onclick="toast('拖拽「多行文本」到画布（原型演示）')"><span class="pal-ico">¶</span>多行文本</div>
+              <div class="pal-item" onclick="toast('拖拽「数字 / 金额」到画布（原型演示）')"><span class="pal-ico">#</span>数字输入</div>
+              <div class="pal-item" onclick="toast('拖拽「金额」到画布（原型演示）')"><span class="pal-ico">¥</span>金额</div>
+              <div class="pal-item" onclick="toast('拖拽「日期」到画布（原型演示）')"><span class="pal-ico">日</span>日期</div>
+              <div class="pal-item" onclick="toast('拖拽「日期区间」到画布（原型演示）')"><span class="pal-ico">↔</span>日期区间</div>
+            </div>
+            <div class="pal-group">
+              <div class="pal-group-t">选择控件</div>
+              <div class="pal-item" onclick="toast('拖拽「下拉选择」到画布（原型演示）')"><span class="pal-ico">▾</span>下拉选择</div>
+              <div class="pal-item" onclick="toast('拖拽「单选」到画布（原型演示）')"><span class="pal-ico">○</span>单选</div>
+              <div class="pal-item" onclick="toast('拖拽「多选」到画布（原型演示）')"><span class="pal-ico">☑</span>多选</div>
+              <div class="pal-item" onclick="toast('拖拽「开关」到画布（原型演示）')"><span class="pal-ico">◉</span>开关</div>
+            </div>
+            <div class="pal-group">
+              <div class="pal-group-t">组织控件</div>
+              <div class="pal-item" onclick="toast('拖拽「人员选择」到画布（原型演示）')"><span class="pal-ico">人</span>人员选择</div>
+              <div class="pal-item" onclick="toast('拖拽「部门选择」到画布（原型演示）')"><span class="pal-ico">部</span>部门选择</div>
+              <div class="pal-item" onclick="toast('拖拽「角色选择」到画布（原型演示）')"><span class="pal-ico">角</span>角色选择</div>
+            </div>
+            <div class="pal-group">
+              <div class="pal-group-t">高级控件</div>
+              <div class="pal-item" onclick="toast('拖拽「附件上传」到画布（原型演示）')"><span class="pal-ico">附</span>附件上传</div>
+              <div class="pal-item" onclick="toast('拖拽「明细子表」到画布（原型演示）')"><span class="pal-ico">表</span>明细子表</div>
+              <div class="pal-item" onclick="toast('拖拽「关联单据」到画布（原型演示）')"><span class="pal-ico">链</span>关联单据</div>
+            </div>
+            <div class="pal-tip">单击画布字段可编辑右侧属性；字段先后顺序即审批页展示顺序，权限矩阵按节点生效。</div>
+          </div>
+        </div>
+
+        <!-- 画布 -->
+        <div class="card">
+          <div class="card-hd" style="padding:12px 14px">
+            <div class="card-title" style="font-size:13.5px">表单画布 <span class="badge b-orange">草稿 v2.4</span></div>
+            <div class="card-extra">绑定流程：请假申请 oa_leave v3.3 · 共 11 个字段</div>
+          </div>
+          <div class="card-bd tight">
+            <div class="form-paper">
+              <div class="paper">
+                <div class="paper-hd">
+                  <div class="paper-title">请假申请单 <span class="badge b-blue">OA</span></div>
+                  <div class="paper-sub">单号自动生成 QA20261204xxxx · 提交后进入部门负责人审批</div>
+                </div>
+                <div class="fs-grid">
+                  <div class="f-field" data-label="申请人" data-key="applicant" data-type="人员选择" data-req="是" data-width="1/2">
+                    <div class="f-label">申请人 <em>*</em><span class="f-type">人员选择</span></div>
+                    <div class="f-ctl readonly">张敏（财务部 · 财务经理）</div>
+                  </div>
+                  <div class="f-field" data-label="所属部门" data-key="deptId" data-type="部门选择" data-req="是" data-width="1/2">
+                    <div class="f-label">所属部门 <em>*</em><span class="f-type">部门选择</span></div>
+                    <div class="f-ctl readonly">集团 / 财务部 <span class="caret">自动带出</span></div>
+                  </div>
+                  <div class="f-field" data-label="请假类型" data-key="leaveType" data-type="下拉选择" data-req="是" data-width="1/2">
+                    <div class="f-label">请假类型 <em>*</em><span class="f-type">下拉选择</span></div>
+                    <div class="f-ctl">年假 <span class="caret">▾</span></div>
+                  </div>
+                  <div class="f-field" data-label="请假开始日期" data-key="startDate" data-type="日期" data-req="是" data-width="1/2">
+                    <div class="f-label">请假开始日期 <em>*</em><span class="f-type">日期</span></div>
+                    <div class="f-ctl">2026-12-08 <span class="caret">日</span></div>
+                  </div>
+                  <div class="f-field" data-label="请假结束日期" data-key="endDate" data-type="日期" data-req="是" data-width="1/2">
+                    <div class="f-label">请假结束日期 <em>*</em><span class="f-type">日期</span></div>
+                    <div class="f-ctl">2026-12-12 <span class="caret">日</span></div>
+                  </div>
+                  <div class="f-field" data-label="请假天数" data-key="leaveDays" data-type="数字输入" data-req="是" data-width="1/2">
+                    <div class="f-label">请假天数 <em>*</em><span class="f-type">数字输入</span></div>
+                    <div class="f-ctl readonly">5.0 天（自动计算）</div>
+                  </div>
+                  <div class="f-field" data-label="紧急联系人" data-key="emergencyContact" data-type="单行文本" data-req="否" data-width="1/2">
+                    <div class="f-label">紧急联系人 <span class="f-type">单行文本</span></div>
+                    <div class="f-ctl ph">请输入姓名与联系电话</div>
+                  </div>
+                  <div class="f-field" data-label="工作交接人" data-key="handoverUserId" data-type="人员选择" data-req="是" data-width="1/2">
+                    <div class="f-label">工作交接人 <em>*</em><span class="f-type">人员选择</span></div>
+                    <div class="f-ctl ph">请选择交接人员</div>
+                  </div>
+                  <div class="f-field span2" data-label="请假事由" data-key="reason" data-type="多行文本" data-req="是" data-width="整行">
+                    <div class="f-label">请假事由 <em>*</em><span class="f-type">多行文本</span></div>
+                    <div class="f-ctl area ph">请说明请假原因、期间工作安排，不少于 20 字</div>
+                  </div>
+                  <div class="f-field span2" data-label="附件" data-key="attachments" data-type="附件上传" data-req="否" data-width="整行">
+                    <div class="f-label">附件 <span class="f-type">附件上传</span></div>
+                    <div class="f-upload">点击或拖拽上传（支持 PDF / JPG / PNG，单个不超过 20MB）</div>
+                  </div>
+                  <div class="f-field span2" data-label="请假分段明细" data-key="leaveSegments" data-type="明细子表" data-req="否" data-width="整行">
+                    <div class="f-label">请假分段明细 <span class="f-type">明细子表</span></div>
+                    <table class="mini-tb">
+                      <thead>
+                        <tr><th style="width:44px">序号</th><th>开始时间</th><th>结束时间</th><th style="width:80px">时长</th><th style="width:140px">请假类型</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td>1</td><td>2026-12-08 09:00</td><td>2026-12-09 18:00</td><td>2.0 天</td><td>年假</td></tr>
+                        <tr><td>2</td><td>2026-12-10 09:00</td><td>2026-12-12 18:00</td><td>3.0 天</td><td>年假</td></tr>
+                        <tr><td colspan="5"><span class="add-row">＋ 添加分段</span></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 字段属性 -->
+        <div class="card">
+          <div class="card-hd" style="padding:12px 16px">
+            <div class="card-title" style="font-size:13.5px">字段属性 <span class="badge b-blue" id="fBadge">多行文本</span></div>
+          </div>
+          <div class="card-bd tight">
+            <div class="prop-sec">
+              <div class="prop-sec-t">基础设置</div>
+              <div class="prop-item">
+                <label>字段名称</label>
+                <input class="input" id="fLabel" value="请假事由">
+              </div>
+              <div class="prop-item">
+                <label>字段标识（Key）</label>
+                <input class="input" id="fKey" value="reason" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">
+              </div>
+              <div class="prop-item">
+                <label>控件类型</label>
+                <select class="select" id="fType">
+                  <option>单行文本</option>
+                  <option>多行文本</option>
+                  <option>数字输入</option>
+                  <option>金额</option>
+                  <option>日期</option>
+                  <option>下拉选择</option>
+                  <option>人员选择</option>
+                  <option>部门选择</option>
+                  <option>附件上传</option>
+                  <option>明细子表</option>
+                </select>
+              </div>
+              <div class="prop-item">
+                <label>是否必填</label>
+                <div class="seg" id="fReq">
+                  <button type="button" class="on" onclick="pickSeg(this)">必填</button>
+                  <button type="button" onclick="pickSeg(this)">选填</button>
+                </div>
+              </div>
+              <div class="prop-item">
+                <label>占位提示</label>
+                <input class="input" value="请说明请假原因、期间工作安排，不少于 20 字">
+              </div>
+              <div class="prop-item">
+                <label>组件宽度</label>
+                <div class="seg" id="fWidth">
+                  <button type="button" onclick="pickSeg(this)">1/2 栏</button>
+                  <button type="button" class="on" onclick="pickSeg(this)">整行</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="prop-sec">
+              <div class="prop-sec-t">数据与校验</div>
+              <div class="prop-item">
+                <label>数据来源</label>
+                <select class="select">
+                  <option>手工录入</option>
+                  <option>数据字典</option>
+                  <option>组织架构</option>
+                  <option>关联单据</option>
+                  <option>公式计算</option>
+                </select>
+              </div>
+              <div class="prop-item">
+                <label>校验规则</label>
+                <div class="prop-inline">
+                  <select class="select"><option>最小 / 最大长度</option><option>正则表达式</option><option>数值区间</option><option>无</option></select>
+                  <input class="input" value="20 ~ 500 字">
+                </div>
+              </div>
+              <div class="prop-item">
+                <label>默认值 / 计算公式</label>
+                <input class="input" placeholder="如 #{endDate} - #{startDate}，空则不带默认值">
+              </div>
+              <div class="prop-item">
+                <label>字段说明</label>
+                <textarea class="input" placeholder="用于发起页与审批页的填写提示">请如实填写请假事由，涉及病假的须上传医院证明。</textarea>
+              </div>
+            </div>
+
+            <div class="prop-sec">
+              <div class="prop-sec-t">节点字段权限</div>
+              <table class="perm-tb">
+                <thead>
+                  <tr><th>审批节点</th><th>可见</th><th>可编辑</th><th>必填</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>发起人</td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td></tr>
+                  <tr><td>部门负责人</td><td><span class="chk">✓</span></td><td><span class="dash">—</span></td><td><span class="dash">—</span></td></tr>
+                  <tr><td>分管副总</td><td><span class="chk">✓</span></td><td><span class="dash">—</span></td><td><span class="dash">—</span></td></tr>
+                  <tr><td>财务复核</td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td><span class="dash">—</span></td></tr>
+                </tbody>
+              </table>
+              <div class="hint-line" style="margin:10px 0 4px">权限矩阵按节点独立生效，节点未配置时继承表单默认（可见 / 只读）。</div>
+            </div>
+
+            <div class="prop-sec">
+              <div class="prop-sec-t">表单设置</div>
+              <div class="prop-item">
+                <label>表单名称</label>
+                <input class="input" value="请假申请表单">
+              </div>
+              <div class="prop-item">
+                <label>表单标识（Key）</label>
+                <input class="input" value="leave_form" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">
+              </div>
+              <div class="prop-item">
+                <label>绑定流程定义</label>
+                <select class="select">
+                  <option>请假申请 oa_leave · v3.3</option>
+                  <option>出差申请 oa_travel · v2.0</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert mt16">
+        <div class="alert-ico"><span>i</span></div>
+        <div>
+          <b>设计约定：</b>字段 Key 一经发布不可修改（历史表单快照依赖）；修改字段类型、删除字段须创建新表单版本，旧版本实例按发起时快照渲染，保证审批记录与审计证据一致。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+  var fields = document.querySelectorAll('.f-field');
+  for (var i = 0; i < fields.length; i++) {
+    fields[i].addEventListener('click', function (e) {
+      e.stopPropagation();
+      var all = document.querySelectorAll('.f-field');
+      for (var j = 0; j < all.length; j++) all[j].classList.remove('active');
+      this.classList.add('active');
+
+      document.getElementById('fLabel').value = this.getAttribute('data-label');
+      document.getElementById('fKey').value = this.getAttribute('data-key');
+      var t = this.getAttribute('data-type');
+      document.getElementById('fBadge').textContent = t;
+      document.getElementById('fType').value = t;
+
+      // 必填态
+      var segReq = document.getElementById('fReq').querySelectorAll('button');
+      var req = this.getAttribute('data-req') === '是';
+      segReq[0].classList.toggle('on', req);
+      segReq[1].classList.toggle('on', !req);
+
+      // 宽度态
+      var segW = document.getElementById('fWidth').querySelectorAll('button');
+      var span2 = this.getAttribute('data-width') === '整行';
+      segW[0].classList.toggle('on', !span2);
+      segW[1].classList.toggle('on', span2);
+    });
+  }
+
+  var def = document.querySelector('[data-key="reason"]');
+  if (def) def.classList.add('active');
+
+  function pickSeg(btn) {
+    var btns = btn.parentNode.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('on');
+    btn.classList.add('on');
+  }
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+</script>
+</body>
+</html>

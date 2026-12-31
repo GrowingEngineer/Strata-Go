@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>请假申请 · OA 管理 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .node-flow { display: flex; flex-direction: column; gap: 0; }
+  .flow-node {
+    display: flex;
+    gap: 12px;
+    padding: 12px 0;
+    position: relative;
+  }
+  .flow-node:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 13px; top: 40px; bottom: -4px;
+    width: 2px;
+    background: var(--border);
+  }
+  .fn-ico {
+    width: 28px; height: 28px;
+    flex: 0 0 28px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 600;
+    display: grid; place-items: center;
+    position: relative;
+    z-index: 2;
+    border: 2px solid #fff;
+  }
+  .flow-node.cc .fn-ico { background: #F2F3F5; color: var(--text-3); }
+  .fn-body { padding-top: 2px; }
+  .fn-name { font-size: 13px; font-weight: 500; }
+  .fn-desc { font-size: 12px; color: var(--text-3); margin-top: 2px; line-height: 1.6; }
+  .attach {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 14px; border: 1px dashed #D9DCE1;
+    border-radius: 6px; background: #FAFBFC; font-size: 12.5px; color: var(--text-3);
+  }
+  .attach b { color: var(--text-1); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item active" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">华东分公司 · 财务部</div>
+        <div class="org-card-s">数据权限：DEPT_AND_SUB</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        OA 管理 <span class="sep">/</span> 请假与出差 <span class="sep">/</span> <b>发起请假</b>
+        <span class="proto-tag">原型 - 请假单发起页</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option>集团</option>
+          <option selected>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">张</div>
+          <div>
+            <div class="user-name">张敏</div>
+            <div class="user-org">财务经理</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">发起请假单</div>
+          <div class="page-desc">流程定义 oa_leave v3 · 所属组织 华东分公司 / 财务部 · 提交后自动进入流程中心</div>
+        </div>
+        <div class="page-actions">
+          <span class="badge b-gray">草稿未保存</span>
+        </div>
+      </div>
+
+      <div class="cols-2-1">
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd">
+              <div class="card-title">基本信息</div>
+              <div class="card-extra">带 * 为必填项</div>
+            </div>
+            <div class="card-bd">
+              <div class="form-grid c3">
+                <div class="field">
+                  <label class="req">申请人</label>
+                  <input class="input" value="张敏" readonly>
+                </div>
+                <div class="field">
+                  <label class="req">工号</label>
+                  <input class="input" value="EM20230118" readonly>
+                </div>
+                <div class="field">
+                  <label class="req">所属组织</label>
+                  <input class="input" value="华东分公司 / 财务部" readonly>
+                </div>
+                <div class="field">
+                  <label>岗位</label>
+                  <input class="input" value="财务经理" readonly>
+                </div>
+                <div class="field">
+                  <label class="req">请假类型</label>
+                  <select class="select" id="leaveType" onchange="calc()">
+                    <option>年假</option>
+                    <option>事假</option>
+                    <option>病假</option>
+                    <option>婚假</option>
+                    <option>调休</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>剩余年假</label>
+                  <input class="input" value="6.0 天" readonly>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="form-grid c3">
+                <div class="field">
+                  <label class="req">开始时间</label>
+                  <input class="input" type="date" value="2026-12-08">
+                </div>
+                <div class="field">
+                  <label class="req">结束时间</label>
+                  <input class="input" type="date" value="2026-12-10">
+                </div>
+                <div class="field">
+                  <label class="req">请假时长</label>
+                  <div style="display:flex;gap:8px">
+                    <input class="input" id="days" value="3.0" onchange="calc()">
+                    <select class="select" style="width:88px"><option>天</option><option>小时</option></select>
+                  </div>
+                  <div class="hint">按工作日计算，自动扣除法定节假日</div>
+                </div>
+                <div class="field">
+                  <label class="req">工作交接人</label>
+                  <select class="select">
+                    <option>李伟 · 财务部 副经理</option>
+                    <option>周婷 · 财务部 会计</option>
+                    <option>刘洋 · 财务部 核算一组</option>
+                  </select>
+                </div>
+                <div class="field span-2">
+                  <label>紧急联系人 / 联系方式</label>
+                  <input class="input" value="李伟 / 138****6621">
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="form-grid">
+                <div class="field span-2">
+                  <label class="req">请假事由</label>
+                  <textarea class="textarea" placeholder="请填写具体事由，年假可直接说明休假安排">返乡探亲，已与李伟完成月末结账及 12 期凭证审核工作交接，休假期间保持电话畅通，紧急事项可远程处理。</textarea>
+                  <div class="hint">事由将同步至审批人，请勿填写与工作无关的敏感信息</div>
+                </div>
+                <div class="field span-2">
+                  <label>附件</label>
+                  <div class="attach">
+                    <span>支持 jpg / png / pdf，单个不超过 10MB；病假需上传医疗机构证明</span>
+                    <button class="btn btn-sm" onclick="toast('原型演示：打开附件上传弹窗')">上传附件</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">流程规则说明</div><div class="card-extra">oa_leave v3 · 发布 2026-11-20</div></div>
+            <div class="card-bd">
+              <div class="alert">
+                <div class="alert-ico"><span>i</span></div>
+                <div>
+                  审批人解析规则：<b>部门负责人</b>（ORG_LEADER，单据组织=财务部）；当 <b>请假天数 &gt; 2</b> 时进入分管副总审批分支（UP_LEVEL(2)）；审批通过后抄送人力资源部备案。<br>
+                  条件表达式：<code style="background:#fff;padding:1px 6px;border-radius:3px">days &gt; 2 &amp;&amp; leaveType != "病假"</code>，由 expr-lang 求值。
+                </div>
+              </div>
+              <div class="kv-grid c3 mt16" style="margin-top:16px">
+                <div><div class="kv-label">在途实例版本</div><div class="kv-value">v3（发起时锁定）</div></div>
+                <div><div class="kv-label">超时处理</div><div class="kv-value">节点超 24h 提醒，48h 升级</div></div>
+                <div><div class="kv-label">撤回规则</div><div class="kv-value">首节点未审批前可撤回</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd"><div class="card-title">审批流程预览</div><div class="card-extra">预计 3 个节点</div></div>
+            <div class="card-bd">
+              <div class="node-flow">
+                <div class="flow-node">
+                  <div class="fn-ico">发</div>
+                  <div class="fn-body">
+                    <div class="fn-name">发起人 · 张敏</div>
+                    <div class="fn-desc">财务部 财务经理<br>提交后进入审批</div>
+                  </div>
+                </div>
+                <div class="flow-node">
+                  <div class="fn-ico">审</div>
+                  <div class="fn-body">
+                    <div class="fn-name">部门负责人 · 李伟</div>
+                    <div class="fn-desc">ORG_LEADER · 或签<br>审批人由单据组织解析</div>
+                  </div>
+                </div>
+                <div class="flow-node">
+                  <div class="fn-ico">审</div>
+                  <div class="fn-body">
+                    <div class="fn-name">分管副总 · 王强</div>
+                    <div class="fn-desc">UP_LEVEL(2) · 条件触发<br>请假天数 &gt; 2 天时进入</div>
+                  </div>
+                </div>
+                <div class="flow-node cc">
+                  <div class="fn-ico">抄</div>
+                  <div class="fn-body">
+                    <div class="fn-name">人力资源部 · 备案</div>
+                    <div class="fn-desc">抄送节点，不阻塞流程<br>同步考勤系统</div>
+                  </div>
+                </div>
+                <div class="flow-node cc">
+                  <div class="fn-ico">结</div>
+                  <div class="fn-body">
+                    <div class="fn-name">流程结束</div>
+                    <div class="fn-desc">OA 消费 ProcessCompleted 事件<br>更新请假单状态为已通过</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">我的请假记录</div></div>
+            <div class="card-bd tight">
+              <table class="tb compact">
+                <thead><tr><th>类型</th><th>区间</th><th class="num">时长</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr><td>年假</td><td>12-08 ~ 12-10</td><td class="num">3.0 天</td><td><span class="badge b-gray">草稿</span></td></tr>
+                  <tr><td>年假</td><td>09-15 ~ 09-16</td><td class="num">2.0 天</td><td><span class="badge b-green">已通过</span></td></tr>
+                  <tr><td>事假</td><td>06-03 ~ 06-03</td><td class="num">1.0 天</td><td><span class="badge b-green">已通过</span></td></tr>
+                  <tr><td>病假</td><td>03-11 ~ 03-12</td><td class="num">2.0 天</td><td><span class="badge b-green">已通过</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar">
+        <div class="actionbar-left">
+          <span>保存草稿不会触发流程，提交后单据进入「部门负责人」节点</span>
+        </div>
+        <div class="actionbar-right">
+          <a class="btn" href="oa-workbench.html">取消</a>
+          <button class="btn" onclick="toast('已保存草稿（原型演示，不写入后端）')">保存草稿</button>
+          <a class="btn btn-primary" href="approval-detail.html">提交审批</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+  function calc() {
+    var d = parseFloat(document.getElementById('days').value) || 0;
+    if (d > 2) {
+      toast('请假天数超过 2 天，已自动加入「分管副总」审批节点');
+    }
+  }
+</script>
+</body>
+</html>

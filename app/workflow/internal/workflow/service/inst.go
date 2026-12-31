@@ -1,0 +1,230 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"platform/app/workflow/internal/workflow/model"
+	"platform/app/workflow/internal/workflow/repo"
+	"platform/pkg/authx"
+	"platform/pkg/dbx"
+	"platform/pkg/errcode"
+)
+
+// InstanceDetail 是流程实例详情，含当前节点、任务与审批记录。 | InstanceDetail is the process instance details, including the current node, tasks, and approval records.
+type InstanceDetail struct {
+	Inst        *model.ProcessInst    `json:"inst"`
+	CurrentNode *model.ProcessNode    `json:"current_node,omitempty"`
+	Tasks       []model.ProcessTask   `json:"tasks"`
+	Records     []model.ProcessRecord `json:"records"`
+}
+
+// InstListFilter 是流程实例列表筛选条件。 | InstListFilter is a filter condition for the process instance list.
+type InstListFilter struct {
+	Status  string
+	ProcKey string
+}
+
+// ListInstances 分页查询流程实例，并按当前登录人的数据权限过滤。 | ListInstances paginates and queries process instances, filtered by data permissions of the currently logged-in user.
+func (s *Service) ListInstances(ctx context.Context, claims *authx.Claims,
+	in InstListFilter, page dbx.PageReq) (dbx.PageResp[model.ProcessInst], error) {
+	if claims == nil {
+		return dbx.PageResp[model.ProcessInst]{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	filter, err := s.scope.Resolve(ctx, claims)
+	if err != nil {
+		return dbx.PageResp[model.ProcessInst]{}, translateRepoErr(err, "解析数据权限失败")
+	}
+	normalized := page.Normalize()
+	query := repo.InstFilter{
+		TenantID: claims.CompanyID,
+		Status:   in.Status,
+		ProcKey:  in.ProcKey,
+		Offset:   normalized.Offset(),
+		Limit:    normalized.Limit(),
+	}
+	switch filter.Scope {
+	case authx.ScopeAll, authx.ScopeCompany:
+		// 全租户/本公司范围不追加组织条件。 | For all-tenant/company-wide scope, no organization condition is appended.
+	default:
+		if len(filter.OrgIDs) > 0 {
+			query.OrgIDs = filter.OrgIDs
+		} else {
+			query.SelfUserID = claims.UserID
+		}
+	}
+
+	items, total, err := s.repo.ListInsts(ctx, nil, query)
+	if err != nil {
+		return dbx.PageResp[model.ProcessInst]{}, translateRepoErr(err, "查询流程实例失败")
+	}
+	return dbx.NewPageResp(items, total, normalized), nil
+}
+
+// GetInstance 查询流程实例详情。 | GetInstance queries the details of the process instance.
+func (s *Service) GetInstance(ctx context.Context, claims *authx.Claims, id int64) (*InstanceDetail, error) {
+	if claims == nil {
+		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	tenantID := claims.CompanyID
+	inst, err := s.repo.GetInstByID(ctx, nil, tenantID, id)
+	if err != nil {
+		return nil, translateRepoErr(err, "流程实例不存在")
+	}
+	tasks, err := s.repo.ListTasksByInst(ctx, nil, tenantID, inst.ID)
+	if err != nil {
+		return nil, translateRepoErr(err, "查询流程任务失败")
+	}
+	records, err := s.repo.ListRecordsByInst(ctx, nil, tenantID, inst.ID)
+	if err != nil {
+		return nil, translateRepoErr(err, "查询审批记录失败")
+	}
+	if err := s.ensureVisible(ctx, claims, inst, tasks); err != nil {
+		return nil, err
+	}
+
+	var currentNode *model.ProcessNode
+	if inst.CurrentNodeKey != nil && *inst.CurrentNodeKey != "" {
+		nodes, err := s.repo.ListNodesByDefID(ctx, nil, inst.DefID)
+		if err != nil {
+			return nil, translateRepoErr(err, "查询流程节点失败")
+		}
+		for i := range nodes {
+			if nodes[i].NodeKey == *inst.CurrentNodeKey {
+				currentNode = &nodes[i]
+				break
+			}
+		}
+	}
+	return &InstanceDetail{Inst: inst, CurrentNode: currentNode, Tasks: tasks, Records: records}, nil
+}
+
+// ensureVisible 校验当前登录人是否有权查看该实例详情： | ensureVisible checks whether the current login user has permission to view the instance details:
+// 数据权限为全租户/本公司、本人发起、本人是任一任务审批人、或实例组织在数据权限组织范围内均可查看。 | Data permission allows viewing across the tenant/company, initiated by oneself, or when the user is any task approver, or when the instance's organization is within the data-permission organization scope.
+func (s *Service) ensureVisible(ctx context.Context, claims *authx.Claims,
+	inst *model.ProcessInst, tasks []model.ProcessTask) error {
+	if inst.InitiatorID == claims.UserID {
+		return nil
+	}
+	for _, task := range tasks {
+		if task.AssigneeID == claims.UserID {
+			return nil
+		}
+	}
+	if s.scope == nil {
+		return errcode.New(errcode.CodePermissionDenied, "无权查看该流程")
+	}
+	filter, err := s.scope.Resolve(ctx, claims)
+	if err != nil {
+		return translateRepoErr(err, "解析数据权限失败")
+	}
+	if filter.IsAll() || filter.Scope == authx.ScopeCompany {
+		return nil
+	}
+	for _, orgID := range filter.OrgIDs {
+		if orgID == inst.OrgID {
+			return nil
+		}
+	}
+	return errcode.New(errcode.CodePermissionDenied, "无权查看该流程")
+}
+
+// CancelInstance 撤销流程实例，仅发起人可操作，且仅运行中的实例可撤销。 | CancelInstance cancels a process instance; only the initiator can operate, and only running instances can be canceled.
+func (s *Service) CancelInstance(ctx context.Context, claims *authx.Claims, id int64) (*InstanceDetail, error) {
+	if claims == nil {
+		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	tenantID := claims.CompanyID
+	inst, err := s.repo.GetInstByID(ctx, nil, tenantID, id)
+	if err != nil {
+		return nil, translateRepoErr(err, "流程实例不存在")
+	}
+	if inst.InitiatorID != claims.UserID {
+		return nil, errcode.New(errcode.CodePermissionDenied, "只有发起人可以撤销该流程")
+	}
+	if inst.Status != model.InstStatusRunning {
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "当前状态 %s 不允许撤销", inst.Status)
+	}
+
+	err = s.repo.WithTx(ctx, func(ctx context.Context, tx dbx.Querier) error {
+		if err := s.repo.CancelAllPendingTasks(ctx, tx, tenantID, inst.ID); err != nil {
+			return err
+		}
+		operatorID := claims.UserID
+		if err := s.writeRecord(ctx, tx, inst, "", "", nil, operatorID, model.ActionCancel, "撤销流程", nil); err != nil {
+			return err
+		}
+		return s.finishInst(ctx, tx, inst, nil, model.InstStatusCanceled)
+	})
+	if err != nil {
+		return nil, translateRepoErr(err, "撤销流程失败")
+	}
+	return s.GetInstance(ctx, claims, inst.ID)
+}
+
+// ResubmitInstance 驳回后重新提交：复制原实例表单数据生成新实例，并通过 origin_inst_id 关联原实例。 | ResubmitInstance Reject and Resubmit: Copy the original instance's form data to create a new instance and associate the original instance via origin_inst_id.
+func (s *Service) ResubmitInstance(ctx context.Context, claims *authx.Claims, id int64, in StartInstInput) (*InstanceDetail, error) {
+	if claims == nil {
+		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+	}
+	tenantID := claims.CompanyID
+	origin, err := s.repo.GetInstByID(ctx, nil, tenantID, id)
+	if err != nil {
+		return nil, translateRepoErr(err, "流程实例不存在")
+	}
+	if origin.InitiatorID != claims.UserID {
+		return nil, errcode.New(errcode.CodePermissionDenied, "只有发起人可以重新提交该流程")
+	}
+	if origin.Status != model.InstStatusRejected {
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "当前状态 %s 不允许重新提交，仅 REJECTED 实例可重提", origin.Status)
+	}
+
+	formData := origin.FormData
+	if len(in.FormData) > 0 {
+		formData = in.FormData
+	}
+	// wf_process_inst 上有 (tenant_id, biz_type, business_key) 唯一索引， | wf_process_inst has (tenant_id, biz_type, business_key) unique indexes,
+	// 重提必须换一个 business_key，否则会撞唯一键；调用方可显式指定。 | Re-submission must use a different business_key to avoid a unique key conflict; the caller can explicitly specify it.
+	businessKey := strings.TrimSpace(in.BusinessKey)
+	if businessKey == "" {
+		businessKey = resubmitBusinessKey(origin.BusinessKey)
+	}
+	bizTitle := origin.BizTitle
+	if title := strings.TrimSpace(in.BizTitle); title != "" {
+		bizTitle = optionalString(title)
+	}
+	orgPath := claims.OrgPath
+	inst := &model.ProcessInst{
+		TenantID:         tenantID,
+		OrgID:            origin.OrgID,
+		OrgPath:          origin.OrgPath,
+		ProcKey:          origin.ProcKey,
+		DefID:            origin.DefID,
+		DefVersion:       origin.DefVersion,
+		BizType:          origin.BizType,
+		BusinessKey:      businessKey,
+		BizTitle:         bizTitle,
+		InitiatorID:      claims.UserID,
+		InitiatorOrgPath: optionalString(orgPath),
+		Status:           model.InstStatusRunning,
+		FormData:         formData,
+		OriginInstID:     &origin.ID,
+	}
+	if err := s.launch(ctx, claims, inst, in.Vars); err != nil {
+		return nil, err
+	}
+	return s.GetInstance(ctx, claims, inst.ID)
+}
+
+// resubmitBusinessKey 为驳回重提生成新的业务单号：原单号截断到 48 字符后追加 "-R"+秒级时间戳。 | resubmitBusinessKey generates a new business number for resubmission after rejection: the original number is truncated to 48 characters and appended with "-R" + second-level timestamp.
+func resubmitBusinessKey(origin string) string {
+	base := strings.TrimSpace(origin)
+	base = strings.TrimSuffix(base, "/")
+	const maxBase = 48
+	if runes := []rune(base); len(runes) > maxBase {
+		base = string(runes[:maxBase])
+	}
+	return fmt.Sprintf("%s-R%d", base, time.Now().Unix())
+}

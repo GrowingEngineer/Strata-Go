@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>预算执行看板 · 财务中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .filters {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+  }
+  .filters .lb { font-size: 12.5px; color: var(--text-3); }
+  .rate-cell { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+  .rate-cell .progress { flex: 1; height: 6px; }
+  .rate-cell .pct { font-size: 12px; color: var(--text-2); width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+  .grp-row td { background: #F7F9FC !important; font-weight: 600; color: var(--text-1); }
+  .mini-legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-3); }
+  .mini-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item active" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">华东分公司 · 财务部</div>
+        <div class="org-card-s">数据权限：DEPT_AND_SUB</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        财务中心 <span class="sep">/</span> 预算管理 <span class="sep">/</span> <b>预算执行看板</b>
+        <span class="proto-tag">原型 - 预算执行看板</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option>集团</option>
+          <option selected>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">张</div>
+          <div>
+            <div class="user-name">张敏</div>
+            <div class="user-org">财务经理</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">预算执行看板</div>
+          <div class="page-desc">2026 年度预算 · 数据截至 2026-12-04 10:30 · 口径含已执行 + 占用冻结金额</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" onclick="toast('原型演示：导出预算执行表（Excel）')">导出报表</button>
+          <button class="btn" onclick="toast('原型演示：发起预算调整单，进入流程中心')">预算调整</button>
+          <a class="btn btn-primary" href="finance-expense.html">发起报销</a>
+        </div>
+      </div>
+
+      <div class="grid g4">
+        <div class="stat">
+          <div class="stat-label">年度预算总额</div>
+          <div class="stat-value">¥8,600.00<span class="stat-unit">万</span></div>
+          <div class="stat-sub">集团下达 · 华东分公司 3 个部门</div>
+        </div>
+        <div class="stat green">
+          <div class="stat-label">已执行金额</div>
+          <div class="stat-value">¥5,742.00<span class="stat-unit">万</span></div>
+          <div class="stat-sub">执行率 66.8% · 同比 <span class="up">+6.2%</span></div>
+        </div>
+        <div class="stat orange">
+          <div class="stat-label">占用冻结金额</div>
+          <div class="stat-value">¥286.40<span class="stat-unit">万</span></div>
+          <div class="stat-sub">在途单据 18 张，待审批</div>
+        </div>
+        <div class="stat red">
+          <div class="stat-label">可用余额</div>
+          <div class="stat-value">¥2,571.60<span class="stat-unit">万</span></div>
+          <div class="stat-sub">其中 2 个科目已超预算</div>
+        </div>
+      </div>
+
+      <div class="cols-2-1 mt16">
+        <div class="card" style="margin-top:0">
+          <div class="card-hd">
+            <div class="card-title">月度执行趋势</div>
+            <div class="mini-legend">
+              <span><i style="background:#2F6BFF"></i>月度实际</span>
+              <span><i style="background:#C9D8FF"></i>月度预算</span>
+            </div>
+          </div>
+          <div class="card-bd">
+            <div class="bar-chart" style="height:170px">
+              <div class="bar-col"><span class="bv">386</span><div class="b" style="height:42%"></div><span class="bl">1月</span></div>
+              <div class="bar-col"><span class="bv">402</span><div class="b" style="height:44%"></div><span class="bl">2月</span></div>
+              <div class="bar-col"><span class="bv">512</span><div class="b" style="height:56%"></div><span class="bl">3月</span></div>
+              <div class="bar-col"><span class="bv">468</span><div class="b" style="height:51%"></div><span class="bl">4月</span></div>
+              <div class="bar-col"><span class="bv">521</span><div class="b" style="height:57%"></div><span class="bl">5月</span></div>
+              <div class="bar-col"><span class="bv">604</span><div class="b" style="height:66%"></div><span class="bl">6月</span></div>
+              <div class="bar-col"><span class="bv">488</span><div class="b" style="height:53%"></div><span class="bl">7月</span></div>
+              <div class="bar-col"><span class="bv">536</span><div class="b" style="height:58%"></div><span class="bl">8月</span></div>
+              <div class="bar-col"><span class="bv">621</span><div class="b" style="height:68%"></div><span class="bl">9月</span></div>
+              <div class="bar-col"><span class="bv">578</span><div class="b" style="height:63%"></div><span class="bl">10月</span></div>
+              <div class="bar-col"><span class="bv">642</span><div class="b" style="height:70%"></div><span class="bl">11月</span></div>
+              <div class="bar-col"><span class="bv">48</span><div class="b" style="height:12%;background:linear-gradient(180deg,#9DB6FF,#6C8CFF)"></div><span class="bl">12月</span></div>
+            </div>
+            <div class="hint" style="margin-top:6px">单位：万元。12 月为当月累计至 12-04 的实际发生额，去年同期 596 万元。</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:0">
+          <div class="card-hd"><div class="card-title">部门执行率</div><div class="card-extra">按已执行+占用</div></div>
+          <div class="card-bd">
+            <div style="margin-bottom:16px">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>财务部</span><b>¥1,286.4 万 / 1,600 万</b></div>
+              <div class="progress"><div class="bar" style="width:80%"></div></div>
+              <div style="text-align:right;font-size:12px;color:var(--text-3);margin-top:4px">80.4%</div>
+            </div>
+            <div style="margin-bottom:16px">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>市场部</span><b>¥2,164.8 万 / 2,600 万</b></div>
+              <div class="progress"><div class="bar orange" style="width:83%"></div></div>
+              <div style="text-align:right;font-size:12px;color:var(--text-3);margin-top:4px">83.3%</div>
+            </div>
+            <div style="margin-bottom:16px">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>采购部</span><b>¥1,842.6 万 / 2,000 万</b></div>
+              <div class="progress"><div class="bar red" style="width:92%"></div></div>
+              <div style="text-align:right;font-size:12px;color:var(--danger);margin-top:4px">92.1% 接近上限</div>
+            </div>
+            <div style="margin-bottom:16px">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>人力资源部</span><b>¥734.6 万 / 1,400 万</b></div>
+              <div class="progress"><div class="bar green" style="width:52%"></div></div>
+              <div style="text-align:right;font-size:12px;color:var(--text-3);margin-top:4px">52.5%</div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>行政部</span><b>¥1,000.0 万 / 1,000 万</b></div>
+              <div class="progress"><div class="bar red" style="width:100%"></div></div>
+              <div style="text-align:right;font-size:12px;color:var(--danger);margin-top:4px">100.0% 已用尽</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">预算科目执行明细</div>
+          <div class="card-extra">
+            <span class="badge b-red">超预算 2 项</span>
+            <span class="badge b-orange">预警 3 项</span>
+          </div>
+        </div>
+        <div class="filters">
+          <span class="lb">组织维度</span>
+          <select class="select" style="width:180px;height:30px">
+            <option>华东分公司（本级）</option>
+            <option>华东分公司 / 财务部</option>
+            <option>华东分公司 / 市场部</option>
+            <option>华东分公司 / 采购部</option>
+          </select>
+          <span class="lb">预算年度</span>
+          <select class="select" style="width:110px;height:30px"><option>2026 年</option><option>2025 年</option></select>
+          <span class="lb">科目类型</span>
+          <select class="select" style="width:130px;height:30px"><option>全部科目</option><option>管理费用</option><option>销售费用</option><option>研发费用</option></select>
+          <span class="lb">状态</span>
+          <select class="select" style="width:120px;height:30px"><option>全部</option><option>执行中</option><option>预警</option><option>超预算</option></select>
+          <span style="flex:1"></span>
+          <span class="hint">金额单位：元</span>
+        </div>
+        <table class="tb">
+          <thead>
+            <tr>
+              <th style="width:150px">预算科目</th>
+              <th>归属组织</th>
+              <th class="num">年度预算</th>
+              <th class="num">已执行</th>
+              <th class="num">占用冻结</th>
+              <th class="num">可用余额</th>
+              <th style="width:190px">执行进度</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="grp-row"><td colspan="8">管理费用类（6602）</td></tr>
+            <tr>
+              <td>6602.01 差旅费</td><td>财务部</td>
+              <td class="num">480,000.00</td>
+              <td class="num">319,200.00</td>
+              <td class="num">12,860.00</td>
+              <td class="num">147,940.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar" style="width:69%"></div></div><span class="pct">69.2%</span></div>
+              </td>
+              <td><span class="badge b-green">正常</span></td>
+            </tr>
+            <tr>
+              <td>6602.02 业务招待费</td><td>财务部</td>
+              <td class="num">120,000.00</td>
+              <td class="num">108,600.00</td>
+              <td class="num">1,520.00</td>
+              <td class="num">9,880.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar orange" style="width:91%"></div></div><span class="pct">91.8%</span></div>
+              </td>
+              <td><span class="badge b-orange">预警</span></td>
+            </tr>
+            <tr class="row-danger">
+              <td>6602.03 会议费</td><td>市场部</td>
+              <td class="num">260,000.00</td>
+              <td class="num">268,400.00</td>
+              <td class="num">6,800.00</td>
+              <td class="num" style="color:var(--danger)">-15,200.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar red" style="width:100%"></div></div><span class="pct" style="color:var(--danger)">105.8%</span></div>
+              </td>
+              <td><span class="badge b-red">超预算</span></td>
+            </tr>
+            <tr>
+              <td>6602.04 办公费</td><td>行政部</td>
+              <td class="num">160,000.00</td>
+              <td class="num">96,420.00</td>
+              <td class="num">2,180.00</td>
+              <td class="num">61,400.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar" style="width:62%"></div></div><span class="pct">61.6%</span></div>
+              </td>
+              <td><span class="badge b-green">正常</span></td>
+            </tr>
+            <tr>
+              <td>6602.05 职工福利费</td><td>人力资源部</td>
+              <td class="num">420,000.00</td>
+              <td class="num">286,300.00</td>
+              <td class="num">4,280.00</td>
+              <td class="num">129,420.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar" style="width:69%"></div></div><span class="pct">69.2%</span></div>
+              </td>
+              <td><span class="badge b-green">正常</span></td>
+            </tr>
+            <tr class="grp-row"><td colspan="8">销售费用类（6601）</td></tr>
+            <tr>
+              <td>6601.01 市场推广费</td><td>市场部</td>
+              <td class="num">2,400,000.00</td>
+              <td class="num">1,624,800.00</td>
+              <td class="num">186,000.00</td>
+              <td class="num">589,200.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar" style="width:75%"></div></div><span class="pct">75.5%</span></div>
+              </td>
+              <td><span class="badge b-green">正常</span></td>
+            </tr>
+            <tr>
+              <td>6601.02 客户开发费</td><td>市场部</td>
+              <td class="num">860,000.00</td>
+              <td class="num">742,600.00</td>
+              <td class="num">38,400.00</td>
+              <td class="num">79,000.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar orange" style="width:91%"></div></div><span class="pct">90.8%</span></div>
+              </td>
+              <td><span class="badge b-orange">预警</span></td>
+            </tr>
+            <tr class="row-danger">
+              <td>6601.03 渠道返利</td><td>采购部</td>
+              <td class="num">520,000.00</td>
+              <td class="num">548,600.00</td>
+              <td class="num">0.00</td>
+              <td class="num" style="color:var(--danger)">-28,600.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar red" style="width:100%"></div></div><span class="pct" style="color:var(--danger)">105.5%</span></div>
+              </td>
+              <td><span class="badge b-red">超预算</span></td>
+            </tr>
+            <tr class="grp-row"><td colspan="8">研发费用类（5301）</td></tr>
+            <tr>
+              <td>5301.01 委外研发费</td><td>集团 / 研发中心</td>
+              <td class="num">3,200,000.00</td>
+              <td class="num">1,860,000.00</td>
+              <td class="num">32,000.00</td>
+              <td class="num">1,308,000.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar green" style="width:59%"></div></div><span class="pct">59.1%</span></div>
+              </td>
+              <td><span class="badge b-green">正常</span></td>
+            </tr>
+            <tr class="total">
+              <td colspan="2">合计</td>
+              <td class="num">8,420,000.00</td>
+              <td class="num">5,860,920.00</td>
+              <td class="num">284,040.00</td>
+              <td class="num">2,275,040.00</td>
+              <td>
+                <div class="rate-cell"><div class="progress"><div class="bar" style="width:73%"></div></div><span class="pct">73.0%</span></div>
+              </td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="padding:12px 20px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div class="hint">共 10 个科目 · 每页 20 条 · 数据来源 finance / budget_execution 视图</div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm">上一页</button>
+            <button class="btn btn-sm btn-primary">1</button>
+            <button class="btn btn-sm">下一页</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><div class="card-title">超预算与预警说明</div><div class="card-extra">规则：执行率 ≥ 90% 预警，&gt; 100% 超预算</div></div>
+        <div class="card-bd">
+          <div class="alert danger">
+            <div class="alert-ico">!</div>
+            <div>
+              <b>6602.03 会议费</b> 已超预算 ¥15,200.00（105.8%），需提交预算调整单或压缩后续支出；超预算科目的新增报销将被流程中心拦截，需分管副总特批。
+            </div>
+          </div>
+          <div class="alert danger" style="margin-top:12px">
+            <div class="alert-ico">!</div>
+            <div>
+              <b>6601.03 渠道返利</b> 已超预算 ¥28,600.00（105.5%），建议在 12 期结账前完成预算追加审批，否则影响年度经营考核口径。
+            </div>
+          </div>
+          <div class="alert warn" style="margin-top:12px">
+            <div class="alert-ico"><span>!</span></div>
+            <div>
+              预警科目：业务招待费（91.8%）、客户开发费（90.8%）、采购部总额（92.1%）；系统已向责任部门负责人推送预警通知。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+</script>
+</body>
+</html>

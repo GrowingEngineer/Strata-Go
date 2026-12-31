@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package platform.operation.v1;
+
+option go_package = "platform/gen/go/operation/v1;operationv1";
+
+// 运营服务（OperationService）v1 契约。P0 仅提供健康探测占位 RPC， | Operation Service (OperationService) v1 contract. P0 only provides placeholder RPC for health check.
+// 业务接口在对应阶段按领域补充。 | The business interface is supplemented according to the domain at the corresponding stage.
+service OperationService {
+  // Ping 用于网关与注册中心探活。 | Ping is used for gateway and registry liveness check.
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+// PingRequest 探活入参。 | PingRequest liveness check input parameters.
+message PingRequest {
+  // trace_id 透传链路标识，便于跨服务串联。 | trace_id passes through the link identifier for cross-service tracing.
+  string trace_id = 1;
+}
+
+// PingResponse 探活出参。 | PingResponse liveness check output parameters.
+message PingResponse {
+  string service = 1;
+  string version = 2;
+  int64 server_time = 3;
+}

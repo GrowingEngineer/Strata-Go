@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>总账凭证 · 财务中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .vch-head {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px 20px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(90deg, #F7FAFF, #fff);
+    border-radius: 8px 8px 0 0;
+  }
+  .vch-head .lb { font-size: 12px; color: var(--text-3); margin-bottom: 3px; }
+  .vch-head .vl { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .entry-table td { padding: 8px 10px; }
+  .entry-table .input, .entry-table .select { height: 32px; font-size: 12.5px; padding: 0 8px; }
+  .entry-table tfoot td { background: #F7F8FA; font-weight: 600; padding: 12px 10px; }
+  .balance-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 20px; border-radius: 8px; margin-top: 16px;
+    background: #F0FFF3; border: 1px solid #C8F5D2; color: #007A20; font-size: 13px;
+  }
+  .balance-bar.bad { background: #FFF3F2; border-color: #FFD5D2; color: #CB2634; }
+  .balance-bar .amt { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sign-row { display: flex; gap: 28px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+  .sign-row .s { display: flex; align-items: center; gap: 8px; }
+  .sign-ico { width: 22px; height: 22px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: grid; place-items: center; font-size: 11px; }
+  .sign-ico.ok { background: #E8FFEA; color: #009A29; }
+  .period-line { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .period-line:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item active" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">华东分公司 · 财务部</div>
+        <div class="org-card-s">数据权限：DEPT_AND_SUB</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        财务中心 <span class="sep">/</span> 总账 <span class="sep">/</span> <b>记账凭证</b>
+        <span class="proto-tag">原型 - 总账凭证页</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option>集团</option>
+          <option selected>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">张</div>
+          <div>
+            <div class="user-name">张敏</div>
+            <div class="user-org">财务经理</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">记账凭证</div>
+          <div class="page-desc">凭证字 记 · 凭证号 记-2026-12-0037 · 账套 HD001（华东分公司）· 状态：待审核</div>
+        </div>
+        <div class="page-actions">
+          <span class="badge b-blue b-dot">未记账</span>
+          <a class="btn" href="finance-budget.html">预算执行</a>
+          <button class="btn" onclick="toast('原型演示：打印凭证（A4 横向）')">打印</button>
+        </div>
+      </div>
+
+      <div class="cols-2-1">
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="vch-head">
+              <div><div class="lb">凭证日期</div><div class="vl">2026-12-04</div></div>
+              <div><div class="lb">会计期间</div><div class="vl">2026 年 12 期</div></div>
+              <div><div class="lb">凭证字 / 号</div><div class="vl">记 - 0037</div></div>
+              <div><div class="lb">附单据张数</div><div class="vl">4 张</div></div>
+              <div><div class="lb">制单人</div><div class="vl">周婷</div></div>
+              <div><div class="lb">来源</div><div class="vl">费用报销单 BX20261204007</div></div>
+            </div>
+
+            <div class="card-bd" style="padding:0">
+              <table class="tb entry-table">
+                <thead>
+                  <tr>
+                    <th style="width:46px">行号</th>
+                    <th style="width:220px">摘要</th>
+                    <th style="width:250px">会计科目</th>
+                    <th style="width:180px">辅助核算</th>
+                    <th style="width:140px" class="num">借方金额</th>
+                    <th style="width:140px" class="num">贷方金额</th>
+                  </tr>
+                </thead>
+                <tbody id="entryBody">
+                  <tr>
+                    <td>1</td>
+                    <td><input class="input" value="报销华东区客户拜访差旅费"></td>
+                    <td><select class="select"><option>6602.01 管理费用-差旅费</option><option>6602.02 管理费用-业务招待费</option></select></td>
+                    <td><input class="input" value="部门:财务部 / 项目:PJ2026-HD-018"></td>
+                    <td><input class="input num dr" value="7,500.00" oninput="balance()"></td>
+                    <td><input class="input num cr" value="0.00" oninput="balance()"></td>
+                  </tr>
+                  <tr>
+                    <td>2</td>
+                    <td><input class="input" value="报销业务招待费"></td>
+                    <td><select class="select"><option>6602.02 管理费用-业务招待费</option><option>6602.01 管理费用-差旅费</option></select></td>
+                    <td><input class="input" value="部门:财务部 / 客户:上海某科技"></td>
+                    <td><input class="input num dr" value="1,520.00" oninput="balance()"></td>
+                    <td><input class="input num cr" value="0.00" oninput="balance()"></td>
+                  </tr>
+                  <tr>
+                    <td>3</td>
+                    <td><input class="input" value="报销进项税额（专票）"></td>
+                    <td><select class="select"><option>2221.01 应交税费-应交增值税(进项税额)</option><option>2221.05 应交税费-待认证进项税额</option></select></td>
+                    <td><input class="input" value="税率:6% / 认证期间:2026-12"></td>
+                    <td><input class="input num dr" value="728.30" oninput="balance()"></td>
+                    <td><input class="input num cr" value="0.00" oninput="balance()"></td>
+                  </tr>
+                  <tr>
+                    <td>4</td>
+                    <td><input class="input" value="应付员工报销款"></td>
+                    <td><select class="select"><option>2241 其他应付款-员工报销</option><option>1002 银行存款-招商银行 8821</option></select></td>
+                    <td><input class="input" value="人员:张敏 / 组织:华东分公司财务部"></td>
+                    <td><input class="input num dr" value="0.00" oninput="balance()"></td>
+                    <td><input class="input num cr" value="9,748.30" oninput="balance()"></td>
+                  </tr>
+                  <tr>
+                    <td>5</td>
+                    <td><input class="input" value="转出不可抵扣进项税额"></td>
+                    <td><select class="select"><option>6602.01 管理费用-差旅费</option><option>6602.02 管理费用-业务招待费</option></select></td>
+                    <td><input class="input" value="部门:财务部 / 原因:招待费不可抵扣"></td>
+                    <td><input class="input num dr" value="1,520.00" oninput="balance()"></td>
+                    <td><input class="input num cr" value="0.00" oninput="balance()"></td>
+                  </tr>
+                  <tr>
+                    <td>6</td>
+                    <td><input class="input" value="冲减待认证进项税额"></td>
+                    <td><select class="select"><option>2221.05 应交税费-待认证进项税额</option><option>2221.01 应交税费-应交增值税(进项税额)</option></select></td>
+                    <td><input class="input" value="税率:6% / 期间:2026-12"></td>
+                    <td><input class="input num dr" value="0.00" oninput="balance()"></td>
+                    <td><input class="input num cr" value="1,520.00" oninput="balance()"></td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="4" style="text-align:right">合计</td>
+                    <td class="num" id="sumDr">¥11,268.30</td>
+                    <td class="num" id="sumCr">¥11,268.30</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="balance-bar" id="balanceBar">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-size:15px">✓</span>
+              <div>
+                <b>借贷平衡校验通过</b><br>
+                <span style="font-size:12px;opacity:.85" id="balTip">借方合计 = 贷方合计 = ¥11,268.30，差额 ¥0.00</span>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div class="amt" id="balAmt2">¥11,268.30</div>
+              <div style="font-size:12px;opacity:.85">记账本位币 CNY</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">凭证附件与来源单据</div><div class="card-extra">共 4 张</div></div>
+            <div class="card-bd">
+              <table class="tb compact">
+                <thead><tr><th>类型</th><th>单号</th><th>摘要</th><th class="num">金额</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr><td>费用报销单</td><td>BX20261204007</td><td>华东区域客户拜访差旅费</td><td class="num">¥12,860.00</td><td><span class="badge b-green">已审批</span></td><td><a class="link" href="approval-detail.html">查看</a></td></tr>
+                  <tr><td>增值税专用发票</td><td>25317000000123456789</td><td>铁路电子客票</td><td class="num">¥1,460.00</td><td><span class="badge b-green">已查验</span></td><td><a class="link" href="finance-expense.html">查看</a></td></tr>
+                  <tr><td>增值税专用发票</td><td>25317000000123456790</td><td>住宿服务费</td><td class="num">¥2,760.00</td><td><span class="badge b-green">已查验</span></td><td><a class="link" href="finance-expense.html">查看</a></td></tr>
+                  <tr><td>增值税专用发票</td><td>25317000000123456791</td><td>住宿服务费</td><td class="num">¥3,280.00</td><td><span class="badge b-orange">待查验</span></td><td><a class="link" href="finance-expense.html">查看</a></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">签章与记账流转</div><div class="card-extra">规则：凭证只允许红冲，不允许删除</div></div>
+            <div class="card-bd">
+              <div class="sign-row">
+                <span class="s"><span class="sign-ico ok">✓</span>制单 周婷 2026-12-04 10:12</span>
+                <span class="s"><span class="sign-ico">2</span>审核 待处理（张敏）</span>
+                <span class="s"><span class="sign-ico">3</span>记账 待处理（系统自动）</span>
+                <span class="s"><span class="sign-ico">4</span>结账 期间未结账</span>
+              </div>
+              <div class="alert" style="margin-top:16px">
+                <div class="alert-ico"><span>i</span></div>
+                <div>已记账凭证不可修改或删除，如发现错误请使用「红冲凭证」功能生成反向凭证；本凭证来源于费用报销单自动生成，明细金额与单据一致。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd"><div class="card-title">期间结账状态</div><div class="card-extra">账套 HD001</div></div>
+            <div class="card-bd">
+              <div class="period-line"><span>2026 年 12 期</span><span class="badge b-blue">开放中</span></div>
+              <div class="period-line"><span>2026 年 11 期</span><span class="badge b-gray">已结账 · 锁定</span></div>
+              <div class="period-line"><span>2026 年 10 期</span><span class="badge b-gray">已结账 · 锁定</span></div>
+              <div class="period-line"><span>结账截止日</span><b>2026-12-28</b></div>
+              <div class="period-line"><span>本期未记账凭证</span><b>17 张</b></div>
+              <div class="hint" style="margin-top:12px">结账后本期凭证全部锁定，如需调整请在下一期间通过红冲处理。</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">本期凭证汇总</div></div>
+            <div class="card-bd">
+              <div class="kv-grid" style="grid-template-columns:1fr 1fr;gap:14px">
+                <div><div class="kv-label">本期凭证张数</div><div class="kv-value strong">37 张</div></div>
+                <div><div class="kv-label">已记账</div><div class="kv-value strong">20 张</div></div>
+                <div><div class="kv-label">待审核</div><div class="kv-value strong" style="color:var(--warning)">17 张</div></div>
+                <div><div class="kv-label">红冲凭证</div><div class="kv-value strong">1 张</div></div>
+                <div><div class="kv-label">借方发生额</div><div class="kv-value money">¥4,286,300.00</div></div>
+                <div><div class="kv-label">贷方发生额</div><div class="kv-value money">¥4,286,300.00</div></div>
+              </div>
+              <div class="divider" style="margin:16px 0"></div>
+              <div style="font-size:12.5px;color:var(--text-3);line-height:1.9">
+                试算平衡：期初余额 + 本期借方 − 本期贷方 = 期末余额<br>
+                借贷差额 <b style="color:var(--success)">¥0.00</b>（平衡）
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">常用科目</div></div>
+            <div class="card-bd" style="font-size:12.5px;color:var(--text-2);line-height:2">
+              <div>6602.01 管理费用-差旅费</div>
+              <div>6602.02 管理费用-业务招待费</div>
+              <div>2241 其他应付款-员工报销</div>
+              <div>2221.01 应交税费-应交增值税(进项税额)</div>
+              <div>1002 银行存款-招商银行 8821</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar">
+        <div class="actionbar-left">
+          <span>制单人：周婷 · 会计</span>
+          <span class="badge b-gray">凭证号 记-2026-12-0037</span>
+        </div>
+        <div class="actionbar-right">
+          <button class="btn" onclick="toast('原型演示：已保存为草稿凭证')">保存草稿</button>
+          <button class="btn btn-danger" onclick="toast('原型演示：提交红冲申请，需生成反向凭证并经审核')">红冲</button>
+          <button class="btn btn-primary" onclick="audit()">审核通过并记账</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 2000);
+  }
+  function fmt(n) {
+    var s = (Number(n) || 0).toFixed(2).split('.');
+    s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return s.join('.');
+  }
+  function parseNum(v) { return parseFloat(String(v).replace(/,/g, '')) || 0; }
+  function balance() {
+    var dr = document.querySelectorAll('#entryBody .dr');
+    var cr = document.querySelectorAll('#entryBody .cr');
+    var sd = 0, sc = 0;
+    for (var i = 0; i < dr.length; i++) sd += parseNum(dr[i].value);
+    for (var j = 0; j < cr.length; j++) sc += parseNum(cr[j].value);
+    document.getElementById('sumDr').textContent = '¥' + fmt(sd);
+    document.getElementById('sumCr').textContent = '¥' + fmt(sc);
+    var bar = document.getElementById('balanceBar');
+    var tip = document.getElementById('balTip');
+    var diff = sd - sc;
+    if (Math.abs(diff) < 0.005) {
+      bar.classList.remove('bad');
+      bar.querySelector('b').textContent = '借贷平衡校验通过';
+      tip.textContent = '借方合计 = 贷方合计 = ¥' + fmt(sd) + '，差额 ¥0.00';
+      document.getElementById('balAmt2').textContent = '¥' + fmt(sd);
+    } else {
+      bar.classList.add('bad');
+      bar.querySelector('b').textContent = '借贷不平衡，无法记账';
+      tip.textContent = '借方 ¥' + fmt(sd) + ' / 贷方 ¥' + fmt(sc) + '，差额 ¥' + fmt(Math.abs(diff)) + (diff > 0 ? '（借方多）' : '（贷方多）');
+      document.getElementById('balAmt2').textContent = '差额 ¥' + fmt(Math.abs(diff));
+    }
+  }
+  function audit() {
+    var sd = parseNum(document.getElementById('sumDr').textContent.replace('¥', '').replace(/,/g, ''));
+    var sc = parseNum(document.getElementById('sumCr').textContent.replace('¥', '').replace(/,/g, ''));
+    if (Math.abs(sd - sc) > 0.005) { toast('借贷不平衡，请先调整分录再记账'); return; }
+    toast('原型演示：审核通过，凭证已记账，期间累计发生额已更新');
+  }
+</script>
+</body>
+</html>

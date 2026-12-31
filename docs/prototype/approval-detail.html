@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>审批详情 · 流程中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .doc-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(90deg, #F7FAFF, #fff);
+    border-radius: 8px 8px 0 0;
+  }
+  .doc-no { font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .doc-title { font-size: 18px; font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .doc-meta { display: flex; gap: 24px; margin-top: 10px; font-size: 12.5px; color: var(--text-3); flex-wrap: wrap; }
+  .doc-meta b { color: var(--text-1); font-weight: 500; }
+  .amount-box { text-align: right; flex: 0 0 auto; }
+  .amount-box .lb { font-size: 12px; color: var(--text-3); }
+  .amount-box .val { font-size: 24px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+  .op-chip {
+    display: inline-flex; align-items: center; height: 26px; padding: 0 10px;
+    border-radius: 13px; background: #F2F3F5; color: var(--text-2);
+    font-size: 12px; cursor: pointer; margin-right: 8px; margin-bottom: 8px;
+  }
+  .op-chip:hover { background: var(--primary-light); color: var(--primary); }
+  .flow-summary { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+  .flow-summary i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+  .op-bar-title { font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item active" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">华东分公司 · 财务部</div>
+        <div class="org-card-s">数据权限：DEPT_AND_SUB</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        流程中心 <span class="sep">/</span> 任务处理 <span class="sep">/</span> <b>审批详情</b>
+        <span class="proto-tag">原型 - 审批详情页</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option>集团</option>
+          <option selected>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">张</div>
+          <div>
+            <div class="user-name">张敏</div>
+            <div class="user-org">财务经理</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">费用报销单审批</div>
+          <div class="page-desc">流程实例 pi_20261204_0007 · 定义 fin_expense v4 · 待我审批</div>
+        </div>
+        <div class="page-actions">
+          <a class="btn" href="oa-workbench.html">返回待办</a>
+          <button class="btn" onclick="toast('原型演示：打印单据预览')">打印单据</button>
+        </div>
+      </div>
+
+      <div class="cols-2-1">
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="doc-head">
+              <div>
+                <div class="doc-no">单号 BX20261204007</div>
+                <div class="doc-title">
+                  华东区域客户拜访差旅费报销
+                  <span class="badge b-blue b-dot">审批中</span>
+                  <span class="badge b-orange">已超时 6 小时</span>
+                </div>
+                <div class="doc-meta">
+                  <span>报销人 <b>张敏</b></span>
+                  <span>所属组织 <b>华东分公司 / 财务部</b></span>
+                  <span>提交时间 <b>2026-12-03 18:42</b></span>
+                  <span>当前节点 <b>财务经理审批</b></span>
+                </div>
+              </div>
+              <div class="amount-box">
+                <div class="lb">报销金额（人民币）</div>
+                <div class="val">¥12,860.00</div>
+                <div class="lb">壹万贰仟捌佰陆拾元整</div>
+              </div>
+            </div>
+
+            <div class="card-bd">
+              <div style="font-size:13px;font-weight:600;margin-bottom:14px;color:var(--text-1)">单据信息</div>
+              <div class="kv-grid">
+                <div><div class="kv-label">费用类型</div><div class="kv-value">差旅费 - 客户拜访</div></div>
+                <div><div class="kv-label">费用归属部门</div><div class="kv-value">华东分公司 / 财务部</div></div>
+                <div><div class="kv-label">预算科目</div><div class="kv-value">6602 管理费用 - 差旅费</div></div>
+                <div><div class="kv-label">预算年度</div><div class="kv-value">2026 年 12 期</div></div>
+                <div><div class="kv-label">出差事由</div><div class="kv-value">拜访上海、杭州重点客户，配合年度续约谈判</div></div>
+                <div><div class="kv-label">出差区间</div><div class="kv-value">2026-11-24 至 2026-11-28（5 天）</div></div>
+                <div><div class="kv-label">收款账户</div><div class="kv-value">张敏 · 招商银行 **** 8821</div></div>
+                <div><div class="kv-label">关联发票</div><div class="kv-value">3 张（已查验 3 张）</div></div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+                <div style="font-size:13px;font-weight:600">费用明细</div>
+                <span class="tag">共 6 行 · 已关联发票 3 张</span>
+              </div>
+              <table class="tb">
+                <thead>
+                  <tr>
+                    <th style="width:44px">序号</th>
+                    <th>发生日期</th>
+                    <th>费用类型</th>
+                    <th>费用说明</th>
+                    <th class="num">金额</th>
+                    <th class="num">税额</th>
+                    <th>发票号</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>1</td><td>2026-11-24</td><td>城市间交通</td><td>上海虹桥 - 杭州东 高铁二等座（2 人）</td><td class="num">¥1,460.00</td><td class="num">¥41.51</td><td>25317000000123456789</td></tr>
+                  <tr><td>2</td><td>2026-11-24</td><td>住宿费</td><td>杭州某酒店 标准间 2 晚</td><td class="num">¥2,760.00</td><td class="num">¥156.23</td><td>25317000000123456790</td></tr>
+                  <tr><td>3</td><td>2026-11-25</td><td>市内交通</td><td>客户拜访往返打车费（6 次）</td><td class="num">¥486.00</td><td class="num">¥14.16</td><td>—</td></tr>
+                  <tr><td>4</td><td>2026-11-26</td><td>住宿费</td><td>上海某酒店 标准间 2 晚</td><td class="num">¥3,280.00</td><td class="num">¥185.66</td><td>25317000000123456791</td></tr>
+                  <tr><td>5</td><td>2026-11-27</td><td>业务招待</td><td>客户商务宴请（4 人，人均 380 元）</td><td class="num">¥1,520.00</td><td class="num">¥89.81</td><td>—</td></tr>
+                  <tr><td>6</td><td>2026-11-28</td><td>城市间交通</td><td>上海虹桥 - 南京南 高铁二等座（2 人）</td><td class="num">¥3,354.00</td><td class="num">¥240.93</td><td>—</td></tr>
+                  <tr class="total">
+                    <td colspan="4">合计（人民币）</td>
+                    <td class="num">¥12,860.00</td>
+                    <td class="num">¥728.30</td>
+                    <td>—</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="alert warn" style="margin-top:16px">
+                <div class="alert-ico"><span>!</span></div>
+                <div>业务招待费单次人均 380 元，超过《差旅与招待费管理办法》350 元标准，系统已自动标记为超标准事项，需分管副总审批确认。</div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div style="font-size:13px;font-weight:600;margin-bottom:12px">发票与附件</div>
+              <div class="grid g3">
+                <div style="border:1px solid var(--line);border-radius:6px;padding:12px;background:#FAFBFC">
+                  <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12.5px">增值税电子普通发票</b><span class="badge b-green">已查验</span></div>
+                  <div style="font-size:12px;color:var(--text-3);margin-top:8px;line-height:1.8">
+                    号码 25317000000123456789<br>金额 ¥1,460.00 · 税额 ¥41.51<br>开票方 中国铁路上海局集团
+                  </div>
+                </div>
+                <div style="border:1px solid var(--line);border-radius:6px;padding:12px;background:#FAFBFC">
+                  <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12.5px">住宿服务增值税专票</b><span class="badge b-green">已查验</span></div>
+                  <div style="font-size:12px;color:var(--text-3);margin-top:8px;line-height:1.8">
+                    号码 25317000000123456790<br>金额 ¥2,760.00 · 税额 ¥156.23<br>开票方 杭州某酒店管理有限公司
+                  </div>
+                </div>
+                <div style="border:1px solid var(--line);border-radius:6px;padding:12px;background:#FAFBFC">
+                  <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12.5px">住宿服务增值税专票</b><span class="badge b-orange">待查验</span></div>
+                  <div style="font-size:12px;color:var(--text-3);margin-top:8px;line-height:1.8">
+                    号码 25317000000123456791<br>金额 ¥3,280.00 · 税额 ¥185.66<br>开票方 上海某酒店有限公司
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">审批意见</div>
+              <div class="card-extra">意见将写入 sys_audit_log 并同步至发起人</div>
+            </div>
+            <div class="card-bd">
+              <div class="op-bar-title">快捷意见</div>
+              <div>
+                <span class="op-chip" onclick="fillOpinion('同意，费用明细及发票核验无误。')">同意，费用无误</span>
+                <span class="op-chip" onclick="fillOpinion('同意，超标部分已与申请人确认，请下不为例。')">同意，超标已确认</span>
+                <span class="op-chip" onclick="fillOpinion('请补充客户拜访记录及招待人员名单后再提交。')">请补充材料</span>
+                <span class="op-chip" onclick="fillOpinion('发票金额与明细不一致，请核实后重新提交。')">金额需核实</span>
+              </div>
+              <textarea class="textarea" id="opinion" style="margin-top:8px" placeholder="请输入审批意见（驳回时必填）"></textarea>
+              <div class="hint" style="margin-top:6px">审批动作将提交至流程中心，业务单据状态由 ProcessCompleted 事件回写</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-top:0">
+            <div class="card-hd">
+              <div class="card-title">审批流程</div>
+              <div class="flow-summary"><i></i>进行中 · 第 4/6 节点</div>
+            </div>
+            <div class="card-bd">
+              <div class="timeline">
+                <div class="tl-item done">
+                  <div class="tl-dot"></div>
+                  <div class="tl-time">2026-12-03 18:42</div>
+                  <div class="tl-title">发起申请 · 张敏</div>
+                  <div class="tl-desc">财务部 财务经理 · 提交报销单 BX20261204007</div>
+                </div>
+                <div class="tl-item done">
+                  <div class="tl-dot"></div>
+                  <div class="tl-time">2026-12-03 19:10</div>
+                  <div class="tl-title">部门负责人审批 · 李伟 <span class="badge b-green">已通过</span></div>
+                  <div class="tl-desc">财务部 副经理（ORG_LEADER）</div>
+                  <div class="tl-opinion">费用明细与实际出差行程一致，同意报销。</div>
+                </div>
+                <div class="tl-item done">
+                  <div class="tl-dot"></div>
+                  <div class="tl-time">2026-12-04 09:02</div>
+                  <div class="tl-title">财务复核 · 周婷 <span class="badge b-green">已通过</span></div>
+                  <div class="tl-desc">财务部 会计（ROLE_IN_ORG）</div>
+                  <div class="tl-opinion">发票查验通过，税额 ¥728.30 可抵扣，预算占用已确认。</div>
+                </div>
+                <div class="tl-item current">
+                  <div class="tl-dot"></div>
+                  <div class="tl-time">待处理 · 已等待 6 小时</div>
+                  <div class="tl-title">财务经理审批 · 张敏 <span class="badge b-blue">审批中</span></div>
+                  <div class="tl-desc">当前处理人 · 财务部 财务经理</div>
+                </div>
+                <div class="tl-item">
+                  <div class="tl-dot"></div>
+                  <div class="tl-time">预计 2026-12-04</div>
+                  <div class="tl-title">分管副总审批 · 王强</div>
+                  <div class="tl-desc">UP_LEVEL(2) · 金额 &gt; ¥10,000 触发</div>
+                </div>
+                <div class="tl-item">
+                  <div class="tl-dot"></div>
+                  <div class="tl-time">—</div>
+                  <div class="tl-title">出纳付款 · 系统服务节点</div>
+                  <div class="tl-desc">生成应付单 → 付款执行 → 凭证落账</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">预算影响</div><div class="card-extra">2026 年 12 期</div></div>
+            <div class="card-bd">
+              <div class="kv-grid" style="grid-template-columns:1fr 1fr;gap:14px">
+                <div><div class="kv-label">年度预算</div><div class="kv-value money">¥480,000.00</div></div>
+                <div><div class="kv-label">已执行</div><div class="kv-value money">¥319,200.00</div></div>
+                <div><div class="kv-label">占用中</div><div class="kv-value money">¥12,860.00</div></div>
+                <div><div class="kv-label">可用余额</div><div class="kv-value money" style="color:var(--success)">¥147,940.00</div></div>
+              </div>
+              <div class="prog-row" style="margin-top:14px">
+                <div class="progress"><div class="bar" style="width:69%"></div></div>
+                <span class="prog-val">69.2%</span>
+              </div>
+              <div class="hint" style="margin-top:8px">审批通过后占用转为已执行，驳回则释放占用额度。</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><div class="card-title">操作留痕</div></div>
+            <div class="card-bd" style="font-size:12.5px;color:var(--text-2);line-height:2">
+              <div>12-03 18:42 张敏 创建单据</div>
+              <div>12-04 09:02 周婷 复核通过（IP 10.12.3.28）</div>
+              <div>12-04 10:15 系统 超时提醒已发送</div>
+              <div>12-04 10:16 系统 催办短信已发送至张敏</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar">
+        <div class="actionbar-left">
+          <span>当前处理人：张敏 · 财务经理</span>
+          <span class="badge b-gray">流程版本 v4</span>
+        </div>
+        <div class="actionbar-right">
+          <button class="btn" onclick="toast('原型演示：已发起催办')">催办</button>
+          <button class="btn" onclick="toast('原型演示：打开转办人员选择')">转办</button>
+          <button class="btn" onclick="toast('原型演示：打开加签人员选择（前加签/后加签）')">加签</button>
+          <button class="btn btn-danger" onclick="reject()">驳回</button>
+          <button class="btn btn-primary" onclick="approve()">通过</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+  function fillOpinion(txt) { document.getElementById('opinion').value = txt; }
+  function approve() {
+    toast('原型演示：审批已通过，流程流转至「分管副总 王强」');
+  }
+  function reject() {
+    var v = document.getElementById('opinion').value.trim();
+    if (!v) { toast('驳回时必须填写审批意见'); return; }
+    toast('原型演示：已驳回至发起人，业务单据状态回写为 REJECTED');
+  }
+</script>
+</body>
+</html>

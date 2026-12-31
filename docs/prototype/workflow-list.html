@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流程定义列表 · 流程中心 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .filter-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .filter-row .fld { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-3); }
+  .filter-row .fld input, .filter-row .fld select { height: 32px; }
+  .key-code {
+    font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+    background: #F2F4F8; color: #4E5C75; border-radius: 4px; padding: 2px 6px;
+  }
+  .tb td .row-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row-acts a { font-size: 12.5px; color: var(--primary); }
+  .row-acts a.mute { color: var(--text-3); }
+  .row-acts a.danger { color: var(--danger); }
+  .row-acts a:hover { text-decoration: underline; }
+  .tb tr.offline td { color: var(--text-4); }
+  .pager { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 4px; font-size: 12.5px; color: var(--text-3); }
+  .pager .pages { display: flex; gap: 6px; }
+  .pager .pages a {
+    min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px;
+    display: grid; place-items: center; color: var(--text-2); font-size: 12.5px;
+  }
+  .pager .pages a.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item active" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">集团 · 信息技术部</div>
+        <div class="org-card-s">数据权限：ALL（全组织）</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        流程中心 <span class="sep">/</span> 流程管理 <span class="sep">/</span> <b>流程定义</b>
+        <span class="proto-tag">原型 - 流程定义列表</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option selected>集团</option>
+          <option>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">赵</div>
+          <div>
+            <div class="user-name">赵鹏</div>
+            <div class="user-org">流程管理员</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title">流程定义</div>
+          <div class="page-desc">流程中心为全平台唯一审批引擎，OA、财务、经营等业务单据统一经由流程定义驱动；已发布版本不可直接编辑，修改须创建新版本。</div>
+        </div>
+        <div class="page-actions">
+          <a class="btn" href="workflow-form-design.html">表单设计器</a>
+          <a class="btn btn-primary" href="workflow-designer.html">新建流程</a>
+        </div>
+      </div>
+
+      <div class="grid g4">
+        <div class="stat">
+          <div class="stat-label">流程定义总数</div>
+          <div class="stat-value">18<span class="stat-unit">个</span></div>
+          <div class="stat-sub">覆盖 OA / 财务 / 经营 / HR 四类业务</div>
+        </div>
+        <div class="stat green">
+          <div class="stat-label">已发布</div>
+          <div class="stat-value">12<span class="stat-unit">个</span></div>
+          <div class="stat-sub">近 30 天发起 <b>1,264</b> 单</div>
+        </div>
+        <div class="stat orange">
+          <div class="stat-label">草稿 / 待发布</div>
+          <div class="stat-value">4<span class="stat-unit">个</span></div>
+          <div class="stat-sub">含 2 个新版本待上线</div>
+        </div>
+        <div class="stat red">
+          <div class="stat-label">已下线</div>
+          <div class="stat-value">2<span class="stat-unit">个</span></div>
+          <div class="stat-sub">在途实例 0 个，可归档</div>
+        </div>
+      </div>
+
+      <div class="card mt16">
+        <div class="card-hd">
+          <div class="card-title">筛选条件</div>
+          <div class="card-extra">支持流程 Key / 名称模糊检索</div>
+        </div>
+        <div class="card-bd">
+          <div class="filter-row">
+            <div class="fld">归属系统
+              <select class="select" style="width:150px">
+                <option>全部系统</option>
+                <option>OA 系统</option>
+                <option>财务系统</option>
+                <option>经营系统</option>
+                <option>人力资源</option>
+              </select>
+            </div>
+            <div class="fld">流程分类
+              <select class="select" style="width:150px">
+                <option>全部分类</option>
+                <option>人事流程</option>
+                <option>采购流程</option>
+                <option>费用流程</option>
+                <option>资金流程</option>
+                <option>合同流程</option>
+              </select>
+            </div>
+            <div class="fld">状态
+              <select class="select" style="width:130px">
+                <option>全部状态</option>
+                <option>已发布</option>
+                <option>草稿</option>
+                <option>已下线</option>
+              </select>
+            </div>
+            <div class="fld">关键字
+              <input class="input" style="width:220px" placeholder="流程名称 / 流程 Key，如 oa_leave">
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="toast('已按条件查询（原型演示）')">查询</button>
+            <button class="btn btn-sm" onclick="toast('筛选条件已重置')">重置</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">流程定义清单</div>
+          <div class="card-extra">共 18 条 · 当前显示 10 条</div>
+        </div>
+        <div class="card-bd tight" style="padding-left:0;padding-right:0">
+          <table class="tb">
+            <thead>
+              <tr>
+                <th style="width:180px">流程 Key</th>
+                <th>流程名称</th>
+                <th style="width:100px">归属系统</th>
+                <th style="width:110px">分类</th>
+                <th style="width:80px">当前版本</th>
+                <th style="width:96px">状态</th>
+                <th class="num" style="width:110px">近 30 天发起</th>
+                <th class="num" style="width:110px">平均时长</th>
+                <th style="width:150px">最后修改</th>
+                <th style="width:200px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="key-code">oa_leave</span></td>
+                <td><b>请假申请</b><div class="sub">条件分支：请假天数 &gt; 2 天加签分管副总</div></td>
+                <td>OA 系统</td>
+                <td>人事流程</td>
+                <td>v3.2</td>
+                <td><span class="badge b-green">已发布</span></td>
+                <td class="num">326</td>
+                <td class="num">3.6h</td>
+                <td>赵鹏 · 11-28 10:12</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="workflow-monitor.html">监控</a>
+                    <a href="javascript:void(0)" onclick="toast('已提交下线申请：oa_leave v3.2（原型演示）')" class="danger">下线</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">oa_purchase</span></td>
+                <td><b>采购申请</b><div class="sub">金额 &gt; 10 万走并行：采购总监 + 财务复核</div></td>
+                <td>OA 系统</td>
+                <td>采购流程</td>
+                <td>v2.0</td>
+                <td><span class="badge b-green">已发布</span></td>
+                <td class="num">88</td>
+                <td class="num">12.4h</td>
+                <td>赵鹏 · 11-20 16:40</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="workflow-monitor.html">监控</a>
+                    <a href="javascript:void(0)" onclick="toast('已提交下线申请：oa_purchase v2.0（原型演示）')" class="danger">下线</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">oa_seal</span></td>
+                <td><b>用章申请</b><div class="sub">合同类用章自动抄送法务备案</div></td>
+                <td>OA 系统</td>
+                <td>行政流程</td>
+                <td>v1.4</td>
+                <td><span class="badge b-green">已发布</span></td>
+                <td class="num">45</td>
+                <td class="num">2.1h</td>
+                <td>吴敏 · 11-12 09:30</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="workflow-monitor.html">监控</a>
+                    <a href="javascript:void(0)" onclick="toast('已提交下线申请：oa_seal v1.4（原型演示）')" class="danger">下线</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">fin_expense_report</span></td>
+                <td><b>费用报销单</b><div class="sub">服务节点触发预算占用与凭证预生成</div></td>
+                <td>财务系统</td>
+                <td>费用流程</td>
+                <td>v4.1</td>
+                <td><span class="badge b-green">已发布</span></td>
+                <td class="num">512</td>
+                <td class="num">5.8h</td>
+                <td>周婷 · 12-01 14:05</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="workflow-monitor.html">监控</a>
+                    <a href="javascript:void(0)" onclick="toast('已提交下线申请：fin_expense_report v4.1（原型演示）')" class="danger">下线</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">fin_payment</span></td>
+                <td><b>付款申请</b><div class="sub">出纳付款节点回写银行流水号</div></td>
+                <td>财务系统</td>
+                <td>资金流程</td>
+                <td>v2.6</td>
+                <td><span class="badge b-green">已发布</span></td>
+                <td class="num">164</td>
+                <td class="num">18.2h</td>
+                <td>周婷 · 11-25 11:22</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="workflow-monitor.html">监控</a>
+                    <a href="javascript:void(0)" onclick="toast('已提交下线申请：fin_payment v2.6（原型演示）')" class="danger">下线</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">fin_budget_adjust</span></td>
+                <td><b>预算调整单</b><div class="sub">新增流程，等待财务总监评审</div></td>
+                <td>财务系统</td>
+                <td>预算流程</td>
+                <td>v1.2</td>
+                <td><span class="badge b-gray">草稿</span></td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td>周婷 · 12-03 17:48</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="javascript:void(0)" onclick="toast('流程校验通过，v1.2 已发布（原型演示）')">发布</a>
+                    <a href="javascript:void(0)" onclick="toast('已复制为 fin_budget_adjust_copy（原型演示）')" class="mute">复制</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">fin_contract_review</span></td>
+                <td><b>合同评审</b><div class="sub">法务、财务、商务三方并行评审</div></td>
+                <td>经营系统</td>
+                <td>合同流程</td>
+                <td>v3.0</td>
+                <td><span class="badge b-green">已发布</span></td>
+                <td class="num">76</td>
+                <td class="num">26.5h</td>
+                <td>郑浩 · 11-18 10:00</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="workflow-monitor.html">监控</a>
+                    <a href="javascript:void(0)" onclick="toast('已提交下线申请：fin_contract_review v3.0（原型演示）')" class="danger">下线</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">op_project_start</span></td>
+                <td><b>项目立项</b><div class="sub">立项金额 &gt; 500 万需总经理审批</div></td>
+                <td>经营系统</td>
+                <td>项目流程</td>
+                <td>v1.1</td>
+                <td><span class="badge b-orange">待发布</span></td>
+                <td class="num">22</td>
+                <td class="num">9.4h</td>
+                <td>孙浩 · 12-02 15:36</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="javascript:void(0)" onclick="toast('流程校验通过，v1.1 已发布（原型演示）')">发布</a>
+                    <a href="javascript:void(0)" onclick="toast('已复制为 op_project_start_copy（原型演示）')" class="mute">复制</a>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="key-code">hr_regular</span></td>
+                <td><b>转正申请</b><div class="sub">直属上级 + 部门负责人两级审批</div></td>
+                <td>人力资源</td>
+                <td>人事流程</td>
+                <td>v2.2</td>
+                <td><span class="badge b-green">已发布</span></td>
+                <td class="num">31</td>
+                <td class="num">3.0h</td>
+                <td>何静 · 11-06 13:20</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="workflow-designer.html">设计</a>
+                    <a href="workflow-monitor.html">监控</a>
+                    <a href="javascript:void(0)" onclick="toast('已提交下线申请：hr_regular v2.2（原型演示）')" class="danger">下线</a>
+                  </div>
+                </td>
+              </tr>
+              <tr class="offline">
+                <td><span class="key-code">oa_travel_old</span></td>
+                <td><b>出差申请（旧版）</b><div class="sub">已由 oa_travel v2.0 替代，保留历史实例查询</div></td>
+                <td>OA 系统</td>
+                <td>人事流程</td>
+                <td>v1.0</td>
+                <td><span class="badge b-red">已下线</span></td>
+                <td class="num">0</td>
+                <td class="num">—</td>
+                <td>赵鹏 · 09-15 10:00</td>
+                <td>
+                  <div class="row-acts">
+                    <a href="javascript:void(0)" onclick="toast('旧版流程仅支持查看，不可编辑（原型演示）')" class="mute">查看</a>
+                    <a href="workflow-monitor.html" class="mute">历史实例</a>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="pager">
+            <div>共 18 条记录，每页 10 条</div>
+            <div class="pages">
+              <a href="javascript:void(0)">上一页</a>
+              <a href="javascript:void(0)" class="on">1</a>
+              <a href="javascript:void(0)">2</a>
+              <a href="javascript:void(0)">下一页</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert mt16">
+        <div class="alert-ico"><span>i</span></div>
+        <div>
+          <b>版本化规则：</b>已发布流程不可直接修改，需在流程设计器中创建新版本（v3.3）并发布；历史实例仍按发起时的版本快照执行，保证审批链路可追溯。下线前须确认在途实例为 0。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+</script>
+</body>
+</html>

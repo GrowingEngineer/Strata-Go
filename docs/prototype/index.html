@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>原型总览 · 企业一体化管理平台</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .hero {
+    background: linear-gradient(120deg, #17306B 0%, #2F6BFF 62%, #4E8BFF 100%);
+    border-radius: 12px;
+    padding: 28px 32px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -60px; top: -80px;
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .07);
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    right: 120px; bottom: -120px;
+    width: 240px; height: 240px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .05);
+  }
+  .hero h1 { font-size: 24px; font-weight: 600; letter-spacing: .5px; }
+  .hero p { font-size: 13.5px; color: rgba(255, 255, 255, .82); margin-top: 8px; max-width: 760px; line-height: 1.7; }
+  .hero-meta { display: flex; gap: 28px; margin-top: 20px; flex-wrap: wrap; position: relative; z-index: 2; }
+  .hero-meta div span { display: block; font-size: 11.5px; color: rgba(255, 255, 255, .62); margin-bottom: 2px; }
+  .hero-meta div b { font-size: 15px; font-weight: 600; }
+  .page-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pcard {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fff;
+    border: 1px solid #F0F1F3;
+    border-radius: 8px;
+    padding: 18px;
+    box-shadow: var(--shadow);
+    transition: all .18s;
+    min-height: 148px;
+  }
+  .pcard:hover { border-color: var(--primary); box-shadow: 0 8px 22px rgba(47, 107, 255, .14); transform: translateY(-2px); }
+  .pcard-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pcard-no {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex: 0 0 30px;
+  }
+  .pcard h3 { font-size: 14.5px; font-weight: 600; }
+  .pcard p { font-size: 12.5px; color: var(--text-3); line-height: 1.7; flex: 1; }
+  .pcard-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pcard-path { font-size: 11.5px; color: var(--text-4); font-family: ui-monospace, Menlo, monospace; }
+  .pcard-go { font-size: 12.5px; color: var(--primary); }
+  .spec-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .swatch { width: 56px; height: 40px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, .06); }
+  .spec-item { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--text-3); }
+  .flow-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+  .flow-line .step { background: #F7F8FA; border: 1px solid var(--border); border-radius: 20px; padding: 5px 14px; }
+  .flow-line .arrow { color: var(--text-4); }
+  @media (max-width: 1200px) { .page-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">EP</div>
+      <div>
+        <div class="brand-name">企业一体化</div>
+        <div class="brand-sub">管理平台 v1.0</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-title">我的工作</div>
+      <a class="menu-item" href="oa-workbench.html">工作台</a>
+      <a class="menu-item" href="oa-workbench.html#todo">待办中心</a>
+      <a class="menu-item" href="oa-workbench.html#done">已办事项</a>
+      <div class="menu-title">OA 管理</div>
+      <a class="menu-item" href="oa-leave-form.html">请假申请</a>
+      <a class="menu-item" href="approval-detail.html">审批详情</a>
+      <div class="menu-title">流程中心</div>
+      <a class="menu-item" href="workflow-list.html">流程定义</a>
+      <a class="menu-item" href="workflow-designer.html">流程设计器</a>
+      <a class="menu-item" href="workflow-form-design.html">表单设计器</a>
+      <a class="menu-item" href="workflow-monitor.html">流程监控</a>
+      <div class="menu-title">财务中心</div>
+      <a class="menu-item" href="finance-expense.html">费用报销</a>
+      <a class="menu-item" href="finance-budget.html">预算执行</a>
+      <a class="menu-item" href="finance-voucher.html">总账凭证</a>
+      <div class="menu-title">经营分析</div>
+      <a class="menu-item" href="operation-dashboard.html">经营驾驶舱</a>
+      <a class="menu-item" href="bigscreen.html">数据大屏</a>
+      <div class="menu-title">原型资源</div>
+      <a class="menu-item active" href="index.html">原型目录</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="org-card">
+        <div class="org-card-t">当前组织</div>
+        <div class="org-card-n">华东分公司 · 财务部</div>
+        <div class="org-card-s">数据权限：DEPT_AND_SUB</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        原型资源 <span class="sep">/</span> <b>原型总览</b>
+        <span class="proto-tag">原型 - 原型目录导航页</span>
+      </div>
+      <div class="topbar-right">
+        <select class="org-select">
+          <option>集团</option>
+          <option selected>华东分公司</option>
+          <option>华南分公司</option>
+          <option>财务部</option>
+        </select>
+        <span class="bell">消息</span>
+        <div class="user">
+          <div class="avatar">张</div>
+          <div>
+            <div class="user-name">张敏</div>
+            <div class="user-org">财务经理</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="hero">
+        <h1>企业一体化管理平台 · 页面原型总览</h1>
+        <p>覆盖 OA、流程中心、财务、经营、数据大屏五大业务域，统一登录、多组织数据隔离。本套原型为纯静态 HTML，无外部依赖，双击任意页面即可在浏览器中查看，侧边栏菜单已打通全部页面跳转。</p>
+        <div class="hero-meta">
+          <div><span>技术底座</span><b>Go + MySQL 8.0</b></div>
+          <div><span>用户规模</span><b>500 人 / 2000 单据·日</b></div>
+          <div><span>组织模型</span><b>单租户 · 多组织</b></div>
+          <div><span>页面数量</span><b>14 个业务页 + 1 个导航页</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">页面清单</div>
+          <div class="card-extra">点击卡片进入对应原型页面</div>
+        </div>
+        <div class="card-bd">
+          <div class="page-grid">
+            <a class="pcard" href="login.html">
+              <div class="pcard-top"><div class="pcard-no">01</div><span class="badge b-blue">IAM 认证</span></div>
+              <h3>统一登录页</h3>
+              <p>OIDC 授权码 + PKCE 单点登录，左侧品牌区 + 右侧登录卡，支持账号密码与企业微信扫码两种入口。</p>
+              <div class="pcard-foot"><span class="pcard-path">login.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="oa-workbench.html">
+              <div class="pcard-top"><div class="pcard-no">02</div><span class="badge b-green">OA</span></div>
+              <h3>OA 工作台</h3>
+              <p>待办 / 已办 / 我发起三类视图，待办卡片聚合流程中心任务，右侧快捷入口与通知公告。</p>
+              <div class="pcard-foot"><span class="pcard-path">oa-workbench.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="oa-leave-form.html">
+              <div class="pcard-top"><div class="pcard-no">03</div><span class="badge b-green">OA</span></div>
+              <h3>请假单发起页</h3>
+              <p>动态表单 + 右侧审批链路预览，展示条件分支（请假天数 &gt; 2 天加签分管副总）。</p>
+              <div class="pcard-foot"><span class="pcard-path">oa-leave-form.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="approval-detail.html">
+              <div class="pcard-top"><div class="pcard-no">04</div><span class="badge b-purple">流程中心</span></div>
+              <h3>审批详情页</h3>
+              <p>单据信息 + 明细表格 + 右侧审批流时间轴，底部通过 / 驳回 / 加签 / 转办操作栏。</p>
+              <div class="pcard-foot"><span class="pcard-path">approval-detail.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="finance-expense.html">
+              <div class="pcard-top"><div class="pcard-no">05</div><span class="badge b-orange">财务</span></div>
+              <h3>财务报销单</h3>
+              <p>可增删费用明细行、发票关联校验、金额自动合计与预算余额提示，支持保存与提交审批。</p>
+              <div class="pcard-foot"><span class="pcard-path">finance-expense.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="finance-budget.html">
+              <div class="pcard-top"><div class="pcard-no">06</div><span class="badge b-orange">财务</span></div>
+              <h3>预算执行看板</h3>
+              <p>年度预算表 + 执行进度条，细分已执行 / 占用 / 冻结 / 可用，超预算科目红色高亮。</p>
+              <div class="pcard-foot"><span class="pcard-path">finance-budget.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="finance-voucher.html">
+              <div class="pcard-top"><div class="pcard-no">07</div><span class="badge b-orange">财务</span></div>
+              <h3>总账凭证页</h3>
+              <p>凭证头 + 借贷分录表格 + 借贷平衡校验提示，展示期间结账状态与凭证只红冲规则。</p>
+              <div class="pcard-foot"><span class="pcard-path">finance-voucher.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="operation-dashboard.html">
+              <div class="pcard-top"><div class="pcard-no">08</div><span class="badge b-gray">经营</span></div>
+              <h3>经营驾驶舱</h3>
+              <p>合同 / 项目 / 经营目标卡片，营收趋势、组织签约排行、项目进度，支持组织维度筛选。</p>
+              <div class="pcard-foot"><span class="pcard-path">operation-dashboard.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="bigscreen.html">
+              <div class="pcard-top"><div class="pcard-no">09</div><span class="badge b-blue">BI</span></div>
+              <h3>数据大屏</h3>
+              <p>1920×1080 深色科技风，核心指标、趋势图、组织排行与实时审批动态滚动。</p>
+              <div class="pcard-foot"><span class="pcard-path">bigscreen.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="oa-workbench.html#todo">
+              <div class="pcard-top"><div class="pcard-no">10</div><span class="badge b-purple">流程中心</span></div>
+              <h3>统一待办中心</h3>
+              <p>工作台待办 Tab 锚点，聚合 OA、财务、经营三类业务待办，支持按类型与超时状态筛选。</p>
+              <div class="pcard-foot"><span class="pcard-path">oa-workbench.html#todo</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="workflow-list.html">
+              <div class="pcard-top"><div class="pcard-no">11</div><span class="badge b-purple">流程中心</span></div>
+              <h3>流程定义列表</h3>
+              <p>流程 Key / 名称 / 归属系统 / 版本 / 状态与发起量统计，支持发布、下线、复制新版本与版本对比。</p>
+              <div class="pcard-foot"><span class="pcard-path">workflow-list.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="workflow-designer.html">
+              <div class="pcard-top"><div class="pcard-no">12</div><span class="badge b-purple">流程中心</span></div>
+              <h3>流程设计器</h3>
+              <p>左侧节点工具栏 + 中间 SVG 画布审批链路（开始 / 审批 / 条件分支 / 并行 / 服务 / 结束）+ 右侧节点属性面板，可切换查看审批人解析规则、会签或签、超时策略与事件主题。</p>
+              <div class="pcard-foot"><span class="pcard-path">workflow-designer.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="workflow-form-design.html">
+              <div class="pcard-top"><div class="pcard-no">13</div><span class="badge b-purple">流程中心</span></div>
+              <h3>表单设计器</h3>
+              <p>控件库 + 表单画布 + 字段属性三栏布局，支持字段必填 / 宽度 / 校验规则 / 数据来源配置与按节点字段权限矩阵。</p>
+              <div class="pcard-foot"><span class="pcard-path">workflow-form-design.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="workflow-monitor.html">
+              <div class="pcard-top"><div class="pcard-no">14</div><span class="badge b-purple">流程中心</span></div>
+              <h3>流程实例监控</h3>
+              <p>在途实例列表（当前节点、处理人、停留时长、超时标记）+ 流程跟踪时间轴含完整审批记录与表单快照，支持催办 / 转办 / 加签 / 挂起 / 终止。</p>
+              <div class="pcard-foot"><span class="pcard-path">workflow-monitor.html</span><span class="pcard-go">进入 →</span></div>
+            </a>
+            <a class="pcard" href="index.html">
+              <div class="pcard-top"><div class="pcard-no">15</div><span class="badge b-gray">导航</span></div>
+              <h3>原型目录导航页</h3>
+              <p>当前页面。集中展示全部原型、视觉规范与关键点击路径，作为评审入口。</p>
+              <div class="pcard-foot"><span class="pcard-path">index.html</span><span class="pcard-go">当前页</span></div>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g2 mt16">
+        <div class="card" style="margin-top:0">
+          <div class="card-hd"><div class="card-title">视觉规范</div><div class="card-extra">主色 #2F6BFF · 圆角 8px</div></div>
+          <div class="card-bd">
+            <div class="spec-row">
+              <div class="spec-item"><div class="swatch" style="background:#2F6BFF"></div>主色 #2F6BFF</div>
+              <div class="spec-item"><div class="swatch" style="background:#00B42A"></div>成功 #00B42A</div>
+              <div class="spec-item"><div class="swatch" style="background:#F53F3F"></div>警示 #F53F3F</div>
+              <div class="spec-item"><div class="swatch" style="background:#FF7D00"></div>提醒 #FF7D00</div>
+              <div class="spec-item"><div class="swatch" style="background:#1B2233"></div>侧边栏 #1B2233</div>
+              <div class="spec-item"><div class="swatch" style="background:#F2F3F5;border:1px solid #E5E6EB"></div>背景 #F2F3F5</div>
+            </div>
+            <div class="divider"></div>
+            <div class="kv-grid c3">
+              <div><div class="kv-label">字体</div><div class="kv-value">思源黑体 / PingFang SC</div></div>
+              <div><div class="kv-label">间距栅格</div><div class="kv-value">8px 基准（16 / 24 为主）</div></div>
+              <div><div class="kv-label">卡片圆角</div><div class="kv-value">8px，按钮 6px</div></div>
+              <div><div class="kv-label">侧边栏宽度</div><div class="kv-value">220px 深色固定</div></div>
+              <div><div class="kv-label">表头</div><div class="kv-value">#F7F8FA 浅灰底</div></div>
+              <div><div class="kv-label">字号</div><div class="kv-value">正文 14 / 表格 13 / 辅助 12</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:0">
+          <div class="card-hd"><div class="card-title">关键点击路径</div><div class="card-extra">可走通的主流程</div></div>
+          <div class="card-bd">
+            <div style="font-size:12.5px;color:var(--text-3);margin-bottom:8px">路径一 · OA 请假审批</div>
+            <div class="flow-line">
+              <span class="step">统一登录</span><span class="arrow">→</span>
+              <span class="step">工作台待办</span><span class="arrow">→</span>
+              <span class="step">请假单发起</span><span class="arrow">→</span>
+              <span class="step">审批详情</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-3);margin:16px 0 8px">路径二 · 费用报销入账</div>
+            <div class="flow-line">
+              <span class="step">费用报销</span><span class="arrow">→</span>
+              <span class="step">预算校验</span><span class="arrow">→</span>
+              <span class="step">审批详情</span><span class="arrow">→</span>
+              <span class="step">总账凭证</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-3);margin:16px 0 8px">路径三 · 经营数据下钻</div>
+            <div class="flow-line">
+              <span class="step">经营驾驶舱</span><span class="arrow">→</span>
+              <span class="step">数据大屏</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-3);margin:16px 0 8px">路径四 · 流程配置到运行监控</div>
+            <div class="flow-line">
+              <span class="step">流程定义</span><span class="arrow">→</span>
+              <span class="step">流程设计器</span><span class="arrow">→</span>
+              <span class="step">表单设计器</span><span class="arrow">→</span>
+              <span class="step">发起审批</span><span class="arrow">→</span>
+              <span class="step">流程实例监控</span>
+            </div>
+            <div class="alert mt16" style="margin-top:16px">
+              <div class="alert-ico"><span>i</span></div>
+              <div>本套原型仅用于交互与视觉评审：所有按钮不发起真实后端请求，表单数据为演示用的虚构业务数据。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+</script>
+</body>
+</html>

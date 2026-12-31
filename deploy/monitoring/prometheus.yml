@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # 应用服务接入后在此追加，示例： | After the application service is integrated, it is appended here. Example:
+  # - job_name: platform-gateway
+  #   static_configs:
+  #     - targets: ["gateway:8080"]
