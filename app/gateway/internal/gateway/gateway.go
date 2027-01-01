@@ -28,6 +28,8 @@ type Options struct {
 	Lookup EnvFunc
 	// LogRequests 为 true 时输出访问日志，默认开启。 | When LogRequests is true, access logs are output. It is enabled by default.
 	DisableAccessLog bool
+	// APILog 是接口调用日志写入端；为 nil 时只输出访问日志不落库。 | APILog is the sink for API call logs; when nil only access logs are emitted and nothing is persisted.
+	APILog APILogSink
 }
 
 // Server 是网关核心结构。 | Server is the core structure of the gateway.
@@ -37,6 +39,7 @@ type Server struct {
 	routes   []*route
 	limiter  *ipLimiter
 	logging  bool
+	apiLog   APILogSink
 }
 
 // New 构建网关 HTTP 处理器。 | New build gateway HTTP handler.
@@ -66,6 +69,7 @@ func New(opts Options) (*Server, error) {
 		routes:   routes,
 		limiter:  newIPLimiter(float64(qps), burst),
 		logging:  !opts.DisableAccessLog,
+		apiLog:   opts.APILog,
 	}
 	return s, nil
 }
@@ -82,8 +86,8 @@ func (s *Server) Handler() http.Handler {
 	var h http.Handler = mux
 	h = s.authMiddleware(h)
 	h = s.rateLimitMiddleware(h)
-	if s.logging {
-		h = accessLogMiddleware(h)
+	if s.logging || s.apiLog != nil {
+		h = accessLogMiddleware(h, s.apiLog, s.logging)
 	}
 	return h
 }

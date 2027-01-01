@@ -13,7 +13,7 @@
 | 决策 | 结论 |
 |---|---|
 | 开发语言 | Go（`go.mod` 要求 Go 1.26.5，单模块 `platform`） |
-| 主库 | MySQL 8.0，一服务一独立库，共 9 库 65 表（`schema/mysql_schema.sql` 62 表 + `schema/03_notify.sql` 增量 3 表） |
+| 主库 | MySQL 8.0，一服务一独立库，共 9 库 66 表（`schema/mysql_schema.sql` 63 表 + `schema/03_notify.sql` 增量 3 表） |
 | 组织模型 | 单租户、集团内多组织（组织树闭包表 + 数据权限隔离） |
 | 部署方式 | Docker Compose（数据落宿主独立数据盘） |
 | 客户端 | 仅 PC 端，不预留移动端；通知仅站内信 + 邮件 |
@@ -25,7 +25,7 @@
 ## 二、系统架构
 
 ```
-接入层    Nginx/Caddy(TLS) → gateway(8080)：JWT 验签 + Redis 会话、按 IP 限流、按 /api/v1/<域> 前缀路由、访问日志
+接入层    Nginx/Caddy(TLS) → gateway(8080)：JWT 验签 + Redis 会话、按 IP 限流、按 /api/v1/<域> 前缀路由、访问日志与接口调用日志
                                     │
 基础域    iam(统一认证/组织/权限)   workflow(唯一审批引擎)   basedata(字典/单号/审计)
                                     │
@@ -77,7 +77,7 @@
 
 | 服务 | HTTP 框架 | 主要公共库与第三方依赖 | 外部组件 |
 |---|---|---|---|
-| `gateway` | `net/http` + `ReverseProxy` | `authx`、`config`、`errcode`、`otelx`、`session` | Redis、`JWT_SECRET`（HS256，代码未使用 `deploy/certs`） |
+| `gateway` | `net/http` + `ReverseProxy` | `authx`、`config`、`dbx`、`errcode`、`otelx`、`session` | Redis、MySQL（`platform_base`）、`JWT_SECRET`（HS256，代码未使用 `deploy/certs`） |
 | `iam` | `net/http` | `authx`、`config`、`dbx`、`errcode`、`idgen`、`otelx`、`session`、`bcrypt` | MySQL、Redis |
 | `workflow` | `net/http` | `authx`、`config`、`datascope`、`dbx`、`errcode`、`idgen`、`otelx`、`expr` | MySQL |
 | `oa` | `net/http` | `authx`、`config`、`datascope`、`dbx`、`errcode`、`idgen`、`mqx`、`otelx`、`remote` | MySQL、Kafka、workflow/gateway HTTP 同步调用 |
@@ -98,12 +98,12 @@
 
 | 服务 | 独立库 | 默认端口 | 状态 | 已实现内容 |
 |---|---|---|---|---|
-| `gateway` | 无 | 8080 | 已实现 | 前缀反向代理、JWT + Redis 会话校验、IP 令牌桶限流、结构化访问日志、`GET /gateway/routes` |
+| `gateway` | `platform_base`（接口调用日志） | 8080 | 已实现 | 前缀反向代理、JWT + Redis 会话校验、IP 令牌桶限流、结构化访问日志、接口调用日志采集并写入 `sys_api_log`（参数/响应脱敏后异步批量落库）、`GET /gateway/routes` |
 | `iam` | `platform_iam` | 8081 | 已实现 | 登录/登出/`me`、组织闭包树维护、用户/角色/权限/数据范围管理 |
 | `workflow` | `platform_wf` | 8082 | 已实现 | 流程定义与表单、发布/下线、实例状态机、待办/已办/抄送、通过/驳回/加签/转办/重提、`expr` 条件、outbox 事件 |
 | `oa` | `biz_oa` | 8083 | 已实现 | 公文与请假单据 CRUD/提交/撤回/归档、审批结果事件消费与幂等回写 |
 | `finance` | `biz_finance` | 8084 | 已实现 | 科目树、会计期间开闭、凭证录入/过账/红冲、报销、付款、发票、预算占用与释放、试算平衡表、事件消费 |
-| `basedata` | `platform_base` | 8090 | 已实现 | 数据字典与字典项、统一单号生成（含批量与并发控制）、审计日志 |
+| `basedata` | `platform_base` | 8090 | 已实现 | 数据字典与字典项、统一单号生成（含批量与并发控制）、审计日志、接口调用日志查询与统计（按功能 / 按用户） |
 | `file` | `platform_file` | 8085 | 已实现 | 附件上传/预签名/下载/删除/上传完成，MinIO 双桶 |
 | `notify` | `platform_notify` | 8086 | 已实现 | 消息模板、站内信发送/查询/已读、流程事件消费（SMTP 邮件配置留空待接） |
 | `outbox` | 无 | — | 已实现 | 独立事务消息投递器（与 `pkg/outbox` 配合，按库扫描待发事件、重试） |
@@ -124,7 +124,7 @@ platform/
 ├── app/<service>/           # 12 个服务：cmd 入口 + internal（httpapi/service/repo/model）
 ├── pkg/                     # 公共库：authx、datascope、config、dbx、decimals、errcode、
 │                            #         idgen、mqx、otelx、outbox、remote、session
-├── schema/                  # mysql_schema.sql（9 库 62 表唯一 DDL 来源）、增量脚本、seed_dev.sql
+├── schema/                  # mysql_schema.sql（9 库 63 表唯一 DDL 来源）、增量脚本、seed_dev.sql
 ├── deploy/                  # docker-compose.yml、.env、mysql/init、clickhouse、monitoring、certs
 ├── docs/                    # 架构说明书、阶段计划、命名口径、prototype 静态原型
 ├── backup/                  # 业务数据备份快照（说明见 backup/README.zh.md）
@@ -146,7 +146,7 @@ platform/
    docker compose --env-file .env up -d --build
    ```
 
-   首次启动 MySQL 会按序执行 `deploy/mysql/init/` 下的脚本：`01_schema.sql`（与 `schema/mysql_schema.sql` 同 SHA1，建 9 库 62 表）、`02_grants.sql`（为 `platform` 账号补授其余 8 个库的权限，避免 ERROR 1142）、`03_notify.sql`（与 `schema/03_notify.sql` 同 SHA1，增量补建 `platform_notify` 的 3 张业务表，合计 65 表）。
+   首次启动 MySQL 会按序执行 `deploy/mysql/init/` 下的脚本：`01_schema.sql`（与 `schema/mysql_schema.sql` 同 SHA1，建 9 库 63 表）、`02_grants.sql`（为 `platform` 账号补授其余 8 个库的权限，避免 ERROR 1142）、`03_notify.sql`（与 `schema/03_notify.sql` 同 SHA1，增量补建 `platform_notify` 的 3 张业务表，合计 66 表）。
 3. 可选启动可观测组件（Prometheus / Grafana / Loki / Tempo）：
 
    ```bash
@@ -177,7 +177,7 @@ platform/
 1. **JWT 签名算法与证书目录**：`pkg/authx` 使用 HS256 对称密钥（`JWT_SECRET`）在网关与各业务服务本地验签，非架构说明书规划的 RS256 公钥验签；`deploy/certs` 为空目录，compose 虽挂载但代码未读取（架构说明书 §5 与 §10 已注明实际实现）。
 2. **时间存储口径**：各服务按容器本地时区（`Asia/Shanghai`）写入 `datetime(3)`，未按架构说明书要求的「UTC 存储、展示层转换」统一落地。
 
-> 数据库连接串变量已统一：`deploy/docker-compose.yml` 在保留 `MYSQL_DSN`/`DB_NAME` 的同时，为 9 个业务库服务显式注入 `DB_DSN`，与 `pkg/config` 及各服务代码读取口径一致。修改 Topic 或库名时按 `docs/naming_and_conventions.zh.md` 第 4 章同步清单逐项更新。
+> 数据库连接串变量已统一：`deploy/docker-compose.yml` 在保留 `MYSQL_DSN`/`DB_NAME` 的同时，为所有使用数据库的服务显式注入 `DB_DSN`（含 gateway，用于将接口调用日志写入 `platform_base`），与 `pkg/config` 及各服务代码读取口径一致。修改 Topic 或库名时按 `docs/naming_and_conventions.zh.md` 第 4 章同步清单逐项更新。
 
 ## 七、使用说明（典型链路）
 

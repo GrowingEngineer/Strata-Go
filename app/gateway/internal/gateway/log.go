@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -54,11 +55,14 @@ func traceIDFrom(r *http.Request) string {
 	return hex.EncodeToString(buf)
 }
 
-// statusRecorder 记录响应状态码与字节数。 | statusRecorder records response status codes and bytes.
+// statusRecorder 记录响应状态码与字节数，并按需捕获响应体前若干字节。 | statusRecorder records the response status code and byte count, and optionally captures the leading bytes of the response body.
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
 	bytes  int
+	// limit 为响应体捕获上限，0 表示不捕获。 | limit is the response body capture limit; 0 disables capture.
+	limit int
+	body  bytes.Buffer
 }
 
 func (s *statusRecorder) WriteHeader(code int) {
@@ -72,6 +76,13 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 	}
 	n, err := s.ResponseWriter.Write(b)
 	s.bytes += n
+	if s.limit > 0 && n > 0 && s.body.Len() < s.limit {
+		remain := s.limit - s.body.Len()
+		if remain > n {
+			remain = n
+		}
+		s.body.Write(b[:remain])
+	}
 	return n, err
 }
 
@@ -82,8 +93,9 @@ func (s *statusRecorder) Flush() {
 	}
 }
 
-// accessLogMiddleware 输出包含 trace id、user id、耗时与状态码的访问日志。 | accessLogMiddleware outputs access logs containing trace id, user id, duration, and status code.
-func accessLogMiddleware(next http.Handler) http.Handler {
+// accessLogMiddleware 输出包含 trace id、user id、耗时与状态码的访问日志，并采集接口调用日志。 | accessLogMiddleware outputs access logs containing trace id, user id, duration, and status code, and captures API call logs.
+// 接口调用日志经 sink 异步落库，采集失败或队列满不影响请求本身。 | API call logs are persisted asynchronously through the sink; capture failures or a full queue never affect the request.
+func accessLogMiddleware(next http.Handler, sink APILogSink, logEnabled bool) http.Handler {
 	l := logger()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -91,7 +103,17 @@ func accessLogMiddleware(next http.Handler) http.Handler {
 		info := &reqInfo{}
 		r = r.WithContext(context.WithValue(r.Context(), reqInfoKey{}, info))
 		w.Header().Set(traceHeader, traceID)
+
+		capture := sink != nil && shouldCaptureAPILog(r.URL.Path)
+		var reqBody []byte
+		var reqTruncated bool
+		if capture && !strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "multipart/") {
+			reqBody, reqTruncated = peekRequestBody(r, maxAPILogRequestBytes)
+		}
 		rec := &statusRecorder{ResponseWriter: w}
+		if capture {
+			rec.limit = maxAPILogResponseBytes
+		}
 		next.ServeHTTP(rec, r)
 
 		status := rec.status
@@ -104,19 +126,24 @@ func accessLogMiddleware(next http.Handler) http.Handler {
 			userID = claims.UserID
 			username = claims.Username
 		}
-		l.Info("access",
-			"trace_id", traceID,
-			"method", r.Method,
-			"path", r.URL.Path,
-			"query", r.URL.RawQuery,
-			"status", status,
-			"bytes", rec.bytes,
-			"duration_ms", float64(time.Since(start).Microseconds())/1000.0,
-			"client_ip", clientIP(r),
-			"user_id", userID,
-			"username", username,
-			"user_agent", r.UserAgent(),
-		)
+		if logEnabled {
+			l.Info("access",
+				"trace_id", traceID,
+				"method", r.Method,
+				"path", r.URL.Path,
+				"query", r.URL.RawQuery,
+				"status", status,
+				"bytes", rec.bytes,
+				"duration_ms", float64(time.Since(start).Microseconds())/1000.0,
+				"client_ip", clientIP(r),
+				"user_id", userID,
+				"username", username,
+				"user_agent", r.UserAgent(),
+			)
+		}
+		if capture {
+			captureAPILog(sink, r, userID, username, rec, reqBody, reqTruncated, start, traceID)
+		}
 	})
 }
 

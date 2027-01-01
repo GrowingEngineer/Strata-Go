@@ -33,11 +33,11 @@ AIGC:
 | 4 | `biz_finance` | finance | 12 | 库名与表结构保持不变 |
 | 5 | `biz_operation` | operation | 6 | 库名与表结构保持不变 |
 | 6 | `biz_bi` | bi | 5 | 库名与表结构保持不变（`etl_job` 已并入主 schema） |
-| 7 | `platform_base` | basedata | 6 | **新建**：迁入 `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log` |
+| 7 | `platform_base` | basedata | 7 | **新建**：迁入 `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`，并新增 `sys_api_log` |
 | 8 | `platform_file` | file | 3 | **新建**：迁入 `sys_file` |
 | 9 | `platform_notify` | notify | 2 | **新建空库**：仅 `sys_outbox`、`sys_idempotent`，业务表待 P5 补充 |
 
-合计 9 库、62 张表（另 `schema/03_notify.sql` 为 `platform_notify` 增量 3 张业务表，合计 65 张）。
+合计 9 库、63 张表（另 `schema/03_notify.sql` 为 `platform_notify` 增量 3 张业务表，合计 66 张）；其中 `sys_api_log`（接口调用日志）为新增表，直接归属 `platform_base`。
 
 ### 1.2 迁移映射（原 platform_common → 新库）
 
@@ -68,7 +68,7 @@ AIGC:
 - `biz_finance`（12）：`fin_account`、`fin_period`、`fin_budget`、`fin_budget_exec`、`fin_invoice`、`fin_expense`、`fin_expense_item`、`fin_payment`、`fin_voucher`、`fin_voucher_entry`、`sys_outbox`、`sys_idempotent`
 - `biz_operation`（6）：`op_contract`、`op_project`、`op_target`、`op_biz_data`、`sys_outbox`、`sys_idempotent`
 - `biz_bi`（4）：`bi_metric_def`、`bi_dashboard`、`sys_outbox`、`sys_idempotent`
-- `platform_base`（6）：`sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_outbox`、`sys_idempotent`
+- `platform_base`（7）：`sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log`、`sys_outbox`、`sys_idempotent`
 - `platform_file`（3）：`sys_file`、`sys_outbox`、`sys_idempotent`
 - `platform_notify`（2）：`sys_outbox`、`sys_idempotent`
 
@@ -145,7 +145,7 @@ AIGC:
 
 ## 5. 当前落地状态
 
-- DDL：`schema/mysql_schema.sql` 为 9 库 62 表（含 `biz_bi.etl_job`、`sys_file` 直传/软删字段、`wf_process_inst.origin_inst_id`、`wf_process_node` 坐标列与各库 `sys_outbox.idx_topic`），全部建表语句带 `IF NOT EXISTS`，可重复执行；`deploy/mysql/init/01_schema.sql` 为同内容副本（同 SHA1），`03_notify.sql` 增量 3 表后合计 65 表。
+- DDL：`schema/mysql_schema.sql` 为 9 库 63 表（含 `sys_api_log`、`biz_bi.etl_job`、`sys_file` 直传/软删字段、`wf_process_inst.origin_inst_id`、`wf_process_node` 坐标列与各库 `sys_outbox.idx_topic`），全部建表语句带 `IF NOT EXISTS`，可重复执行；`deploy/mysql/init/01_schema.sql` 为同内容副本（同 SHA1），`03_notify.sql` 增量 3 表后合计 66 表。
 - 部署：`deploy/docker-compose.yml` 已改 notify→`platform_notify`、file→`platform_file`、basedata→`platform_base`，file 增 `MINIO_BUCKET_ARCHIVE`，公共锚点增 `KAFKA_TOPIC_PREFIX`，bi 增 `CLICKHOUSE_DB`；`docker compose config` 校验通过。
 - Kafka：对端主题由 `pkg/mqx.TopicFor` 按 `<KAFKA_TOPIC_PREFIX>.<域>.<事件>.v1` 拼装，`workflow` 服务发布 `platform.workflow.process.completed.v1`、`platform.workflow.task.created.v1`，oa/finance/operation/notify 订阅同名主题，与第 2 章口径一致。
 - 已落地：`platform_notify` 业务表（`03_notify.sql`）、`platform-archive` 桶初始化（file 服务启动时确保）与 ClickHouse `bi` 库 DDL（`schema/04_bi_clickhouse.sql` = `deploy/clickhouse/init/01_bi.sql`）。

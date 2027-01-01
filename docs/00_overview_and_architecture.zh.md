@@ -31,7 +31,7 @@
 
 | 服务 | 目录 | 端口 | 库 | 职责 |
 | --- | --- | --- | --- | --- |
-| gateway | `app/gateway` | 8080 | — | 统一入口、路由转发、JWT 验签、Redis 会话校验、限流、trace 透传 |
+| gateway | `app/gateway` | 8080 | `platform_base`（接口调用日志） | 统一入口、路由转发、JWT 验签、Redis 会话校验、限流、trace 透传、接口调用日志采集（`sys_api_log`） |
 | iam | `app/iam` | 8081 | `platform_iam` | 登录、会话、组织树、用户、角色、权限、数据权限 |
 | workflow | `app/workflow` | 8082 | `platform_wf` | 流程定义/发布、实例、待办、审批、驳回、加签、转办、抄送、表单、条件分支 |
 | oa | `app/oa` | 8083 | `biz_oa` | 公文、请假，审批结果回写 |
@@ -41,7 +41,7 @@
 | operation | `app/operation` | 8087 | `biz_operation` | 项目、合同、目标、经营数据、回款 |
 | bi | `app/bi` | 8088 | `biz_bi` + ClickHouse `bi` | 指标定义、查询、序列/对比/明细、看板渲染、总览 |
 | etl | `app/etl` | 8089 | `biz_bi` + ClickHouse `bi` | 内置抽取任务、水位、运行日志、定时调度 |
-| basedata | `app/basedata` | 8090 | `platform_base` | 字典、统一取号、审计日志 |
+| basedata | `app/basedata` | 8090 | `platform_base` | 字典、统一取号、审计日志、接口调用日志查询与统计 |
 | outbox | `app/outbox` | — | 各业务库 `sys_outbox` | 轮询 outbox 表投递 Kafka（`OUTBOX_MODE=kafka`） |
 
 基础设施容器（`deploy/docker-compose.yml`，均绑定 `127.0.0.1`）：
@@ -109,12 +109,12 @@ docs/                      # 本文档集
 
 ## 4. 数据模型总览
 
-MySQL 9 库共 65 张表（实测 `information_schema`）：
+MySQL 9 库共 66 张表（实测 `information_schema`）：
 
 | 库 | 表数 | 主要表 |
 | --- | --- | --- |
 | `platform_iam` | 13 | `iam_tenant`、`iam_org`、`iam_org_closure`、`iam_user`、`iam_user_org`、`iam_role`、`iam_user_role`、`iam_permission`、`iam_role_permission`、`iam_data_scope`、`iam_sso_client`、`sys_outbox`、`sys_idempotent` |
-| `platform_base` | 6 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_outbox`、`sys_idempotent` |
+| `platform_base` | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log`、`sys_outbox`、`sys_idempotent` |
 | `platform_wf` | 11 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc`、`sys_outbox`、`sys_idempotent` |
 | `platform_file` | 3 | `sys_file`、`sys_outbox`、`sys_idempotent` |
 | `platform_notify` | 5 | `notify_template`、`notify_message`、`notify_send_log`、`sys_outbox`、`sys_idempotent` |

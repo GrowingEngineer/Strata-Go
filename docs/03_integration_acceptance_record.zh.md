@@ -24,7 +24,7 @@ AIGC:
 | 代码版本 | `platform` module，Go 1.26.5 |
 | 入口 | gateway `http://127.0.0.1:8080` |
 | 账号 | `admin/Admin@2026`（super_admin，tenant 1 / org 1） |
-| 数据库 | MySQL 9 库 65 表；ClickHouse `bi` 库 4 表 |
+| 数据库 | MySQL 9 库 66 表；ClickHouse `bi` 库 4 表 |
 | 登录令牌 | JWT，TTL 2h；过期后需重新 `POST /api/v1/iam/auth/login` |
 | 健康检查 | `bash scripts/health.sh` → 11 个 HTTP 服务全部 200 |
 

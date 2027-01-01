@@ -61,3 +61,68 @@ type AuditLog struct {
 	IP         *string         `json:"ip"`
 	CreateTime time.Time       `json:"create_time"`
 }
+
+// APILog 是接口调用日志（sys_api_log），由网关异步写入、basedata 只读查询。 | APILog is an API call log (sys_api_log), written asynchronously by the gateway and queried read-only by basedata.
+// 表主键为 (id, create_time) 复合主键并按 create_time 做 RANGE 分区；运维级数据不区分租户。 | The table has a composite primary key (id, create_time) partitioned by create_time as RANGE; operational data is not partitioned by tenant.
+type APILog struct {
+	ID           int64     `json:"id"`
+	UserID       *int64    `json:"user_id"`
+	Username     *string   `json:"username"`
+	ClientIP     *string   `json:"client_ip"`
+	Method       string    `json:"method"`
+	Path         string    `json:"path"`
+	APIKey       string    `json:"api_key"`
+	Module       string    `json:"module"`
+	FuncName     string    `json:"func_name"`
+	StatusCode   int       `json:"status_code"`
+	Success      bool      `json:"success"`
+	DurationMs   int       `json:"duration_ms"`
+	RequestParam *string   `json:"request_param,omitempty"`
+	ResponseBody *string   `json:"response_body,omitempty"`
+	ErrorMsg     *string   `json:"error_msg"`
+	TraceID      *string   `json:"trace_id"`
+	UserAgent    *string   `json:"user_agent"`
+	CreateTime   time.Time `json:"create_time"`
+}
+
+// APILogSummary 是接口调用总体统计。 | APILogSummary is the overall API call statistics.
+type APILogSummary struct {
+	Total       int64   `json:"total"`
+	Success     int64   `json:"success"`
+	Failed      int64   `json:"failed"`
+	AvgDuration float64 `json:"avg_duration_ms"`
+	APICount    int64   `json:"api_count"`
+	UserCount   int64   `json:"user_count"`
+}
+
+// APILogFuncStat 是按功能统计的接口访问次数。 | APILogFuncStat is the API visit count grouped by function.
+type APILogFuncStat struct {
+	APIKey      string    `json:"api_key"`
+	FuncName    string    `json:"func_name"`
+	Module      string    `json:"module"`
+	Method      string    `json:"method"`
+	Calls       int64     `json:"calls"`
+	Success     int64     `json:"success"`
+	Failed      int64     `json:"failed"`
+	AvgDuration float64   `json:"avg_duration_ms"`
+	LastTime    time.Time `json:"last_time"`
+}
+
+// APILogUserStat 是按用户统计的接口访问次数。 | APILogUserStat is the API visit count grouped by user.
+type APILogUserStat struct {
+	UserID      int64     `json:"user_id"`
+	Username    string    `json:"username"`
+	Calls       int64     `json:"calls"`
+	Success     int64     `json:"success"`
+	Failed      int64     `json:"failed"`
+	APICount    int64     `json:"api_count"`
+	AvgDuration float64   `json:"avg_duration_ms"`
+	LastTime    time.Time `json:"last_time"`
+}
+
+// APILogStats 是统计接口的完整响应：总览 + 按功能 + 按用户。 | APILogStats is the full response of the statistics endpoint: overview + by function + by user.
+type APILogStats struct {
+	Summary APILogSummary    `json:"summary"`
+	ByFunc  []APILogFuncStat `json:"by_func"`
+	ByUser  []APILogUserStat `json:"by_user"`
+}

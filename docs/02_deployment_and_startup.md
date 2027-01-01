@@ -50,6 +50,8 @@ AIGC:
 Format: `platform:Platform@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
 
 Also `CLICKHOUSE_DSN=clickhouse://default:@127.0.0.1:9000/bi`, `REDIS_ADDR`/`REDIS_PASSWORD`/`REDIS_DB`, `KAFKA_BROKERS=127.0.0.1:9092` (for host processes).
+
+The gateway additionally reads an optional `DB_DSN` pointing at `platform_base`; when set and reachable, it persists API call logs into `sys_api_log` asynchronously in batches, otherwise it only emits structured access logs (compose injects this variable for the gateway).
 `MYSQL_ROOT_PASSWORD`/`MYSQL_USER`/`MYSQL_PASSWORD` are used by compose initialization.
 
 ### 2.3 Object Storage
@@ -130,15 +132,15 @@ On first start MySQL automatically runs `deploy/mysql/init/`:
 
 | File | Purpose |
 | --- | --- |
-| `01_schema.sql` (1086 lines) | Full DDL for 9 databases / 62 tables (same SHA1 as `schema/mysql_schema.sql`) |
+| `01_schema.sql` (1119 lines) | Full DDL for 9 databases / 63 tables (same SHA1 as `schema/mysql_schema.sql`) |
 | `02_grants.sql` (18 lines) | Grants the `platform` account access to all 9 databases (with `_` escaped) |
-| `03_notify.sql` (64 lines) | Incremental notify tables (65 tables together with 01) |
+| `03_notify.sql` (64 lines) | Incremental notify tables (66 tables together with 01) |
 
 ClickHouse runs `deploy/clickhouse/init/01_bi.sql` on first start (86 lines, creates database `bi` and 4 tables).
 
 > ⚠️ **Data directory status**: `DATA_ROOT` in `deploy/.env` already points to the new directory `platform-data`, but running containers are still mounted on the old path `/Users/chenghong/workSpace/platform-data` (check with `docker inspect platform-mysql`). Switching requires `docker compose down` and recreating containers with the new `DATA_ROOT`; this is a data migration, so back up `platform-data/mysql` first.
 
-All incremental scripts under `schema/` have been merged into the baseline `schema/mysql_schema.sql` (`sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_cc.idx_inst`, `sys_outbox.idx_topic`, `wf_process_node` coordinate columns, `biz_bi.etl_job`): a new database only needs `init/01_schema.sql` + `03_notify.sql` to get the full 65 tables, and existing databases can rerun the baseline to add missing columns/indexes (all use `IF NOT EXISTS`).
+All incremental scripts under `schema/` have been merged into the baseline `schema/mysql_schema.sql` (`sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_cc.idx_inst`, `sys_outbox.idx_topic`, `wf_process_node` coordinate columns, `biz_bi.etl_job`): a new database only needs `init/01_schema.sql` + `03_notify.sql` to get the full 66 tables, and existing databases can rerun the baseline to add missing columns/indexes (all use `IF NOT EXISTS`).
 
 ```
 schema/mysql_schema.sql               # baseline (same as init/01_schema.sql, rerunnable)
@@ -183,6 +185,7 @@ Each service's startup parameters are injected by the compose `environment` sect
 | `CLICKHOUSE_DSN` | Must be the full DSN `clickhouse://default:@clickhouse:9000/bi` |
 | `MINIO_ENDPOINT` | `minio:9000` inside containers (mapped to 9005 on the host) |
 | `outboxd` | One container per database, each pointed at its own database via `OUTBOX_DB_DSN` |
+| `gateway` — `DB_DSN` | Points at `platform_base` so the gateway can persist API call logs into `sys_api_log`; optional (leave unset to keep access logs only) |
 
 Port mapping: `gateway` is exposed as `8080:8080`; all other services use `127.0.0.1:<port>:<port>`, for host debugging only.
 

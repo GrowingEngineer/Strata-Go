@@ -50,6 +50,8 @@ AIGC:
 格式：`platform:Platform@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
 
 另有 `CLICKHOUSE_DSN=clickhouse://default:@127.0.0.1:9000/bi`、`REDIS_ADDR`/`REDIS_PASSWORD`/`REDIS_DB`、`KAFKA_BROKERS=127.0.0.1:9092`（宿主机进程用）。
+
+gateway 额外读取可选的 `DB_DSN`（指向 `platform_base`）：配置且数据库可达时，将接口调用日志异步批量写入 `sys_api_log`，否则仅输出结构化访问日志（compose 已为 gateway 注入该变量）。
 `MYSQL_ROOT_PASSWORD`/`MYSQL_USER`/`MYSQL_PASSWORD` 供 compose 初始化使用。
 
 ### 2.3 对象存储
@@ -130,15 +132,15 @@ docker ps            # 期望 10 个容器 Up：mysql redis etcd kafka clickhous
 
 | 文件 | 作用 |
 | --- | --- |
-| `01_schema.sql`（1086 行） | 9 库 62 表全量 DDL（与 `schema/mysql_schema.sql` 同 SHA1） |
+| `01_schema.sql`（1119 行） | 9 库 63 表全量 DDL（与 `schema/mysql_schema.sql` 同 SHA1） |
 | `02_grants.sql`（18 行） | `platform` 账号对 9 库授权（含 `_` 转义） |
-| `03_notify.sql`（64 行） | notify 三表增量（与 01 合计 65 表） |
+| `03_notify.sql`（64 行） | notify 三表增量（与 01 合计 66 表） |
 
 ClickHouse 首次启动执行 `deploy/clickhouse/init/01_bi.sql`（86 行，建 `bi` 库及 4 表）。
 
 > ⚠️ **数据目录现状**：`deploy/.env` 的 `DATA_ROOT` 已指向新目录 `platform-data`，但当前运行中的容器仍挂在旧路径 `/Users/chenghong/workSpace/platform-data`（`docker inspect platform-mysql` 可查）。切换需 `docker compose down` 后用新 `DATA_ROOT` 重建容器，属于数据迁移动作，须先备份 `platform-data/mysql` 再执行。
 
-`schema/` 下的增量脚本已全部并入基线 `schema/mysql_schema.sql`（`sys_file` 直传/软删字段、`wf_process_inst.origin_inst_id`、`wf_process_cc.idx_inst`、`sys_outbox.idx_topic`、`wf_process_node` 坐标列、`biz_bi.etl_job`）：新建库执行 `init/01_schema.sql` + `03_notify.sql` 即可得到完整 65 表，旧库可重复执行基线补齐缺失列/索引（均带 `IF NOT EXISTS`）。
+`schema/` 下的增量脚本已全部并入基线 `schema/mysql_schema.sql`（`sys_file` 直传/软删字段、`wf_process_inst.origin_inst_id`、`wf_process_cc.idx_inst`、`sys_outbox.idx_topic`、`wf_process_node` 坐标列、`biz_bi.etl_job`）：新建库执行 `init/01_schema.sql` + `03_notify.sql` 即可得到完整 66 表，旧库可重复执行基线补齐缺失列/索引（均带 `IF NOT EXISTS`）。
 
 ```
 schema/mysql_schema.sql               # 基线（等同 init/01_schema.sql，可重复执行）
@@ -183,6 +185,7 @@ docker compose --env-file .env up -d --no-deps --force-recreate oa
 | `CLICKHOUSE_DSN` | 须写完整 DSN `clickhouse://default:@clickhouse:9000/bi` |
 | `MINIO_ENDPOINT` | 容器内 `minio:9000`（宿主机映射的是 9005） |
 | `outboxd` | 一库一容器，用 `OUTBOX_DB_DSN` 指向各自库 |
+| `gateway` — `DB_DSN` | 指向 `platform_base`，用于将接口调用日志写入 `sys_api_log`；可选，未配置时仅输出访问日志 |
 
 端口映射：`gateway` 为 `8080:8080` 对外；其余服务为 `127.0.0.1:<port>:<port>`，仅供宿主机调试。
 

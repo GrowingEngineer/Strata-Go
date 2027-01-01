@@ -2,7 +2,7 @@
 
 # 企业一体化平台 · 接口总清单
 
-> 自动提取自源码路由注册语句（`HandleFunc`），共 **169 个路由**（不含各服务 `/healthz`）。
+> 自动提取自源码路由注册语句（`HandleFunc`），共 **174 个路由**（不含各服务 `/healthz`）。
 > 所有业务接口统一前缀 `/api/v1/<service>`，经 gateway `http://127.0.0.1:8080` 访问；直连服务端口亦可，但需自行携带 JWT。
 > 除 `/api/v1/iam/auth/login` 外，其余接口均需 `Authorization: Bearer <token>`。
 
@@ -13,15 +13,15 @@
 | 网关（gateway） | 8080 | 1 | `—` |
 | 身份权限（iam） | 8081 | 23 | `/api/v1/iam` |
 | 流程引擎（workflow） | 8082 | 21 | `/api/v1/workflow` |
-| 基础数据（basedata） | 8090 | 13 | `/api/v1/basedata` |
+| 基础数据（basedata） | 8090 | 16 | `/api/v1/basedata` |
 | 文件（file） | 8085 | 8 | `/api/v1/file` |
 | 通知（notify） | 8086 | 9 | `/api/v1/notify` |
 | 协同办公（oa） | 8083 | 13 | `/api/v1/oa` |
 | 财务（finance） | 8084 | 34 | `/api/v1/finance` |
-| 经营（operation） | 8087 | 23 | `/api/v1/operation` |
+| 经营（operation） | 8087 | 25 | `/api/v1/operation` |
 | 指标分析（bi） | 8088 | 16 | `/api/v1/bi` |
 | 数据集成（etl） | 8089 | 8 | `/api/v1/etl` |
-| **合计** | — | **169** | — |
+| **合计** | — | **174** | — |
 
 健康检查：11 个 HTTP 服务均提供 `GET /healthz`；gateway 另提供 `GET /gateway/routes`（当前路由表）与 `GET /metrics`。
 
@@ -91,6 +91,9 @@
 
 | 方法 | 路径 |
 | --- | --- |
+| GET | `/api/v1/basedata/api-logs` |
+| GET | `/api/v1/basedata/api-logs/stats` |
+| GET | `/api/v1/basedata/api-logs/{id}` |
 | GET | `/api/v1/basedata/audit-logs` |
 | POST | `/api/v1/basedata/audit-logs` |
 | GET | `/api/v1/basedata/dicts` |
@@ -204,6 +207,7 @@
 | POST | `/api/v1/operation/contracts/{id}/received` |
 | POST | `/api/v1/operation/contracts/{id}/submit` |
 | GET | `/api/v1/operation/contracts/{id}/summary` |
+| GET | `/api/v1/operation/overview` |
 | GET | `/api/v1/operation/projects` |
 | POST | `/api/v1/operation/projects` |
 | DELETE | `/api/v1/operation/projects/{id}` |
@@ -212,6 +216,7 @@
 | POST | `/api/v1/operation/projects/{id}/cost` |
 | GET | `/api/v1/operation/projects/{id}/profit` |
 | POST | `/api/v1/operation/projects/{id}/progress` |
+| GET | `/api/v1/operation/summary` |
 | GET | `/api/v1/operation/targets` |
 | POST | `/api/v1/operation/targets` |
 | GET | `/api/v1/operation/targets/achievement` |

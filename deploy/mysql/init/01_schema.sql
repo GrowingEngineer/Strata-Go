@@ -11,11 +11,11 @@
 --   4) biz_finance      10 表  （+2 = 12） | 4) biz_finance 10 tables (+2 = 12)
 --   5) biz_operation     4 表  （+2 = 6） | 5) biz_operation 4 tables (+2 = 6)
 --   6) biz_bi            3 表  （+2 = 5） | 6) biz_bi 3 tables (+2 = 5)
---   7) platform_base     4 表  （sys_dict / sys_dict_item / sys_serial / sys_audit_log，+2 = 6） | 7) platform_base 4 tables (sys_dict / sys_dict_item / sys_serial / sys_audit_log, +2 = 6)
+--   7) platform_base     5 表  （sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log，+2 = 7） | 7) platform_base 5 tables (sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log, +2 = 7)
 --   8) platform_file     1 表  （sys_file，+2 = 3） | 8) platform_file 1 table (sys_file, +2 = 3)
 --   9) platform_notify   0 表  （通知服务专用库，表结构待 P5 补充，+2 = 2） | 9) platform_notify 0 tables (notification service dedicated database, table structure to be added in P5, +2 = 2)
--- 表总数：62（业务与基础表 44 + 事务消息 sys_outbox / 幂等 sys_idempotent 各 9 份 = 18） | Total tables: 62 (44 business and basic tables + transaction messages sys_outbox / idempotent sys_idempotent 9 copies each = 18)
--- 另有通知服务 3 张业务表见 schema/03_notify.sql（部署时由 init/03_notify.sql 增量创建，合计 65 表） | Additionally, three business tables for notification services are shown in schema/03_notify.sql (created incrementally by init/03_notify.sql at deployment, totaling 65 tables)
+-- 表总数：63（业务与基础表 45 + 事务消息 sys_outbox / 幂等 sys_idempotent 各 9 份 = 18） | Total tables: 63 (45 business and basic tables + transaction messages sys_outbox / idempotent sys_idempotent 9 copies each = 18)
+-- 另有通知服务 3 张业务表见 schema/03_notify.sql（部署时由 init/03_notify.sql 增量创建，合计 66 表） | Additionally, three business tables for notification services are shown in schema/03_notify.sql (created incrementally by init/03_notify.sql at deployment, totaling 66 tables)
 --
 -- sys_outbox / sys_idempotent 说明：事务消息与消费幂等要求与业务写在同一个本地事务中， | sys_outbox / sys_idempotent explanation: transactional messages and consumption idempotency requirements are written in the same local transaction as business
 -- 跨库无法保证原子性，故 9 个库各建一份，结构完全一致、表名不加库前缀。 | Atomicity across databases cannot be guaranteed, so each of the 9 databases builds a copy, structures completely identical, table names without database prefix.
@@ -898,7 +898,7 @@ CREATE TABLE IF NOT EXISTS `sys_idempotent` (
 
 
 -- ============================================================
--- 七、基础数据库 platform_base（字典、字典项、单号序列、审计日志） | 7. Basic database platform_base (dictionary, dictionary items, serial numbers, audit logs)
+-- 七、基础数据库 platform_base（字典、字典项、单号序列、审计日志、接口调用日志） | 7. Basic database platform_base (dictionary, dictionary items, serial numbers, audit logs, API call logs)
 -- ============================================================
 CREATE DATABASE IF NOT EXISTS `platform_base` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `platform_base`;
@@ -954,6 +954,39 @@ CREATE TABLE IF NOT EXISTS `sys_audit_log` (
   PRIMARY KEY (`id`, `create_time`),
   KEY `idx_user_time` (`user_id`, `create_time`)
 ) ENGINE=InnoDB COMMENT='审计日志'
+PARTITION BY RANGE (TO_DAYS(`create_time`)) (
+  PARTITION p202612 VALUES LESS THAN (TO_DAYS('2027-01-01')),
+  PARTITION p202701 VALUES LESS THAN (TO_DAYS('2027-02-01')),
+  PARTITION p202702 VALUES LESS THAN (TO_DAYS('2027-03-01')),
+  PARTITION pmax    VALUES LESS THAN MAXVALUE
+);
+
+-- 接口调用日志：由网关异步批量写入，用于接口调用明细与按功能/用户统计；运维级数据不区分租户 | API call logs: written asynchronously in batches by the gateway for call details and per-function / per-user statistics; operational data not partitioned by tenant
+CREATE TABLE IF NOT EXISTS `sys_api_log` (
+  `id`            BIGINT UNSIGNED NOT NULL,
+  `user_id`       BIGINT UNSIGNED          DEFAULT NULL,
+  `username`      VARCHAR(64)              DEFAULT NULL,
+  `client_ip`     VARCHAR(64)              DEFAULT NULL,
+  `method`        VARCHAR(8)      NOT NULL,
+  `path`          VARCHAR(255)    NOT NULL,
+  `api_key`       VARCHAR(191)    NOT NULL,
+  `module`        VARCHAR(32)     NOT NULL,
+  `func_name`     VARCHAR(128)    NOT NULL,
+  `status_code`   INT             NOT NULL,
+  `success`       TINYINT(1)      NOT NULL DEFAULT 1,
+  `duration_ms`   INT             NOT NULL DEFAULT 0,
+  `request_param` MEDIUMTEXT,
+  `response_body` MEDIUMTEXT,
+  `error_msg`     VARCHAR(512)             DEFAULT NULL,
+  `trace_id`      VARCHAR(64)              DEFAULT NULL,
+  `user_agent`    VARCHAR(255)             DEFAULT NULL,
+  `create_time`   DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`, `create_time`),
+  KEY `idx_api_time` (`api_key`, `create_time`),
+  KEY `idx_user_time` (`user_id`, `create_time`),
+  KEY `idx_success_time` (`success`, `create_time`),
+  KEY `idx_module_time` (`module`, `create_time`)
+) ENGINE=InnoDB COMMENT='接口调用日志'
 PARTITION BY RANGE (TO_DAYS(`create_time`)) (
   PARTITION p202612 VALUES LESS THAN (TO_DAYS('2027-01-01')),
   PARTITION p202701 VALUES LESS THAN (TO_DAYS('2027-02-01')),

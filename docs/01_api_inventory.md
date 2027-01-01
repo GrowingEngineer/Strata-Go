@@ -2,7 +2,7 @@
 
 # Enterprise Integrated Platform · API Inventory
 
-> Automatically extracted from route registration statements (`HandleFunc`) in the source code: **169 routes** in total (excluding `/healthz` on each service).
+> Automatically extracted from route registration statements (`HandleFunc`) in the source code: **174 routes** in total (excluding `/healthz` on each service).
 > All business APIs share the prefix `/api/v1/<service>` and are reached through the gateway `http://127.0.0.1:8080`; calling service ports directly also works but requires carrying the JWT yourself.
 > Except for `/api/v1/iam/auth/login`, every endpoint requires `Authorization: Bearer <token>`.
 
@@ -13,15 +13,15 @@
 | Gateway (gateway) | 8080 | 1 | `—` |
 | Identity & permissions (iam) | 8081 | 23 | `/api/v1/iam` |
 | Process engine (workflow) | 8082 | 21 | `/api/v1/workflow` |
-| Master data (basedata) | 8090 | 13 | `/api/v1/basedata` |
+| Master data (basedata) | 8090 | 16 | `/api/v1/basedata` |
 | Files (file) | 8085 | 8 | `/api/v1/file` |
 | Notifications (notify) | 8086 | 9 | `/api/v1/notify` |
 | Collaborative office (oa) | 8083 | 13 | `/api/v1/oa` |
 | Finance (finance) | 8084 | 34 | `/api/v1/finance` |
-| Operations (operation) | 8087 | 23 | `/api/v1/operation` |
+| Operations (operation) | 8087 | 25 | `/api/v1/operation` |
 | Metric analytics (bi) | 8088 | 16 | `/api/v1/bi` |
 | Data integration (etl) | 8089 | 8 | `/api/v1/etl` |
-| **Total** | — | **169** | — |
+| **Total** | — | **174** | — |
 
 Health checks: all 11 HTTP services expose `GET /healthz`; the gateway additionally exposes `GET /gateway/routes` (current routing table) and `GET /metrics`.
 
@@ -91,6 +91,9 @@ Health checks: all 11 HTTP services expose `GET /healthz`; the gateway additiona
 
 | Method | Path |
 | --- | --- |
+| GET | `/api/v1/basedata/api-logs` |
+| GET | `/api/v1/basedata/api-logs/stats` |
+| GET | `/api/v1/basedata/api-logs/{id}` |
 | GET | `/api/v1/basedata/audit-logs` |
 | POST | `/api/v1/basedata/audit-logs` |
 | GET | `/api/v1/basedata/dicts` |
@@ -204,6 +207,7 @@ Health checks: all 11 HTTP services expose `GET /healthz`; the gateway additiona
 | POST | `/api/v1/operation/contracts/{id}/received` |
 | POST | `/api/v1/operation/contracts/{id}/submit` |
 | GET | `/api/v1/operation/contracts/{id}/summary` |
+| GET | `/api/v1/operation/overview` |
 | GET | `/api/v1/operation/projects` |
 | POST | `/api/v1/operation/projects` |
 | DELETE | `/api/v1/operation/projects/{id}` |
@@ -212,6 +216,7 @@ Health checks: all 11 HTTP services expose `GET /healthz`; the gateway additiona
 | POST | `/api/v1/operation/projects/{id}/cost` |
 | GET | `/api/v1/operation/projects/{id}/profit` |
 | POST | `/api/v1/operation/projects/{id}/progress` |
+| GET | `/api/v1/operation/summary` |
 | GET | `/api/v1/operation/targets` |
 | POST | `/api/v1/operation/targets` |
 | GET | `/api/v1/operation/targets/achievement` |

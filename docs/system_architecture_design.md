@@ -81,7 +81,7 @@ Layering principles:
 
 | Service | Responsibility | Explicitly not responsible for | Own database |
 |---|---|---|---|
-| `gateway` | Routing, JWT verification, rate limiting and circuit breaking, audit log, canary | Business logic | none |
+| `gateway` | Routing, JWT verification, rate limiting and circuit breaking, audit log, API call log capture, canary | Business logic | none (API call logs are written to `platform_base.sys_api_log`) |
 | `iam` | SSO authentication, users, organization tree, positions, roles, menu permissions, data permissions, single sign-out | Business data | platform_iam |
 | `workflow` | Process definitions, instances, tasks, forms, todos, CC, approval records, process monitoring | Business document data | platform_wf |
 | `oa` | Official documents, leave, attendance, meetings, seal requests, notices | Approval-flow logic | biz_oa |
@@ -91,7 +91,7 @@ Layering principles:
 | `etl` | CDC and event cleansing, metric pre-aggregation into ClickHouse | Online business | none (ClickHouse) |
 | `notify` | In-app messages, e-mail, todo push (PC) | Todo state management | platform_notify |
 | `file` | Attachment upload, preview, watermarking, MinIO storage | — | platform_file |
-| `basedata` | Data dictionaries, unified serial numbers, system parameters | — | platform_base |
+| `basedata` | Data dictionaries, unified serial numbers, system parameters, API call log query and statistics | — | platform_base |
 
 Boundary red lines:
 1. One independent database per service; no cross-database queries or joins.
@@ -110,11 +110,11 @@ The former shared `platform_common` database is gone; on the "one database per s
 | 4 | `biz_finance` | finance | 12 | `fin_account`, `fin_period`, `fin_budget`, `fin_budget_exec`, `fin_invoice`, `fin_expense`, `fin_expense_item`, `fin_payment`, `fin_voucher`, `fin_voucher_entry` + 2 transactional tables |
 | 5 | `biz_operation` | operation | 6 | `op_contract`, `op_project`, `op_target`, `op_biz_data` + 2 transactional tables |
 | 6 | `biz_bi` | bi | 5 | `bi_metric_def`, `bi_dashboard`, `etl_job` + 2 transactional tables |
-| 7 | `platform_base` | basedata | 6 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log` + 2 transactional tables |
+| 7 | `platform_base` | basedata | 7 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log` + 2 transactional tables |
 | 8 | `platform_file` | file | 3 | `sys_file` + 2 transactional tables |
 | 9 | `platform_notify` | notify | 2 (+3) | `sys_outbox`, `sys_idempotent`; `notify_template`/`notify_message`/`notify_send_log` live in `schema/03_notify.sql` |
 
-Total: 9 databases, 62 tables (65 including the 3 added by `03_notify.sql`).
+Total: 9 databases, 63 tables (66 including the 3 added by `03_notify.sql`).
 
 Ownership of `sys_outbox` and `sys_idempotent` (the two shared tables that used to live in `platform_common`):
 
@@ -419,7 +419,7 @@ Write-back failure handling: workflow retries 3 times (exponential backoff) → 
 5. **Primary keys**: snowflake IDs, `BIGINT UNSIGNED`, UUID primary keys forbidden.
 6. **Deletion**: business data is logically deleted with a `deleted` flag; finance vouchers are only reversed, never deleted.
 7. **Dictionaries and enums**: status enums are defined as Go constants; display text comes from the `basedata` dictionary.
-8. **Audit**: create, modify and approve actions on every document are written to `sys_audit_log`, partitioned monthly.
+8. **Audit**: create, modify and approve actions on every document are written to `sys_audit_log`, partitioned monthly. API call logs are captured by the gateway into `platform_base.sys_api_log` (also partitioned monthly): endpoint, API function, user, access time, success/failure, duration, sanitized and truncated request parameters and response body, with no tenant isolation (operations data). Statistics by function and by user are queried through the basedata API.
 
 ---
 

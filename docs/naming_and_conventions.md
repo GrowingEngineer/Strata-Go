@@ -33,11 +33,11 @@ The former shared `platform_common` database is removed and split into 9 databas
 | 4 | `biz_finance` | finance | 12 | Name and table structure unchanged |
 | 5 | `biz_operation` | operation | 6 | Name and table structure unchanged |
 | 6 | `biz_bi` | bi | 5 | Name and table structure unchanged (`etl_job` merged into the main schema) |
-| 7 | `platform_base` | basedata | 6 | **New**: receives `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log` |
+| 7 | `platform_base` | basedata | 7 | **New**: receives `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, plus the new `sys_api_log` |
 | 8 | `platform_file` | file | 3 | **New**: receives `sys_file` |
 | 9 | `platform_notify` | notify | 2 | **New empty database**: only `sys_outbox` and `sys_idempotent`; business tables to be added in P5 |
 
-Total: 9 databases, 62 tables (`schema/03_notify.sql` adds 3 business tables to `platform_notify`, 65 in total).
+Total: 9 databases, 63 tables (`schema/03_notify.sql` adds 3 business tables to `platform_notify`, 66 in total). `sys_api_log` (API call logs) is a newly added table that lives directly in `platform_base`.
 
 ### 1.2 Migration Mapping (former platform_common → new databases)
 
@@ -68,7 +68,7 @@ The `CREATE DATABASE` statement for `platform_common` and its table ownership ha
 - `biz_finance` (12): `fin_account`, `fin_period`, `fin_budget`, `fin_budget_exec`, `fin_invoice`, `fin_expense`, `fin_expense_item`, `fin_payment`, `fin_voucher`, `fin_voucher_entry`, `sys_outbox`, `sys_idempotent`
 - `biz_operation` (6): `op_contract`, `op_project`, `op_target`, `op_biz_data`, `sys_outbox`, `sys_idempotent`
 - `biz_bi` (4): `bi_metric_def`, `bi_dashboard`, `sys_outbox`, `sys_idempotent`
-- `platform_base` (6): `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_outbox`, `sys_idempotent`
+- `platform_base` (7): `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log`, `sys_outbox`, `sys_idempotent`
 - `platform_file` (3): `sys_file`, `sys_outbox`, `sys_idempotent`
 - `platform_notify` (2): `sys_outbox`, `sys_idempotent`
 
@@ -145,7 +145,7 @@ Only these two tables are exposed as external query entry points; temporary and 
 
 ## 5. Current Implementation Status
 
-- DDL: `schema/mysql_schema.sql` holds 9 databases / 62 tables (including `biz_bi.etl_job`, the `sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_node` coordinate columns and `sys_outbox.idx_topic` in every database). All statements use `IF NOT EXISTS` and are rerunnable; `deploy/mysql/init/01_schema.sql` is an identical copy (same SHA1), and `03_notify.sql` adds 3 tables for 65 in total.
+- DDL: `schema/mysql_schema.sql` holds 9 databases / 63 tables (including `sys_api_log`, `biz_bi.etl_job`, the `sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_node` coordinate columns and `sys_outbox.idx_topic` in every database). All statements use `IF NOT EXISTS` and are rerunnable; `deploy/mysql/init/01_schema.sql` is an identical copy (same SHA1), and `03_notify.sql` adds 3 tables for 66 in total.
 - Deployment: `deploy/docker-compose.yml` now maps notify→`platform_notify`, file→`platform_file`, basedata→`platform_base`, adds `MINIO_BUCKET_ARCHIVE` for file, `KAFKA_TOPIC_PREFIX` to the shared anchor and `CLICKHOUSE_DB` for bi; `docker compose config` validates.
 - Kafka: peer topics are assembled by `pkg/mqx.TopicFor` as `<KAFKA_TOPIC_PREFIX>.<domain>.<event>.v1`; `workflow` publishes `platform.workflow.process.completed.v1` and `platform.workflow.task.created.v1`, and oa/finance/operation/notify subscribe to the same names, consistent with chapter 2.
 - In place: `platform_notify` business tables (`03_notify.sql`), `platform-archive` bucket initialization (ensured by the file service at startup) and the ClickHouse `bi` DDL (`schema/04_bi_clickhouse.sql` = `deploy/clickhouse/init/01_bi.sql`).

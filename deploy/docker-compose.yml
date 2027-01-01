@@ -219,6 +219,8 @@ services:
     environment:
       <<: *app-env
       IDGEN_NODE_ID: 1
+      # 接口调用日志写入 platform_base.sys_api_log（与 basedata 共用该库，etl/bi 共用 biz_bi 已有先例） | API call logs are written to platform_base.sys_api_log (shared with basedata, same as the existing etl/bi shared biz_bi)
+      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_base?charset=utf8mb4&parseTime=true&loc=Local
       # 下游路由：容器内必须走服务名，默认值 127.0.0.1 在容器内不可用 | Downstream route: The container must follow the service name; the default value 127.0.0.1 is not available within the container
       IAM_BASE_URL: http://iam:8081
       WORKFLOW_BASE_URL: http://workflow:8082

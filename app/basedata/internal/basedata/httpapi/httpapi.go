@@ -54,6 +54,10 @@ func (h *Handler) Routes() http.Handler {
 	// 审计 | Audit
 	protected.HandleFunc("POST "+apiPrefix+"/audit-logs", h.createAuditLog)
 	protected.HandleFunc("GET "+apiPrefix+"/audit-logs", h.listAuditLogs)
+	// 接口调用日志 | API call logs
+	protected.HandleFunc("GET "+apiPrefix+"/api-logs", h.listAPILogs)
+	protected.HandleFunc("GET "+apiPrefix+"/api-logs/stats", h.apiLogStats)
+	protected.HandleFunc("GET "+apiPrefix+"/api-logs/{id}", h.getAPILog)
 
 	public.Handle(apiPrefix+"/", h.svc.Authenticator().Middleware(protected))
 	return public

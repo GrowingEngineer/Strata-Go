@@ -31,7 +31,7 @@ No Java and no Nacos; service registration and configuration discovery are handl
 
 | Service | Directory | Port | Database | Responsibility |
 | --- | --- | --- | --- | --- |
-| gateway | `app/gateway` | 8080 | — | Single entry, route forwarding, JWT verification, Redis session validation, rate limiting, trace propagation |
+| gateway | `app/gateway` | 8080 | `platform_base` (API call logs) | Single entry, route forwarding, JWT verification, Redis session validation, rate limiting, trace propagation, API call log capture (`sys_api_log`) |
 | iam | `app/iam` | 8081 | `platform_iam` | Sign-in, sessions, organization tree, users, roles, permissions, data permissions |
 | workflow | `app/workflow` | 8082 | `platform_wf` | Process definition/publish, instances, todo, approve, reject, add-sign, transfer, CC, forms, conditional branches |
 | oa | `app/oa` | 8083 | `biz_oa` | Official documents and leave requests; approval-result write-back |
@@ -41,7 +41,7 @@ No Java and no Nacos; service registration and configuration discovery are handl
 | operation | `app/operation` | 8087 | `biz_operation` | Projects, contracts, targets, operational data, receipts |
 | bi | `app/bi` | 8088 | `biz_bi` + ClickHouse `bi` | Metric definitions, queries, series/compare/detail, dashboard rendering, overview |
 | etl | `app/etl` | 8089 | `biz_bi` + ClickHouse `bi` | Built-in extraction jobs, watermarks, run logs, scheduled execution |
-| basedata | `app/basedata` | 8090 | `platform_base` | Dictionaries, unified serial numbers, audit log |
+| basedata | `app/basedata` | 8090 | `platform_base` | Dictionaries, unified serial numbers, audit log, API call log query and statistics |
 | outbox | `app/outbox` | — | `sys_outbox` in every business database | Polls outbox tables and publishes to Kafka (`OUTBOX_MODE=kafka`) |
 
 Infrastructure containers (`deploy/docker-compose.yml`, all bound to `127.0.0.1`):
@@ -109,12 +109,12 @@ Code size (excluding test files):
 
 ## 4. Data Model Overview
 
-MySQL: 9 databases, 65 tables in total (measured via `information_schema`):
+MySQL: 9 databases, 66 tables in total (measured via `information_schema`):
 
 | Database | Tables | Main tables |
 | --- | --- | --- |
 | `platform_iam` | 13 | `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client`, `sys_outbox`, `sys_idempotent` |
-| `platform_base` | 6 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_outbox`, `sys_idempotent` |
+| `platform_base` | 7 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log`, `sys_outbox`, `sys_idempotent` |
 | `platform_wf` | 11 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `sys_outbox`, `sys_idempotent` |
 | `platform_file` | 3 | `sys_file`, `sys_outbox`, `sys_idempotent` |
 | `platform_notify` | 5 | `notify_template`, `notify_message`, `notify_send_log`, `sys_outbox`, `sys_idempotent` |

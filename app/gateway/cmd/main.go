@@ -9,12 +9,16 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
+
+	_ "github.com/go-sql-driver/mysql"
 
 	"platform/app/gateway/internal/gateway"
 	"platform/pkg/authx"
 	"platform/pkg/config"
+	"platform/pkg/dbx"
 	"platform/pkg/otelx"
 	"platform/pkg/session"
 )
@@ -76,10 +80,53 @@ func run() error {
 		return fmt.Errorf("连接 Redis 失败: %w", err)
 	}
 
+	// 接口调用日志（可选）：配置 DB_DSN 且数据库可达时启用异步写库，否则仅输出访问日志。 | API call logs (optional): when DB_DSN is configured and the database is reachable, async persistence is enabled; otherwise only access logs are emitted.
+	var (
+		apiLogSink  gateway.APILogSink
+		closeAPILog func()
+	)
+	if strings.TrimSpace(cfg.DB.DSN) == "" {
+		slog.Info("未配置 DB_DSN，接口调用日志不写入 sys_api_log")
+	} else {
+		database, dbErr := dbx.Open(dbx.Options{
+			Driver:          cfg.DB.Driver,
+			DSN:             cfg.DB.DSN,
+			MaxOpenConns:    cfg.DB.MaxOpenConns,
+			MaxIdleConns:    cfg.DB.MaxIdleConns,
+			ConnMaxLifetime: cfg.DB.ConnMaxLifetime,
+		})
+		if dbErr != nil {
+			slog.Warn("接口调用日志写库已禁用：打开数据库失败", "err", dbErr)
+		} else {
+			pingCtx, cancelPing := context.WithTimeout(ctx, 3*time.Second)
+			pingErr := dbx.Ping(pingCtx, database)
+			cancelPing()
+			if pingErr != nil {
+				slog.Warn("接口调用日志写库已禁用：数据库不可达", "err", pingErr)
+				_ = database.Close()
+			} else {
+				store := gateway.NewAPILogStore(database)
+				apiLogSink = store
+				closeAPILog = func() {
+					store.Close()
+					if err := database.Close(); err != nil {
+						slog.Warn("关闭接口日志数据库连接失败", "err", err)
+					}
+				}
+				slog.Info("接口调用日志写库已启用", "table", "platform_base.sys_api_log")
+			}
+		}
+	}
+	if closeAPILog != nil {
+		// 在 HTTP 服务优雅关闭之后执行，确保在途请求的日志全部刷出。 | Runs after graceful HTTP shutdown so logs of in-flight requests are fully flushed.
+		defer closeAPILog()
+	}
+
 	srvGate, err := gateway.New(gateway.Options{
 		Auth:     auth,
 		Sessions: sess,
 		QPS:      qps,
+		APILog:   apiLogSink,
 	})
 	if err != nil {
 		return err

@@ -13,7 +13,7 @@ A Go back-end integrated management platform for an enterprise of roughly 500 pe
 | Decision | Conclusion |
 |---|---|
 | Language | Go (`go.mod` requires Go 1.26.5, single module `platform`) |
-| Primary database | MySQL 8.0, one independent database per service, 9 databases / 65 tables in total (`schema/mysql_schema.sql` 62 tables + `schema/03_notify.sql` 3 incremental tables) |
+| Primary database | MySQL 8.0, one independent database per service, 9 databases / 66 tables in total (`schema/mysql_schema.sql` 63 tables + `schema/03_notify.sql` 3 incremental tables) |
 | Organization model | Single tenant, multiple organizations within the group (organization tree closure table + data-permission isolation) |
 | Deployment | Docker Compose (data persisted on a dedicated host data disk) |
 | Clients | PC only, no mobile reserved; notifications limited to in-app messages + e-mail |
@@ -25,7 +25,7 @@ Core requirements: one sign-in to reach all subsystems; one and only one approva
 ## 2. System Architecture
 
 ```
-Access layer   Nginx/Caddy(TLS) → gateway(8080): JWT verification + Redis session, per-IP rate limiting, routing by /api/v1/<domain> prefix, access logs
+Access layer   Nginx/Caddy(TLS) → gateway(8080): JWT verification + Redis session, per-IP rate limiting, routing by /api/v1/<domain> prefix, access logs + API call logs
                                     │
 Core domain    iam (unified auth / org / permissions)   workflow (the only approval engine)   basedata (dictionaries / serials / audit)
                                     │
@@ -77,7 +77,7 @@ What is actually implemented is mainly the **Go standard library + environment-v
 
 | Service | HTTP framework | Main shared libraries and third-party dependencies | External components |
 |---|---|---|---|
-| `gateway` | `net/http` + `ReverseProxy` | `authx`, `config`, `errcode`, `otelx`, `session` | Redis, `JWT_SECRET` (HS256; `deploy/certs` is not used by code) |
+| `gateway` | `net/http` + `ReverseProxy` | `authx`, `config`, `dbx`, `errcode`, `otelx`, `session` | Redis, MySQL (`platform_base`), `JWT_SECRET` (HS256; `deploy/certs` is not used by code) |
 | `iam` | `net/http` | `authx`, `config`, `dbx`, `errcode`, `idgen`, `otelx`, `session`, `bcrypt` | MySQL, Redis |
 | `workflow` | `net/http` | `authx`, `config`, `datascope`, `dbx`, `errcode`, `idgen`, `otelx`, `expr` | MySQL |
 | `oa` | `net/http` | `authx`, `config`, `datascope`, `dbx`, `errcode`, `idgen`, `mqx`, `otelx`, `remote` | MySQL, Kafka, synchronous HTTP calls to workflow/gateway |
@@ -98,12 +98,12 @@ The table below reflects the actual repository code (not the planning documents)
 
 | Service | Database | Default port | Status | Implemented |
 |---|---|---|---|---|
-| `gateway` | — | 8080 | Implemented | Prefix reverse proxy, JWT + Redis session validation, per-IP token-bucket rate limiting, structured access logs, `GET /gateway/routes` |
+| `gateway` | `platform_base` (API call logs) | 8080 | Implemented | Prefix reverse proxy, JWT + Redis session validation, per-IP token-bucket rate limiting, structured access logs, API call log capture into `sys_api_log` (sanitized parameters/response, batched async writes), `GET /gateway/routes` |
 | `iam` | `platform_iam` | 8081 | Implemented | Sign-in/sign-out/`me`, organization closure-tree maintenance, user/role/permission/data-scope management |
 | `workflow` | `platform_wf` | 8082 | Implemented | Process definitions and forms, publish/offline, instance state machine, todo/done/CC, approve/reject/add-sign/transfer/resubmit, `expr` conditions, outbox events |
 | `oa` | `biz_oa` | 8083 | Implemented | Official documents and leave requests CRUD/submit/withdraw/archive, approval-result event consumption with idempotent write-back |
 | `finance` | `biz_finance` | 8084 | Implemented | Account tree, accounting period open/close, voucher entry/posting/reversal, expenses, payments, invoices, budget consume and release, trial balance, event consumption |
-| `basedata` | `platform_base` | 8090 | Implemented | Data dictionaries and items, unified serial-number generation (including batches and concurrency control), audit log |
+| `basedata` | `platform_base` | 8090 | Implemented | Data dictionaries and items, unified serial-number generation (including batches and concurrency control), audit log, API call log query and statistics (by function / by user) |
 | `file` | `platform_file` | 8085 | Implemented | Attachment upload/presign/download/delete/complete, two MinIO buckets |
 | `notify` | `platform_notify` | 8086 | Implemented | Message templates, in-app message send/query/read, process-event consumption (SMTP settings left empty, pending integration) |
 | `outbox` | — | — | Implemented | Standalone transactional message dispatcher (works with `pkg/outbox`: scans each database for pending events, retries) |
@@ -124,7 +124,7 @@ platform/
 ├── app/<service>/           # 12 services: cmd entry + internal (httpapi/service/repo/model)
 ├── pkg/                     # shared libraries: authx, datascope, config, dbx, decimals, errcode,
 │                            #         idgen, mqx, otelx, outbox, remote, session
-├── schema/                  # mysql_schema.sql (single DDL source for 9 databases / 62 tables), increments, seed_dev.sql
+├── schema/                  # mysql_schema.sql (single DDL source for 9 databases / 63 tables), increments, seed_dev.sql
 ├── deploy/                  # docker-compose.yml, .env, mysql/init, clickhouse, monitoring, certs
 ├── docs/                    # architecture design, phase plan, naming conventions, prototype
 ├── backup/                  # business-data snapshots (see backup/README.md)
@@ -146,7 +146,7 @@ platform/
    docker compose --env-file .env up -d --build
    ```
 
-   On first start MySQL runs the scripts under `deploy/mysql/init/` in order: `01_schema.sql` (same SHA1 as `schema/mysql_schema.sql`, creates 9 databases / 62 tables), `02_grants.sql` (grants the `platform` account access to the remaining 8 databases, avoiding ERROR 1142), `03_notify.sql` (same SHA1 as `schema/03_notify.sql`, adds the 3 business tables of `platform_notify`, 65 tables in total).
+   On first start MySQL runs the scripts under `deploy/mysql/init/` in order: `01_schema.sql` (same SHA1 as `schema/mysql_schema.sql`, creates 9 databases / 63 tables), `02_grants.sql` (grants the `platform` account access to the remaining 8 databases, avoiding ERROR 1142), `03_notify.sql` (same SHA1 as `schema/03_notify.sql`, adds the 3 business tables of `platform_notify`, 66 tables in total).
 3. Optionally start observability components (Prometheus / Grafana / Loki / Tempo):
 
    ```bash
@@ -177,7 +177,7 @@ platform/
 1. **JWT signing algorithm and certificate directory**: `pkg/authx` uses an HS256 symmetric secret (`JWT_SECRET`) verified locally in the gateway and each service, not the RS256 public-key verification planned in the architecture document; `deploy/certs` is an empty directory that compose mounts but no code reads (noted in architecture document §5 and §10).
 2. **Timestamp storage**: each service writes `datetime(3)` in its container local timezone (`Asia/Shanghai`); the architecture document's "UTC storage, convert at presentation" rule is not yet uniformly implemented.
 
-> Database DSN variables are unified: while keeping `MYSQL_DSN`/`DB_NAME`, `deploy/docker-compose.yml` explicitly injects `DB_DSN` for the 9 database-backed services, matching `pkg/config` and each service's code. When changing a Topic or database name, update every item in chapter 4 of `docs/naming_and_conventions.md`.
+> Database DSN variables are unified: while keeping `MYSQL_DSN`/`DB_NAME`, `deploy/docker-compose.yml` explicitly injects `DB_DSN` for every database-backed service, including the gateway (which writes API call logs to `platform_base`), matching `pkg/config` and each service's code. When changing a Topic or database name, update every item in chapter 4 of `docs/naming_and_conventions.md`.
 
 ## 7. Usage (typical flows)
 

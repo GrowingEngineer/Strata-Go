@@ -80,7 +80,7 @@ AIGC:
 
 | 服务 | 职责 | 明确不负责 | 独立库 |
 |---|---|---|---|
-| `gateway` | 路由、JWT 验签、限流熔断、审计日志、灰度 | 业务判断 | 无 |
+| `gateway` | 路由、JWT 验签、限流熔断、审计日志、接口调用日志采集、灰度 | 业务判断 | 无（接口调用日志写入 `platform_base.sys_api_log`） |
 | `iam` | 认证 SSO、用户、组织树、岗位、角色、菜单权限、数据权限、单点登出 | 业务数据 | platform_iam |
 | `workflow` | 流程定义、实例、任务、表单、待办、抄送、审批记录、流程监控 | 业务单据数据 | platform_wf |
 | `oa` | 公文、请假、考勤、会议、用章、通知公告 | 审批流转逻辑 | biz_oa |
@@ -90,7 +90,7 @@ AIGC:
 | `etl` | CDC 与事件清洗、指标预聚合写入 ClickHouse | 不参与在线业务 | 无（ClickHouse） |
 | `notify` | 站内信、邮件、待办推送（PC 端） | 不管理待办状态 | platform_notify |
 | `file` | 附件上传、预览、水印、MinIO 存储 | — | platform_file |
-| `basedata` | 数据字典、统一单号生成、系统参数 | — | platform_base |
+| `basedata` | 数据字典、统一单号生成、系统参数、接口调用日志查询与统计 | — | platform_base |
 
 边界红线：
 1. 一个服务一个独立 database，禁止跨库查询与 join。
@@ -109,11 +109,11 @@ AIGC:
 | 4 | `biz_finance` | finance | 12 | `fin_account`、`fin_period`、`fin_budget`、`fin_budget_exec`、`fin_invoice`、`fin_expense`、`fin_expense_item`、`fin_payment`、`fin_voucher`、`fin_voucher_entry` + 2 张事务表 |
 | 5 | `biz_operation` | operation | 6 | `op_contract`、`op_project`、`op_target`、`op_biz_data` + 2 张事务表 |
 | 6 | `biz_bi` | bi | 5 | `bi_metric_def`、`bi_dashboard`、`etl_job` + 2 张事务表 |
-| 7 | `platform_base` | basedata | 6 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log` + 2 张事务表 |
+| 7 | `platform_base` | basedata | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log` + 2 张事务表 |
 | 8 | `platform_file` | file | 3 | `sys_file` + 2 张事务表 |
 | 9 | `platform_notify` | notify | 2（+3） | `sys_outbox`、`sys_idempotent`；`notify_template`/`notify_message`/`notify_send_log` 见 `schema/03_notify.sql` |
 
-合计 9 库、62 张表（含 `03_notify.sql` 增量 3 张为 65 张）。
+合计 9 库、63 张表（含 `03_notify.sql` 增量 3 张为 66 张）。
 
 `sys_outbox` 与 `sys_idempotent` 的归属约定（原 `platform_common` 中的两张公共表）：
 
@@ -418,7 +418,7 @@ Kafka 主题统一格式 `platform.<域>.<事件>.v1`，域取值与 `app/` 目�
 5. **主键**：雪花 ID，`BIGINT UNSIGNED`，禁止 UUID 做主键。
 6. **删除**：业务数据逻辑删除 `deleted` 标记，财务凭证只红冲不删除。
 7. **字典与枚举**：状态类枚举在 Go 常量中定义，展示文案走 `basedata` 字典。
-8. **审计**：所有单据的创建、修改、审批动作写 `sys_audit_log`，按月分区。
+8. **审计**：所有单据的创建、修改、审批动作写 `sys_audit_log`，按月分区。接口调用日志由网关采集写入 `platform_base.sys_api_log`（同样按月分区），记录接口、接口功能、用户、访问时间、成功/失败、耗时、脱敏截断后的调用参数与返回结果，不区分租户（运维数据）；按功能/按用户统计由 basedata 接口查询。
 
 ---
 

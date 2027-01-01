@@ -24,7 +24,7 @@ AIGC:
 | Code version | `platform` module, Go 1.26.5 |
 | Entry | gateway `http://127.0.0.1:8080` |
 | Account | `admin/Admin@2026` (super_admin, tenant 1 / org 1) |
-| Databases | MySQL 9 databases / 65 tables; ClickHouse database `bi`, 4 tables |
+| Databases | MySQL 9 databases / 66 tables; ClickHouse database `bi`, 4 tables |
 | Sign-in token | JWT, TTL 2h; after expiry call `POST /api/v1/iam/auth/login` again |
 | Health check | `bash scripts/health.sh` → all 11 HTTP services return 200 |
 
