@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"strata/app/workflow/internal/workflow/service"
+	"strata/pkg/i18n"
 )
 
 // listTodo 查询我的待办。 | listTodo Query my pending tasks.
@@ -18,6 +19,7 @@ func (h *Handler) listTodo(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeTasks(i18n.FromRequest(r), resp.List)
 	writeOK(w, resp)
 }
 
@@ -33,6 +35,7 @@ func (h *Handler) listDone(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeTasks(i18n.FromRequest(r), resp.List)
 	writeOK(w, resp)
 }
 
@@ -58,6 +61,7 @@ func (h *Handler) approveTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -83,5 +87,6 @@ func (h *Handler) rejectTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }

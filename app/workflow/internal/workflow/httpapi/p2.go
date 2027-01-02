@@ -7,6 +7,7 @@ import (
 
 	"strata/app/workflow/internal/workflow/service"
 	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // getDefForm 返回流程定义绑定的表单定义与 schema。 | getDefForm Return the form definition and schema bound to the workflow definition.
@@ -88,6 +89,7 @@ func (h *Handler) addSignTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -113,6 +115,7 @@ func (h *Handler) transferTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -184,5 +187,6 @@ func (h *Handler) resubmitInstance(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"strata/app/workflow/internal/workflow/service"
+	"strata/pkg/i18n"
 )
 
 // createDef 创建流程定义。 | createDef Create process definition.
@@ -23,6 +24,7 @@ func (h *Handler) createDef(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeDefDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -63,6 +65,7 @@ func (h *Handler) getDef(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeDefDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -83,6 +86,7 @@ func (h *Handler) publishDef(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeDefDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -103,5 +107,6 @@ func (h *Handler) offlineDef(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeDefDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }

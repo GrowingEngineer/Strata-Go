@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"strata/app/workflow/internal/workflow/service"
+	"strata/pkg/i18n"
 )
 
 // startInstance 发起流程实例。 | startInstance initiates the process instance.
@@ -23,6 +24,7 @@ func (h *Handler) startInstance(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -62,6 +64,7 @@ func (h *Handler) getInstance(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
 
@@ -82,5 +85,6 @@ func (h *Handler) cancelInstance(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	localizeInstanceDetail(i18n.FromRequest(r), detail)
 	writeOK(w, detail)
 }
