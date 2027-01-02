@@ -16,18 +16,18 @@ import (
 	"sync"
 	"time"
 
-	"platform/app/etl/internal/etl/model"
-	"platform/app/etl/internal/etl/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/etl/internal/etl/model"
+	"strata/app/etl/internal/etl/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // 默认参数。 | Default parameters.
 const (
 	// DefaultTokenIssuer 是令牌签发方默认值。 | DefaultTokenIssuer is the default value for the token issuer.
-	DefaultTokenIssuer = "platform"
+	DefaultTokenIssuer = "strata"
 	// DefaultJobTimeout 是单个任务单轮抽取的超时时间。 | DefaultJobTimeout is the timeout time for a single task to pull in a single round.
 	DefaultJobTimeout = 2 * time.Minute
 	// maxPageSize 是运行记录分页上限。 | maxPageSize is the maximum limit for pagination of operation records.
@@ -73,10 +73,10 @@ type Service struct {
 // New 装配 ETL 服务。 | New assembly ETL service.
 func New(meta *repo.MySQL, ch *repo.ClickHouse, opts Options) (*Service, error) {
 	if meta == nil {
-		return nil, errcode.New(errcode.CodeInternal, "etl: 缺少 MySQL 仓储实现")
+		return nil, errcode.New(errcode.CodeInternal, "etl: missing MySQL repository implementation")
 	}
 	if ch == nil {
-		return nil, errcode.New(errcode.CodeInternal, "etl: 缺少 ClickHouse 连接")
+		return nil, errcode.New(errcode.CodeInternal, "etl: missing ClickHouse connection")
 	}
 	if opts.TokenIssuer == "" {
 		opts.TokenIssuer = DefaultTokenIssuer
@@ -91,7 +91,7 @@ func New(meta *repo.MySQL, ch *repo.ClickHouse, opts Options) (*Service, error) 
 	if strings.TrimSpace(opts.TokenSecret) != "" {
 		built, err := authx.NewAuthenticator(opts.TokenSecret, opts.TokenIssuer)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInternal, "etl: 初始化鉴权器失败")
+			return nil, errcode.New(errcode.CodeInternal, "etl: failed to initialize authenticator")
 		}
 		auth = built
 	}
@@ -105,7 +105,7 @@ func (s *Service) Authenticator() *authx.Authenticator { return s.auth }
 func (s *Service) CurrentIdentity(ctx context.Context, token string, claims *authx.Claims) (*Identity, error) {
 	_ = ctx
 	if claims == nil || claims.UserID <= 0 || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	return &Identity{
 		TenantID: claims.CompanyID,
@@ -138,11 +138,11 @@ func (s *Service) CreateJob(ctx context.Context, id *Identity, in model.JobInput
 		return nil, errcode.From(err)
 	}
 	if dup > 0 {
-		return nil, errcode.New(errcode.CodeConflict, "job_code 已存在: "+in.JobCode)
+		return nil, errcode.Newf(errcode.CodeConflict, "job_code already exists: %v", in.JobCode)
 	}
 	newID, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "生成任务主键失败")
+		return nil, errcode.New(errcode.CodeInternal, "failed to generate task primary key")
 	}
 	enabled := true
 	if in.Enabled != nil {
@@ -176,7 +176,7 @@ func (s *Service) UpdateJob(ctx context.Context, id *Identity, jobID int64, in m
 		return nil, errcode.New(errcode.CodeInvalidArgument, err.Error())
 	}
 	if in.JobCode != "" && in.JobCode != current.JobCode {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "job_code 不允许修改")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "job_code cannot be modified")
 	}
 	enabled := current.Enabled
 	if in.Enabled != nil {
@@ -230,7 +230,7 @@ func (s *Service) RunJob(ctx context.Context, id *Identity, jobID int64) (*model
 		return nil, errcode.From(err)
 	}
 	if !job.Enabled {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "任务已停用: "+job.JobCode)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "task is disabled: %v", job.JobCode)
 	}
 	result, err := s.runOnce(ctx, job)
 	if err != nil {
@@ -243,7 +243,7 @@ func (s *Service) RunJob(ctx context.Context, id *Identity, jobID int64) (*model
 func (s *Service) runOnce(ctx context.Context, job *model.Job) (*model.RunResult, error) {
 	runID, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "生成运行ID失败")
+		return nil, errcode.New(errcode.CodeInternal, "failed to generate run ID")
 	}
 	start := time.Now()
 	result := &model.RunResult{

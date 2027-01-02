@@ -1,4 +1,4 @@
-// Package model 定义文件服务的持久化数据结构，对应 platform_file.sys_file。 | The package model defines the persistent data structure for the file service, corresponding to platform_file.sys_file.
+// Package model 定义文件服务的持久化数据结构，对应 strata_file.sys_file。 | The package model defines the persistent data structure for the file service, corresponding to strata_file.sys_file.
 package model
 
 import "time"

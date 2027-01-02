@@ -6,14 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"platform/pkg/dbx"
+	"strata/pkg/dbx"
 )
 
-// SQLSource 是 Source 的默认实现：以只读 SQL 访问 platform_iam 库。 | SQLSource is the default implementation of Source: it provides read-only SQL access to the platform_iam database.
+// SQLSource 是 Source 的默认实现：以只读 SQL 访问 strata_iam 库。 | SQLSource is the default implementation of Source: it provides read-only SQL access to the strata_iam database.
 //
 // 业务服务不落库 IAM 权限配置，因此这里通过跨库只读查询获取： | Business services do not log into the database for IAM permission configuration, so here it is obtained through cross-database read-only queries:
-//  1. 角色数据权限：platform_iam.iam_user_role JOIN platform_iam.iam_data_scope； | 1. Role data permission: platform_iam.iam_user_role JOIN platform_iam.iam_data_scope;
-//  2. 组织闭包：platform_iam.iam_org_closure 的 descendant_id。 | 2. Organizational Closure: descendant_id of platform_iam.iam_org_closure.
+//  1. 角色数据权限：strata_iam.iam_user_role JOIN strata_iam.iam_data_scope； | 1. Role data permission: strata_iam.iam_user_role JOIN strata_iam.iam_data_scope;
+//  2. 组织闭包：strata_iam.iam_org_closure 的 descendant_id。 | 2. Organizational Closure: descendant_id of strata_iam.iam_org_closure.
 type SQLSource struct {
 	q dbx.Querier
 }
@@ -40,8 +40,8 @@ func (s *SQLSource) ListDataScopesByUser(
 		return nil, fmt.Errorf("datascope: 未配置数据源")
 	}
 	const query = `SELECT ds.id, ds.tenant_id, ds.role_id, ds.scope_type, ds.org_ids
-FROM platform_iam.iam_user_role ur
-JOIN platform_iam.iam_data_scope ds ON ds.role_id = ur.role_id
+FROM strata_iam.iam_user_role ur
+JOIN strata_iam.iam_data_scope ds ON ds.role_id = ur.role_id
 WHERE ur.tenant_id = ? AND ur.user_id = ?
 ORDER BY ds.id`
 	rows, err := conn.QueryContext(ctx, query, tenantID, userID)
@@ -80,7 +80,7 @@ func (s *SQLSource) ListSubtreeIDs(ctx context.Context, q dbx.Querier, rootID in
 	if conn == nil {
 		return nil, fmt.Errorf("datascope: 未配置数据源")
 	}
-	const query = `SELECT descendant_id FROM platform_iam.iam_org_closure
+	const query = `SELECT descendant_id FROM strata_iam.iam_org_closure
 WHERE ancestor_id = ?
 ORDER BY depth ASC, descendant_id ASC`
 	rows, err := conn.QueryContext(ctx, query, rootID)

@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"platform/app/basedata/internal/basedata/repo"
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/repo"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
 )
 
 // DefaultTokenTTL 是验签时允许的令牌有效期默认值，与 iam 签发的 access token 对齐。 | DefaultTokenTTL is the default allowed token validity period during signature verification, aligned with the access token issued by iam.
@@ -79,7 +79,7 @@ func (s *Service) Now() time.Time { return s.now() }
 // tenantOf 从 Claims 中取租户，缺失时按未认证处理。 | tenantOf retrieves the tenant from Claims and treats it as unauthenticated if missing.
 func tenantOf(c *authx.Claims) (int64, error) {
 	if c == nil || c.CompanyID <= 0 {
-		return 0, errcode.New(errcode.CodeUnauthenticated, "缺少租户信息，请使用带租户的访问令牌")
+		return 0, errcode.New(errcode.CodeUnauthenticated, "missing tenant information; please use an access token bound to a tenant")
 	}
 	return c.CompanyID, nil
 }
@@ -91,16 +91,16 @@ func mapRepoErr(err error, notFoundMsg, duplicateMsg string) error {
 		return nil
 	case errors.Is(err, repo.ErrNotFound):
 		if notFoundMsg == "" {
-			notFoundMsg = "记录不存在"
+			notFoundMsg = "record does not exist"
 		}
 		return errcode.New(errcode.CodeNotFound, notFoundMsg)
 	case errors.Is(err, repo.ErrDuplicate):
 		if duplicateMsg == "" {
-			duplicateMsg = "记录已存在"
+			duplicateMsg = "record already exists"
 		}
 		return errcode.New(errcode.CodeConflict, duplicateMsg)
 	default:
-		return errcode.New(errcode.CodeInternal, "服务内部错误").WithCause(err)
+		return errcode.New(errcode.CodeInternal, "Internal service error").WithCause(err)
 	}
 }
 

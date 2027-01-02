@@ -15,12 +15,12 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"platform/app/gateway/internal/gateway"
-	"platform/pkg/authx"
-	"platform/pkg/config"
-	"platform/pkg/dbx"
-	"platform/pkg/otelx"
-	"platform/pkg/session"
+	"strata/app/gateway/internal/gateway"
+	"strata/pkg/authx"
+	"strata/pkg/config"
+	"strata/pkg/dbx"
+	"strata/pkg/otelx"
+	"strata/pkg/session"
 )
 
 // version 是服务版本，构建时可通过 -ldflags 注入。 | version is the service version, which can be injected at build time through -ldflags.
@@ -113,7 +113,7 @@ func run() error {
 						slog.Warn("关闭接口日志数据库连接失败", "err", err)
 					}
 				}
-				slog.Info("接口调用日志写库已启用", "table", "platform_base.sys_api_log")
+				slog.Info("接口调用日志写库已启用", "table", "strata_base.sys_api_log")
 			}
 		}
 	}

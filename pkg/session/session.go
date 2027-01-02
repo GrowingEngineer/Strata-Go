@@ -15,7 +15,7 @@ import (
 
 // 默认键前缀与会话有效期。 | Default key prefix and session validity period.
 const (
-	DefaultKeyPrefix = "platform:iam:session"
+	DefaultKeyPrefix = "strata:iam:session"
 	DefaultTTL       = 2 * time.Hour
 )
 

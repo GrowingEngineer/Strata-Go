@@ -11,7 +11,7 @@ AIGC:
 
 > **English** | [中文](./system_architecture_design.zh.md)
 
-# Enterprise Integrated Management Platform — System Architecture Design
+# Enterprise Integrated Management Strata — System Architecture Design
 
 Version: v1.2
 Date: 2026-12-26 (v1.1: 2026-12-15)
@@ -42,7 +42,7 @@ Stack: full Go stack, MySQL 8.0, Docker Compose orchestration
 2. Every business system is an independent service with its own database, independently deployable and scalable.
 3. There is exactly one approval engine: OA approvals and finance approvals both go through the same process service center.
 4. Operations data flows into finance and finance execution data feeds back into operations, forming a closed loop.
-5. Data completed by finance flows into big-screen dashboards, with a single platform-wide definition of every metric.
+5. Data completed by finance flows into big-screen dashboards, with a single strata-wide definition of every metric.
 
 ---
 
@@ -81,17 +81,17 @@ Layering principles:
 
 | Service | Responsibility | Explicitly not responsible for | Own database |
 |---|---|---|---|
-| `gateway` | Routing, JWT verification, rate limiting and circuit breaking, audit log, API call log capture, canary | Business logic | none (API call logs are written to `platform_base.sys_api_log`) |
-| `iam` | SSO authentication, users, organization tree, positions, roles, menu permissions, data permissions, single sign-out | Business data | platform_iam |
-| `workflow` | Process definitions, instances, tasks, forms, todos, CC, approval records, process monitoring | Business document data | platform_wf |
+| `gateway` | Routing, JWT verification, rate limiting and circuit breaking, audit log, API call log capture, canary | Business logic | none (API call logs are written to `strata_base.sys_api_log`) |
+| `iam` | SSO authentication, users, organization tree, positions, roles, menu permissions, data permissions, single sign-out | Business data | strata_iam |
+| `workflow` | Process definitions, instances, tasks, forms, todos, CC, approval records, process monitoring | Business document data | strata_wf |
 | `oa` | Official documents, leave, attendance, meetings, seal requests, notices | Approval-flow logic | biz_oa |
 | `finance` | Expenses, payments, invoices, budgets, general ledger, vouchers, period close | Flow transitions | biz_finance |
 | `operation` | Contracts, projects, operation targets, business volume, operations analysis | Bookkeeping | biz_operation |
 | `bi` | Metric definitions, dashboard aggregation, big-screen data APIs | Read-only, never writes back | biz_bi |
 | `etl` | CDC and event cleansing, metric pre-aggregation into ClickHouse | Online business | none (ClickHouse) |
-| `notify` | In-app messages, e-mail, todo push (PC) | Todo state management | platform_notify |
-| `file` | Attachment upload, preview, watermarking, MinIO storage | — | platform_file |
-| `basedata` | Data dictionaries, unified serial numbers, system parameters, API call log query and statistics | — | platform_base |
+| `notify` | In-app messages, e-mail, todo push (PC) | Todo state management | strata_notify |
+| `file` | Attachment upload, preview, watermarking, MinIO storage | — | strata_file |
+| `basedata` | Data dictionaries, unified serial numbers, system parameters, API call log query and statistics | — | strata_base |
 
 Boundary red lines:
 1. One independent database per service; no cross-database queries or joins.
@@ -100,23 +100,23 @@ Boundary red lines:
 
 ### 3.1 Database List (9 databases)
 
-The former shared `platform_common` database is gone; on the "one database per service" rule the schema is split into 9 databases, all with charset `utf8mb4` / `utf8mb4_0900_ai_ci`. The single DDL source is `schema/mysql_schema.sql`; `deploy/mysql/init/01_schema.sql` is its synchronized copy.
+The former shared `strata_common` database is gone; on the "one database per service" rule the schema is split into 9 databases, all with charset `utf8mb4` / `utf8mb4_0900_ai_ci`. The single DDL source is `schema/mysql_schema.sql`; `deploy/mysql/init/01_schema.sql` is its synchronized copy.
 
 | No. | Database | Owning service | Tables | Main tables |
 |---|---|---|---|---|
-| 1 | `platform_iam` | iam | 13 | `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client` + 2 transactional tables |
-| 2 | `platform_wf` | workflow | 11 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc` + 2 transactional tables |
+| 1 | `strata_iam` | iam | 13 | `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client` + 2 transactional tables |
+| 2 | `strata_wf` | workflow | 11 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc` + 2 transactional tables |
 | 3 | `biz_oa` | oa | 4 | `oa_leave`, `oa_document` + 2 transactional tables |
 | 4 | `biz_finance` | finance | 12 | `fin_account`, `fin_period`, `fin_budget`, `fin_budget_exec`, `fin_invoice`, `fin_expense`, `fin_expense_item`, `fin_payment`, `fin_voucher`, `fin_voucher_entry` + 2 transactional tables |
 | 5 | `biz_operation` | operation | 6 | `op_contract`, `op_project`, `op_target`, `op_biz_data` + 2 transactional tables |
 | 6 | `biz_bi` | bi | 5 | `bi_metric_def`, `bi_dashboard`, `etl_job` + 2 transactional tables |
-| 7 | `platform_base` | basedata | 7 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log` + 2 transactional tables |
-| 8 | `platform_file` | file | 3 | `sys_file` + 2 transactional tables |
-| 9 | `platform_notify` | notify | 2 (+3) | `sys_outbox`, `sys_idempotent`; `notify_template`/`notify_message`/`notify_send_log` live in `schema/03_notify.sql` |
+| 7 | `strata_base` | basedata | 7 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log` + 2 transactional tables |
+| 8 | `strata_file` | file | 3 | `sys_file` + 2 transactional tables |
+| 9 | `strata_notify` | notify | 2 (+3) | `sys_outbox`, `sys_idempotent`; `notify_template`/`notify_message`/`notify_send_log` live in `schema/03_notify.sql` |
 
 Total: 9 databases, 63 tables (66 including the 3 added by `03_notify.sql`).
 
-Ownership of `sys_outbox` and `sys_idempotent` (the two shared tables that used to live in `platform_common`):
+Ownership of `sys_outbox` and `sys_idempotent` (the two shared tables that used to live in `strata_common`):
 
 - These two tables carry **local transactional messages** (business write and message insert commit in one local transaction) and **consumer idempotency** (deduplication by message key); they must sit in the same transaction scope of the same MySQL instance as the business data they protect — across databases it would degrade into a distributed transaction.
 - Hence "one copy per database": each of the 9 databases has its own `sys_outbox` and `sys_idempotent`, 18 tables in total, with identical names (no database prefix) and identical structure, read and written by each service's `pkg/outbox` through its own connection.
@@ -126,8 +126,8 @@ Ownership of `sys_outbox` and `sys_idempotent` (the two shared tables that used 
 
 | Item | Naming rule | Values and examples |
 |---|---|---|
-| Kafka topic | `platform.<domain>.<event>.v1`, domain identical to the `app/` directory | Domains: `iam` / `workflow` / `oa` / `finance` / `operation` / `bi` / `etl` / `notify` / `file` / `basedata`; example `platform.workflow.process.completed.v1`; env `KAFKA_TOPIC_PREFIX=platform` |
-| MinIO buckets | Exactly two buckets, not split per service | `platform-file` (business attachments), `platform-archive` (archive and export) |
+| Kafka topic | `strata.<domain>.<event>.v1`, domain identical to the `app/` directory | Domains: `iam` / `workflow` / `oa` / `finance` / `operation` / `bi` / `etl` / `notify` / `file` / `basedata`; example `strata.workflow.process.completed.v1`; env `KAFKA_TOPIC_PREFIX=strata` |
+| MinIO buckets | Exactly two buckets, not split per service | `strata-file` (business attachments), `strata-archive` (archive and export) |
 | ClickHouse | Database and table names fixed | Database `bi`; detail table `bi_detail`; aggregate table `bi_agg` |
 
 For the full conventions, impact analysis and synchronization checklist see `docs/naming_and_conventions.md`.
@@ -323,7 +323,7 @@ Module breakdown:
 |---|---|
 | Expense reimbursement | Claims, line items, invoice links, expense types, payables after approval |
 | Payment management | Payment requests, payment execution, bank statement registration |
-| Invoice management | Invoice registration, verification (optional tax-platform integration), invoice-document links |
+| Invoice management | Invoice registration, verification (optional tax-strata integration), invoice-document links |
 | Budget management | Annual/monthly budgeting, budget consume and release, execution rate |
 | General ledger | Chart of accounts, voucher generation, voucher review, period close, balance sheet |
 | Reports | Account balance sheet, expense detail sheet, simplified cash-flow statement |
@@ -352,7 +352,7 @@ External interactions:
 
 ### 7.4 Big Screen and Metric Center
 
-- **Metric center**: `bi_metric_def` defines metric code, name, domain, aggregation method, formula (expr), unit, definition notes and available dimensions. Every metric on the platform comes from here only.
+- **Metric center**: `bi_metric_def` defines metric code, name, domain, aggregation method, formula (expr), unit, definition notes and available dimensions. Every metric on the strata comes from here only.
 - **Calculation pipeline**: business events + Debezium CDC → etl cleansing → ClickHouse detail/aggregate tables → bi API queries.
 - **Freshness tiers**:
   - Todos and approval states: T+0 seconds (events pushed straight to Redis)
@@ -380,7 +380,7 @@ External interactions:
 | ETL → ClickHouse → BI | Batch + near real time | Metric aggregation | Idempotent upsert |
 | BI → front-end big screen | HTTP | Read-only aggregate results | Redis cache |
 
-Kafka topics uniformly use `platform.<domain>.<event>.v1`, with the domain identical to the `app/` directory name (iam / workflow / oa / finance / operation / bi / etl / notify / file / basedata), e.g. `platform.workflow.process.completed.v1`, `platform.finance.voucher.posted.v1`. New events pick the domain first and then the event name; cross-domain shared topics such as `platform_common` or `common.*` are forbidden.
+Kafka topics uniformly use `strata.<domain>.<event>.v1`, with the domain identical to the `app/` directory name (iam / workflow / oa / finance / operation / bi / etl / notify / file / basedata), e.g. `strata.workflow.process.completed.v1`, `strata.finance.voucher.posted.v1`. New events pick the domain first and then the event name; cross-domain shared topics such as `strata_common` or `common.*` are forbidden.
 
 ### 8.1 Approval Result Event Contract
 
@@ -419,7 +419,7 @@ Write-back failure handling: workflow retries 3 times (exponential backoff) → 
 5. **Primary keys**: snowflake IDs, `BIGINT UNSIGNED`, UUID primary keys forbidden.
 6. **Deletion**: business data is logically deleted with a `deleted` flag; finance vouchers are only reversed, never deleted.
 7. **Dictionaries and enums**: status enums are defined as Go constants; display text comes from the `basedata` dictionary.
-8. **Audit**: create, modify and approve actions on every document are written to `sys_audit_log`, partitioned monthly. API call logs are captured by the gateway into `platform_base.sys_api_log` (also partitioned monthly): endpoint, API function, user, access time, success/failure, duration, sanitized and truncated request parameters and response body, with no tenant isolation (operations data). Statistics by function and by user are queried through the basedata API.
+8. **Audit**: create, modify and approve actions on every document are written to `sys_audit_log`, partitioned monthly. API call logs are captured by the gateway into `strata_base.sys_api_log` (also partitioned monthly): endpoint, API function, user, access time, success/failure, duration, sanitized and truncated request parameters and response body, with no tenant isolation (operations data). Statistics by function and by user are queried through the basedata API.
 
 ---
 
@@ -429,7 +429,7 @@ Write-back failure handling: workflow retries 3 times (exponential backoff) → 
 
 | Layer | Actual choice | Version | Location |
 |---|---|---|---|
-| Language | Go | go.mod declares 1.26.5 (local toolchain 1.27.5) | Single module `platform` |
+| Language | Go | go.mod declares 1.26.5 (local toolchain 1.27.5) | Single module `strata` |
 | HTTP services | Standard library `net/http` + `ServeMux` enhanced routing | — | `pkg/` + each `app/*/httpapi` |
 | Service framework | **No third-party framework** (no go-zero) | — | — |
 | Gateway | In-house `app/gateway` (verification, routing table, rate limiting, audit) | — | `app/gateway` |
@@ -458,7 +458,7 @@ The 6 protos under `api/` have been generated into `gen/` via buf (12 `.pb.go` f
 |---|---|---|
 | go-zero | Not adopted | Standard library used instead to reduce framework coupling |
 | ent ORM | Not adopted | Hand-written SQL for complex reports and execution-plan control |
-| Casbin | Not adopted | In-house RBAC; permission tables in `platform_iam` |
+| Casbin | Not adopted | In-house RBAC; permission tables in `strata_iam` |
 | asynq delayed jobs | Not adopted | Urging/timeouts/reconciliation are currently done by polling inside each service |
 | etcd config center | **Container deployed, zero code integration** | No etcd dependency in `go.mod`, no `etcdctl put` scripts, `ETCD_HOSTS` is only defined on line 27 of compose and read by no code; the only configuration source today is `deploy/.env` → process environment → `pkg/config` |
 | gRPC internal communication | Not enabled | See 10.2 |
@@ -519,7 +519,7 @@ All Go services are containerized and orchestrated together with the middleware 
 
 | Design point | Implementation |
 |---|---|
-| Image strategy | One image `platform-go:local` (about 373 MB) containing all 12 static binaries; each service picks one via `command`, avoiding 12 compilations |
+| Image strategy | One image `strata-go:local` (about 373 MB) containing all 12 static binaries; each service picks one via `command`, avoiding 12 compilations |
 | Build method | Host cross-compile (`bash go/build.sh`, `CGO_ENABLED=0` → linux/arm64) + `alpine:3.20` runtime; measured 3.5 s; no Go module download inside containers |
 | Service discovery | compose service-name DNS: `mysql:3306`, `workflow:8082`, `minio:9000`, `clickhouse:9000`; never `127.0.0.1` inside containers |
 | Gateway routing | Overrides code defaults explicitly via `<SVC>_BASE_URL` (the default `http://127.0.0.1:<port>` points at the container itself); all 10 routes target service names |
@@ -527,10 +527,10 @@ All Go services are containerized and orchestrated together with the middleware 
 | Port exposure | `gateway` exposes `8080:8080`; the rest map `127.0.0.1:<port>:<port>` for host debugging only |
 | Health checks | Each service's `healthcheck` uses `wget --spider /healthz`, 15s interval, 5 retries, 20s start grace |
 | Runtime identity | Runs as non-root user `app` inside the image |
-| Build context | `.dockerignore` excludes `app/ pkg/ web/ platform-data/ temp/`, avoiding packaging nearly 1 GB per build (only `go/bin/` is kept) |
+| Build context | `.dockerignore` excludes `app/ pkg/ web/ strata-data/ temp/`, avoiding packaging nearly 1 GB per build (only `go/bin/` is kept) |
 
 Measured result (2026-12-26): all 21 containers Up, all 11 HTTP services return 200, all infrastructure reachable,
-all `platform_wf.sys_outbox` rows `SENT`, and a newly created leave request is written back **1.0 second** after approval.
+all `strata_wf.sys_outbox` rows `SENT`, and a newly created leave request is written back **1.0 second** after approval.
 
 ## 12. Implementation Plan
 
@@ -554,7 +554,7 @@ Dependencies: P1 precedes every service; P2 precedes OA and Finance; P5 and P6 c
 ## 13. Engineering Directory Structure
 
 ```
-platform/
+strata/
 ├── go.work
 ├── api/                         # protobuf contracts
 │   ├── iam/v1/ workflow/v1/ oa/v1/ finance/v1/ operation/v1/ bi/v1/

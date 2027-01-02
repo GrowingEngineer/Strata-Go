@@ -14,14 +14,14 @@ import (
 	"syscall"
 	"time"
 
-	"platform/app/finance/internal/finance"
-	"platform/app/finance/internal/finance/httpapi"
-	"platform/app/finance/internal/finance/repo"
-	"platform/app/finance/internal/finance/service"
-	"platform/pkg/config"
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
-	"platform/pkg/otelx"
+	"strata/app/finance/internal/finance"
+	"strata/app/finance/internal/finance/httpapi"
+	"strata/app/finance/internal/finance/repo"
+	"strata/app/finance/internal/finance/service"
+	"strata/pkg/config"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
+	"strata/pkg/otelx"
 
 	_ "github.com/go-sql-driver/mysql"
 )
@@ -159,12 +159,12 @@ func run() error {
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		_, _ = fmt.Fprintf(w, "# HELP platform_http_requests_total 累计接收请求数\n")
-		_, _ = fmt.Fprintf(w, "# TYPE platform_http_requests_total counter\n")
-		_, _ = fmt.Fprintf(w, "platform_http_requests_total{service=%q} %d\n", finance.Name, requests.Load())
-		_, _ = fmt.Fprintf(w, "# HELP platform_uptime_seconds 进程运行时长（秒）\n")
-		_, _ = fmt.Fprintf(w, "# TYPE platform_uptime_seconds gauge\n")
-		_, _ = fmt.Fprintf(w, "platform_uptime_seconds{service=%q} %d\n", finance.Name, int64(time.Since(startedAt).Seconds()))
+		_, _ = fmt.Fprintf(w, "# HELP strata_http_requests_total 累计接收请求数\n")
+		_, _ = fmt.Fprintf(w, "# TYPE strata_http_requests_total counter\n")
+		_, _ = fmt.Fprintf(w, "strata_http_requests_total{service=%q} %d\n", finance.Name, requests.Load())
+		_, _ = fmt.Fprintf(w, "# HELP strata_uptime_seconds 进程运行时长（秒）\n")
+		_, _ = fmt.Fprintf(w, "# TYPE strata_uptime_seconds gauge\n")
+		_, _ = fmt.Fprintf(w, "strata_uptime_seconds{service=%q} %d\n", finance.Name, int64(time.Since(startedAt).Seconds()))
 	})
 
 	srv := &http.Server{

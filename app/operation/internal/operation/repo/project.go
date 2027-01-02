@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
+	"strata/app/operation/internal/operation/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
 )
 
 // ProjectFilter 是项目列表筛选条件。 | ProjectFilter Project list filter conditions.
@@ -30,7 +30,7 @@ func (r *Repo) CreateProject(ctx context.Context, q dbx.Querier, p *model.Projec
 	if _, err := q.ExecContext(ctx, query, id, p.TenantID, p.OrgID, p.OrgPath, p.ProjectNo, p.Name,
 		nullableInt64(p.ManagerID), p.BudgetAmount, p.ActualCost, p.Progress,
 		p.StartDate, p.EndDate, p.Status, p.FinanceSyncFlag); err != nil {
-		return mapRepoErr(err, "", "项目编号已存在")
+		return mapRepoErr(err, "", "project number already exists")
 	}
 	p.ID = id
 	return nil
@@ -59,7 +59,7 @@ func (r *Repo) GetProject(ctx context.Context, q dbx.Querier, tenantID, id int64
 	const query = "SELECT " + projectColumns + " FROM op_project WHERE tenant_id = ? AND id = ? AND deleted = 0"
 	p, err := scanProject(q.QueryRowContext(ctx, query, tenantID, id))
 	if err != nil {
-		return nil, mapRepoErr(err, "项目不存在", "")
+		return nil, mapRepoErr(err, "project does not exist", "")
 	}
 	return p, nil
 }
@@ -69,7 +69,7 @@ func (r *Repo) LockProject(ctx context.Context, q dbx.Querier, tenantID, id int6
 	const query = "SELECT " + projectColumns + " FROM op_project WHERE tenant_id = ? AND id = ? AND deleted = 0 FOR UPDATE"
 	p, err := scanProject(q.QueryRowContext(ctx, query, tenantID, id))
 	if err != nil {
-		return nil, mapRepoErr(err, "项目不存在", "")
+		return nil, mapRepoErr(err, "project does not exist", "")
 	}
 	return p, nil
 }
@@ -79,7 +79,7 @@ func (r *Repo) GetProjectByNo(ctx context.Context, q dbx.Querier, tenantID int64
 	const query = "SELECT " + projectColumns + " FROM op_project WHERE tenant_id = ? AND project_no = ? AND deleted = 0"
 	p, err := scanProject(q.QueryRowContext(ctx, query, tenantID, projectNo))
 	if err != nil {
-		return nil, mapRepoErr(err, "项目不存在", "")
+		return nil, mapRepoErr(err, "project does not exist", "")
 	}
 	return p, nil
 }

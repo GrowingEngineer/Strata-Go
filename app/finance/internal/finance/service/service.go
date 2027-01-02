@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/authx"
-	"platform/pkg/datascope"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/remote"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/authx"
+	"strata/pkg/datascope"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/remote"
 )
 
 // 默认配置值。 | Default configuration values.
@@ -81,7 +81,7 @@ type Identity struct {
 // New 装配 finance 服务。 | New assembles the finance service.
 func New(store *repo.Repo, conn dbx.Querier, opts Options) (*Service, error) {
 	if store == nil {
-		return nil, errcode.New(errcode.CodeInternal, "finance: 缺少仓储实现")
+		return nil, errcode.New(errcode.CodeInternal, "finance: missing repository implementation")
 	}
 	if opts.GatewayBaseURL == "" {
 		opts.GatewayBaseURL = DefaultGatewayBaseURL
@@ -114,7 +114,7 @@ func New(store *repo.Repo, conn dbx.Querier, opts Options) (*Service, error) {
 	if opts.TokenSecret != "" {
 		auth, err := authx.NewAuthenticator(opts.TokenSecret, opts.TokenIssuer)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInternal, "finance: 初始化令牌签发器失败: "+err.Error())
+			return nil, errcode.Newf(errcode.CodeInternal, "finance: failed to initialize token signer: %v", err.Error())
 		}
 		svc.auth = auth
 	}
@@ -147,7 +147,7 @@ func (s *Service) SetWorkflowDirect(baseURL string, timeout time.Duration) {
 // identity 由登录态构造调用者身份，并解析数据权限。 | Identity constructs the caller's identity from the login state and parses the data permissions.
 func (s *Service) identity(ctx context.Context, token string, claims *authx.Claims) (*Identity, error) {
 	if claims == nil || claims.UserID <= 0 || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	scope, err := s.scope.Resolve(ctx, claims)
 	if err != nil {
@@ -172,7 +172,7 @@ func (s *Service) CurrentIdentity(ctx context.Context, token string, claims *aut
 // 该令牌只用于读取流程实例状态，不修改任何数据。 | This token is only used to read workflow instance state, not to modify any data.
 func (s *Service) pollerToken(tenantID int64) (string, error) {
 	if s.auth == nil {
-		return "", errcode.New(errcode.CodeInternal, "finance: 未配置 JWT 密钥，无法签发轮询令牌")
+		return "", errcode.New(errcode.CodeInternal, "finance: JWT secret is not configured; cannot issue polling token")
 	}
 	claims := authx.Claims{
 		UserID:    s.opts.PollerUserID,
@@ -180,7 +180,7 @@ func (s *Service) pollerToken(tenantID int64) (string, error) {
 	}
 	token, err := s.auth.Sign(claims)
 	if err != nil {
-		return "", errcode.New(errcode.CodeInternal, "finance: 签发轮询令牌失败: "+err.Error())
+		return "", errcode.Newf(errcode.CodeInternal, "finance: failed to issue polling token: %v", err.Error())
 	}
 	return token, nil
 }
@@ -205,7 +205,7 @@ func mapWorkflowStatus(status string) string {
 // requireTenant 校验租户上下文。 | requireTenant validates tenant context.
 func requireTenant(id *Identity) error {
 	if id == nil || id.TenantID <= 0 {
-		return errcode.New(errcode.CodeUnauthenticated, "缺少租户上下文")
+		return errcode.New(errcode.CodeUnauthenticated, "missing tenant context")
 	}
 	return nil
 }

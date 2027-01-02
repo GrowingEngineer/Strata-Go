@@ -68,7 +68,7 @@ AIGC:
 | 组织树 | 闭包表维护（新增/移动/停用级联）、`org_path` 物化、树查询 |
 | 认证 | OIDC 授权码 + PKCE、JWT 签发/刷新/吊销、Redis 会话与黑名单、单点登出 |
 | 权限 | Casbin 模型（RBAC + 数据权限）、菜单/接口权限、`org_path` 前缀匹配下推 |
-| gateway | 路由表、JWT 验签、限流熔断、审计日志写 `platform_common.sys_audit_log` |
+| gateway | 路由表、JWT 验签、限流熔断、审计日志写 `strata_common.sys_audit_log` |
 | basedata | `sys_dict`、`sys_dict_item`、`sys_serial`（统一单号生成，日切/段号） |
 | 前端联调 | 静态原型 `login.html` / `oa-workbench.html` 接真实接口（可选） |
 
@@ -176,9 +176,9 @@ P0 ──▶ P1 ──▶ P2 ──▶ P3 ──▶ P4 ──▶ P5 ──▶ P6
 
 | # | 待定项 | 影响 | 建议 |
 |---|---|---|---|
-| 1 | **库划分口径不一致** | 说明书第 3 章写 `notify=platform_notify`、`file=platform_file`、`basedata=platform_base` 三个独立库，但 `mysql_schema.sql` 实际只建了 `platform_common` 一库（含 `sys_dict/sys_serial/sys_file/sys_audit_log/sys_outbox/sys_idempotent`）。这与"一服务一库、禁止跨库"红线冲突 | 二选一：① 按服务拆成三库，改 DDL（推荐，与红线一致）；② 承认 `platform_common` 为共享基础库，在文档中把 `basedata/file/notify` 的库归属改为共用并说明例外 |
-| 2 | **Kafka topic 命名规范** | 事件契约、幂等消费、etl 消费订阅全部依赖 | 建议 `平台前缀.域.事件类型.版本`，如 `platform.workflow.process.completed.v1`；开工 P2 前定稿 |
-| 3 | **MinIO bucket 与 ClickHouse 表命名** | file 服务、etl/bi 依赖 | 建议 bucket 按业务域分：`platform-file`、`platform-archive`；ClickHouse 用 `bi_detail` / `bi_agg` 两库 |
+| 1 | **库划分口径不一致** | 说明书第 3 章写 `notify=strata_notify`、`file=strata_file`、`basedata=strata_base` 三个独立库，但 `mysql_schema.sql` 实际只建了 `strata_common` 一库（含 `sys_dict/sys_serial/sys_file/sys_audit_log/sys_outbox/sys_idempotent`）。这与"一服务一库、禁止跨库"红线冲突 | 二选一：① 按服务拆成三库，改 DDL（推荐，与红线一致）；② 承认 `strata_common` 为共享基础库，在文档中把 `basedata/file/notify` 的库归属改为共用并说明例外 |
+| 2 | **Kafka topic 命名规范** | 事件契约、幂等消费、etl 消费订阅全部依赖 | 建议 `平台前缀.域.事件类型.版本`，如 `strata.workflow.process.completed.v1`；开工 P2 前定稿 |
+| 3 | **MinIO bucket 与 ClickHouse 表命名** | file 服务、etl/bi 依赖 | 建议 bucket 按业务域分：`strata-file`、`strata-archive`；ClickHouse 用 `bi_detail` / `bi_agg` 两库 |
 
 以上三项确定后，P0 可立即开工；不确定也能先写骨架，但 P1 前必须定第 1 项。
 

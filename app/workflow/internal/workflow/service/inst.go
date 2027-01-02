@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/app/workflow/internal/workflow/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/app/workflow/internal/workflow/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // InstanceDetail 是流程实例详情，含当前节点、任务与审批记录。 | InstanceDetail is the process instance details, including the current node, tasks, and approval records.
@@ -31,11 +31,11 @@ type InstListFilter struct {
 func (s *Service) ListInstances(ctx context.Context, claims *authx.Claims,
 	in InstListFilter, page dbx.PageReq) (dbx.PageResp[model.ProcessInst], error) {
 	if claims == nil {
-		return dbx.PageResp[model.ProcessInst]{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return dbx.PageResp[model.ProcessInst]{}, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	filter, err := s.scope.Resolve(ctx, claims)
 	if err != nil {
-		return dbx.PageResp[model.ProcessInst]{}, translateRepoErr(err, "解析数据权限失败")
+		return dbx.PageResp[model.ProcessInst]{}, translateRepoErr(err, "failed to parse data scope")
 	}
 	normalized := page.Normalize()
 	query := repo.InstFilter{
@@ -58,7 +58,7 @@ func (s *Service) ListInstances(ctx context.Context, claims *authx.Claims,
 
 	items, total, err := s.repo.ListInsts(ctx, nil, query)
 	if err != nil {
-		return dbx.PageResp[model.ProcessInst]{}, translateRepoErr(err, "查询流程实例失败")
+		return dbx.PageResp[model.ProcessInst]{}, translateRepoErr(err, "failed to query process instances")
 	}
 	return dbx.NewPageResp(items, total, normalized), nil
 }
@@ -66,20 +66,20 @@ func (s *Service) ListInstances(ctx context.Context, claims *authx.Claims,
 // GetInstance 查询流程实例详情。 | GetInstance queries the details of the process instance.
 func (s *Service) GetInstance(ctx context.Context, claims *authx.Claims, id int64) (*InstanceDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	tenantID := claims.CompanyID
 	inst, err := s.repo.GetInstByID(ctx, nil, tenantID, id)
 	if err != nil {
-		return nil, translateRepoErr(err, "流程实例不存在")
+		return nil, translateRepoErr(err, "process instance does not exist")
 	}
 	tasks, err := s.repo.ListTasksByInst(ctx, nil, tenantID, inst.ID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询流程任务失败")
+		return nil, translateRepoErr(err, "failed to query process tasks")
 	}
 	records, err := s.repo.ListRecordsByInst(ctx, nil, tenantID, inst.ID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询审批记录失败")
+		return nil, translateRepoErr(err, "failed to query approval records")
 	}
 	if err := s.ensureVisible(ctx, claims, inst, tasks); err != nil {
 		return nil, err
@@ -89,7 +89,7 @@ func (s *Service) GetInstance(ctx context.Context, claims *authx.Claims, id int6
 	if inst.CurrentNodeKey != nil && *inst.CurrentNodeKey != "" {
 		nodes, err := s.repo.ListNodesByDefID(ctx, nil, inst.DefID)
 		if err != nil {
-			return nil, translateRepoErr(err, "查询流程节点失败")
+			return nil, translateRepoErr(err, "failed to query process nodes")
 		}
 		for i := range nodes {
 			if nodes[i].NodeKey == *inst.CurrentNodeKey {
@@ -114,11 +114,11 @@ func (s *Service) ensureVisible(ctx context.Context, claims *authx.Claims,
 		}
 	}
 	if s.scope == nil {
-		return errcode.New(errcode.CodePermissionDenied, "无权查看该流程")
+		return errcode.New(errcode.CodePermissionDenied, "not authorized to view this process")
 	}
 	filter, err := s.scope.Resolve(ctx, claims)
 	if err != nil {
-		return translateRepoErr(err, "解析数据权限失败")
+		return translateRepoErr(err, "failed to parse data scope")
 	}
 	if filter.IsAll() || filter.Scope == authx.ScopeCompany {
 		return nil
@@ -128,24 +128,24 @@ func (s *Service) ensureVisible(ctx context.Context, claims *authx.Claims,
 			return nil
 		}
 	}
-	return errcode.New(errcode.CodePermissionDenied, "无权查看该流程")
+	return errcode.New(errcode.CodePermissionDenied, "not authorized to view this process")
 }
 
 // CancelInstance 撤销流程实例，仅发起人可操作，且仅运行中的实例可撤销。 | CancelInstance cancels a process instance; only the initiator can operate, and only running instances can be canceled.
 func (s *Service) CancelInstance(ctx context.Context, claims *authx.Claims, id int64) (*InstanceDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	tenantID := claims.CompanyID
 	inst, err := s.repo.GetInstByID(ctx, nil, tenantID, id)
 	if err != nil {
-		return nil, translateRepoErr(err, "流程实例不存在")
+		return nil, translateRepoErr(err, "process instance does not exist")
 	}
 	if inst.InitiatorID != claims.UserID {
-		return nil, errcode.New(errcode.CodePermissionDenied, "只有发起人可以撤销该流程")
+		return nil, errcode.New(errcode.CodePermissionDenied, "only the initiator can revoke this process")
 	}
 	if inst.Status != model.InstStatusRunning {
-		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "当前状态 %s 不允许撤销", inst.Status)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "revocation is not allowed in current status %s", inst.Status)
 	}
 
 	err = s.repo.WithTx(ctx, func(ctx context.Context, tx dbx.Querier) error {
@@ -159,7 +159,7 @@ func (s *Service) CancelInstance(ctx context.Context, claims *authx.Claims, id i
 		return s.finishInst(ctx, tx, inst, nil, model.InstStatusCanceled)
 	})
 	if err != nil {
-		return nil, translateRepoErr(err, "撤销流程失败")
+		return nil, translateRepoErr(err, "failed to revoke process")
 	}
 	return s.GetInstance(ctx, claims, inst.ID)
 }
@@ -167,18 +167,18 @@ func (s *Service) CancelInstance(ctx context.Context, claims *authx.Claims, id i
 // ResubmitInstance 驳回后重新提交：复制原实例表单数据生成新实例，并通过 origin_inst_id 关联原实例。 | ResubmitInstance Reject and Resubmit: Copy the original instance's form data to create a new instance and associate the original instance via origin_inst_id.
 func (s *Service) ResubmitInstance(ctx context.Context, claims *authx.Claims, id int64, in StartInstInput) (*InstanceDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	tenantID := claims.CompanyID
 	origin, err := s.repo.GetInstByID(ctx, nil, tenantID, id)
 	if err != nil {
-		return nil, translateRepoErr(err, "流程实例不存在")
+		return nil, translateRepoErr(err, "process instance does not exist")
 	}
 	if origin.InitiatorID != claims.UserID {
-		return nil, errcode.New(errcode.CodePermissionDenied, "只有发起人可以重新提交该流程")
+		return nil, errcode.New(errcode.CodePermissionDenied, "only the initiator can resubmit this process")
 	}
 	if origin.Status != model.InstStatusRejected {
-		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "当前状态 %s 不允许重新提交，仅 REJECTED 实例可重提", origin.Status)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "resubmission is not allowed in current status %s; only REJECTED instances can be resubmitted", origin.Status)
 	}
 
 	formData := origin.FormData

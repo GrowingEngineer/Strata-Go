@@ -6,9 +6,9 @@ import (
 	"reflect"
 	"testing"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
 )
 
 // newClaims 构造测试用登录信息。 | newClaims constructs test login information.

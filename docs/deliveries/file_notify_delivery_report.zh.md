@@ -1,8 +1,8 @@
 > **中文** | [English](./file_notify_delivery_report.md)
 
-# 第二批交付报告：platform_file 文件服务 + platform_notify 通知中心
+# 第二批交付报告：strata_file 文件服务 + strata_notify 通知中心
 
-- 项目根：`/Users/chenghong/GolandProjects/platform`
+- 项目根：`/Users/chenghong/GolandProjects/strata`
 - 日期：2026-12-23
 - 结论：两个服务四层代码全部落地，增量 DDL 已导入本机 MySQL，file/notify 均已启动并经 gateway(8080) 完成端到端实测，`go build ./...`、`go vet ./...`、`gofmt -l app pkg`（空）、`go test ./...` 全部通过。
 
@@ -10,7 +10,7 @@
 
 ## 一、新增文件清单与行数
 
-### 1.1 platform_file（8085，库 platform_file）
+### 1.1 strata_file（8085，库 strata_file）
 
 | 文件 | 行数 |
 | --- | --- |
@@ -26,7 +26,7 @@
 | app/file/internal/file/httpapi/httpapi.go | 172 |
 | app/file/internal/file/httpapi/file.go | 237 |
 
-### 1.2 platform_notify（8086，库 platform_notify）
+### 1.2 strata_notify（8086，库 strata_notify）
 
 | 文件 | 行数 |
 | --- | --- |
@@ -64,20 +64,20 @@ SQL 合计 178 行。
 
 ### 2.1 sys_file 增量字段（原表缺字段）
 
-原 `platform_file.sys_file` 缺少 sha256/deleted/upload_status/update_time，已通过 `schema/2026_12_23_file_increment.sql` 补齐并实际导入（导入结果 `FILE_DDL_OK`）。当前字段：
+原 `strata_file.sys_file` 缺少 sha256/deleted/upload_status/update_time，已通过 `schema/2026_12_23_file_increment.sql` 补齐并实际导入（导入结果 `FILE_DDL_OK`）。当前字段：
 
 `id, tenant_id, file_name, object_key, file_size, content_type, md5, sha256, biz_type, biz_id, created_by, upload_status, deleted, create_time, update_time`
 
 ### 2.2 notify 新增表
 
-`schema/03_notify.sql` → 已导入，`platform_notify` 现有表：`notify_template`、`notify_message`、`notify_send_log`、`sys_idempotent`、`sys_outbox`（导入结果 `NOTIFY_DDL_OK`）。
+`schema/03_notify.sql` → 已导入，`strata_notify` 现有表：`notify_template`、`notify_message`、`notify_send_log`、`sys_idempotent`、`sys_outbox`（导入结果 `NOTIFY_DDL_OK`）。
 
 - `notify_template`：UNIQUE(tenant_id, template_code, channel)，channel ∈ INBOX/EMAIL/SMS/WEBHOOK
 - `notify_message`：status(0 未读/1 已读)、send_status(0 待发/1 成功/2 失败)、retry_count，索引 `(receiver_id,status)`、`(tenant_id,create_time)`、`(biz_type,biz_id)`
 - `notify_send_log`：message_id/channel/target/result/error_msg
 - 全部 `bigint unsigned` 主键 + `tenant_id bigint unsigned` + `datetime(3)`，`CREATE TABLE IF NOT EXISTS` 幂等
 
-导入命令：`mysql --default-character-set=utf8mb4`，容器 `platform-mysql`，未重启任何容器。
+导入命令：`mysql --default-character-set=utf8mb4`，容器 `strata-mysql`，未重启任何容器。
 
 ---
 
@@ -118,7 +118,7 @@ SQL 合计 178 行。
 
 ### 4.1 MinIO 对象 key 与桶
 
-- 桶：`platform-file`（业务）、`platform-archive`（归档），启动 `EnsureBuckets` 校验，缺失则创建，`BucketAlreadyOwnedByYou` 视为成功。
+- 桶：`strata-file`（业务）、`strata-archive`（归档），启动 `EnsureBuckets` 校验，缺失则创建，`BucketAlreadyOwnedByYou` 视为成功。
 - 对象 key 规则：`yyyy/MM/dd/<file_id>-<安全文件名>`
 - 实测样例：
   - `2026/12/23/261500320851431424-sample.png`
@@ -148,7 +148,7 @@ SQL 合计 178 行。
 
 ### 4.5 事件消费幂等
 
-- 订阅 `platform.workflow.process.completed.v1`，用 `pkg/mqx.WrapIdempotent` + `repo.Idempotent`（`sys_idempotent.idem_key = <topic>:<event_id>`）；
+- 订阅 `strata.workflow.process.completed.v1`，用 `pkg/mqx.WrapIdempotent` + `repo.Idempotent`（`sys_idempotent.idem_key = <topic>:<event_id>`）；
 - `event_id` 优先取消息 Header，缺失回落 Key；两者都空则报 40001 且不提交位点（避免脏数据被吞）；
 - 事件转 `template_code=wf_process_finished` 的 INBOX 通知，`send_status=1`，并写 send_log；
 - `KAFKA_BROKERS` 未配置时日志明确「未启用事件消费」且不影响启动。
@@ -157,7 +157,7 @@ SQL 合计 178 行。
 
 ## 五、实测结果（全部经 gateway 8080）
 
-登录：`POST /api/v1/iam/auth/login`（tenant_code=platform，admin/Admin@2026）→ `code=0`，拿到 access_token。
+登录：`POST /api/v1/iam/auth/login`（tenant_code=strata，admin/Admin@2026）→ `code=0`，拿到 access_token。
 
 ### 5.1 file 链路
 
@@ -165,7 +165,7 @@ SQL 合计 178 行。
 | --- | --- | --- |
 | 上传图片 | POST /api/v1/file/files（sample.png，105832B） | HTTP 200，code=0，dedup=false，id=261500320851431424，object_key=2026/12/23/261500320851431424-sample.png，content_type=image/png，sha256=6ebbf98716eba956d7358cae565db2df9ca9c6f91aac1fd1a3a720fd2705fb4a |
 | 上传 PDF | POST /api/v1/file/files（sample.pdf，605B） | HTTP 200，code=0，dedup=false，id=261500320926928896，object_key=2026/12/23/261500320926928896-sample.pdf，content_type=application/pdf，sha256=bc141333cb920a2e6fac264e2e42d2bb5d483764f3f3f03a17cb3090ce59f180 |
-| 元数据+预签名 | GET /api/v1/file/files/261500320851431424 | HTTP 200，返回预签名 URL（http://127.0.0.1:9005/platform-file/...?X-Amz-Expires=900），有效期 15 分钟 |
+| 元数据+预签名 | GET /api/v1/file/files/261500320851431424 | HTTP 200，返回预签名 URL（http://127.0.0.1:9005/strata-file/...?X-Amz-Expires=900），有效期 15 分钟 |
 | 去重命中 | 重复上传同一图片 | HTTP 200，`dedup=true`，`id=261500320851431424`（复用原记录） |
 | 流式下载 | GET /api/v1/file/files/261500320926928896/download | HTTP 200，Content-Type: application/pdf，Content-Length: 605，Content-Disposition: attachment; filename="sample.pdf"; filename*=UTF-8''sample.pdf；下载文件与原文件 `cmp` 字节一致 |
 | 中文名下载 | GET /files/261501062505041920/download | HTTP 200，`filename*=UTF-8''%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A-%E4%B8%AD%E6%96%87%E5%90%8D.txt`（RFC 5987 正确） |
@@ -197,11 +197,11 @@ SQL 合计 178 行。
 
 ### 5.3 事件消费（真实 Kafka）
 
-宿主机 `127.0.0.1:9092` 可连，但 broker 的 `KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092`，宿主机无法解析 `kafka` 主机名，故真实消费在容器网络内验证（`platform_platform-net`，一次性 `--rm` 容器，未重启或重建任何既有容器，验证后已删除）：
+宿主机 `127.0.0.1:9092` 可连，但 broker 的 `KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092`，宿主机无法解析 `kafka` 主机名，故真实消费在容器网络内验证（`strata_strata-net`，一次性 `--rm` 容器，未重启或重建任何既有容器，验证后已删除）：
 
 | 步骤 | 结果 |
 | --- | --- |
-| 启动消费者 | 日志「事件消费已启动 brokers=kafka:9092 group=platform-notify-e2e topic=platform.workflow.process.completed.v1」 |
+| 启动消费者 | 日志「事件消费已启动 brokers=kafka:9092 group=strata-notify-e2e topic=strata.workflow.process.completed.v1」 |
 | 投递事件（key=evt-e2e-1798037033） | 日志「流程事件已转通知 event_id=evt-e2e-1798037033 process_instance=770001 result=approved tenant_id=1」 |
 | 重复投递同一 event_id | 无新增消费日志，未产生第二条消息 |
 | 数据库校验 | `notify_message` 该 biz_id 仅 1 条（id=261504240826978304，receiver_id=1，send_status=1），`sys_idempotent` 幂等键 1 条，`notify_send_log` 1 条 |
@@ -231,5 +231,5 @@ SQL 合计 178 行。
 1. **Kafka 跨宿主机访问**：broker 广告地址为 `kafka:9092`，宿主机无法解析。需在 compose 中为 Kafka 增加宿主机可解析的 advertised listener（如 `PLAINTEXT_HOST://127.0.0.1:9092`），否则宿主机上的 notify 消费者只能反复重连（不影响服务本身启动与其他接口）。本次未改 compose，也未重启容器。
 2. **外部通道未接入**：EMAIL/SMS/WEBHOOK 仅落待发 + send_log 占位，无真实投递与重试任务（`retry_count` 字段已预留）。
 3. **直传未完成记录清理**：已提供 `GET /files/pending` 查询与 24 小时口径说明，定时回收任务留 TODO，未实现自动删除。
-4. **归档桶 `platform-archive`** 已创建并纳入启动校验，但本批无归档写入业务（留给后续 OA/档案场景）。
+4. **归档桶 `strata-archive`** 已创建并纳入启动校验，但本批无归档写入业务（留给后续 OA/档案场景）。
 5. notify 消息的接收人仅按 `Claims.UserID` 过滤；跨租户/跨组织的可见性策略待后续按业务细化。

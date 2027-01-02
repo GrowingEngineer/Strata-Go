@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"strings"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/operation/internal/operation/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // projectColumns 是 op_project 的查询列，顺序与 scanProject 一致。 | projectColumns are the query columns of op_project, and their order is consistent with scanProject.
@@ -95,24 +95,24 @@ func isDuplicate(err error) bool {
 	return strings.Contains(err.Error(), "Duplicate entry")
 }
 
-// mapRepoErr 把仓储错误统一映射为平台错误码。 | mapRepoErr Map repository errors to platform error codes uniformly.
+// mapRepoErr 把仓储错误统一映射为平台错误码。 | mapRepoErr Map repository errors to strata error codes uniformly.
 func mapRepoErr(err error, notFoundMsg string, conflictMsg string) error {
 	if err == nil {
 		return nil
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		if notFoundMsg == "" {
-			notFoundMsg = "记录不存在"
+			notFoundMsg = "record does not exist"
 		}
 		return errcode.New(errcode.CodeNotFound, notFoundMsg)
 	}
 	if isDuplicate(err) {
 		if conflictMsg == "" {
-			conflictMsg = "记录已存在"
+			conflictMsg = "record already exists"
 		}
 		return errcode.New(errcode.CodeConflict, conflictMsg).WithCause(err)
 	}
-	return errcode.New(errcode.CodeInternal, "数据库操作失败").WithCause(err)
+	return errcode.New(errcode.CodeInternal, "database operation failed").WithCause(err)
 }
 
 // mustID 生成雪花主键；失败时 panic，由上层 recover 转为 50001。 | mustID generates a Snowflake primary key; if it fails, panic, and the upper layer recovers it into 50001.
@@ -143,15 +143,15 @@ func nullableInt64(v *int64) any {
 // QueryOrgPath 从 iam 组织表读取组织路径，用于新单据写入 org_path。 | QueryOrgPath Read organization path from IAM organization table, used for writing org_path in new documents.
 func (r *Repo) QueryOrgPath(ctx context.Context, orgID int64) (string, error) {
 	if orgID <= 0 {
-		return "", errcode.New(errcode.CodeInvalidArgument, "组织不能为空")
+		return "", errcode.New(errcode.CodeInvalidArgument, "organization cannot be empty")
 	}
 	var path sql.NullString
-	err := r.db.QueryRowContext(ctx, "SELECT path FROM platform_iam.iam_org WHERE id = ? LIMIT 1", orgID).Scan(&path)
+	err := r.db.QueryRowContext(ctx, "SELECT path FROM strata_iam.iam_org WHERE id = ? LIMIT 1", orgID).Scan(&path)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", errcode.New(errcode.CodeNotFound, "组织不存在")
+			return "", errcode.New(errcode.CodeNotFound, "organization does not exist")
 		}
-		return "", errcode.New(errcode.CodeInternal, "查询组织失败").WithCause(err)
+		return "", errcode.New(errcode.CodeInternal, "failed to query organization").WithCause(err)
 	}
 	if !path.Valid {
 		return "", nil

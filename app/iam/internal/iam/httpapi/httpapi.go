@@ -9,9 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/iam/internal/iam/service"
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
+	"strata/app/iam/internal/iam/service"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // Handler 承载 IAM HTTP 处理器。 | Handler hosts the IAM HTTP handler.
@@ -59,7 +60,7 @@ func (h *Handler) Routes() http.Handler {
 	protected.HandleFunc("GET /api/v1/iam/permissions", h.listPermissions)
 
 	public.Handle("/api/v1/iam/", h.svc.Authenticator().Middleware(protected))
-	return public
+	return i18n.Middleware(public)
 }
 
 // ---- 通用工具 | General Tools ----
@@ -77,23 +78,23 @@ func writeOK(w http.ResponseWriter, data any) {
 func writeErr(w http.ResponseWriter, err error) {
 	var e *errcode.Error
 	if errors.As(err, &e) {
-		writeJSON(w, e.HTTPStatus(), map[string]any{"code": int(e.Code()), "message": e.Message()})
+		writeJSON(w, e.HTTPStatus(), map[string]any{"code": int(e.Code()), "message": e.MessageFor(i18n.LocaleOfWriter(w))})
 		return
 	}
 	writeJSON(w, http.StatusInternalServerError, map[string]any{
 		"code":    int(errcode.CodeInternal),
-		"message": err.Error(),
+		"message": errcode.Localize(err, i18n.LocaleOfWriter(w)),
 	})
 }
 
 func decodeBody(r *http.Request, dst any) error {
 	if r.Body == nil {
-		return errcode.New(errcode.CodeInvalidArgument, "请求体不能为空")
+		return errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
 	}
 	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return errcode.Newf(errcode.CodeInvalidArgument, "请求体解析失败: %v", err)
+		return errcode.Newf(errcode.CodeInvalidArgument, "failed to parse request body: %v", err)
 	}
 	return nil
 }
@@ -101,7 +102,7 @@ func decodeBody(r *http.Request, dst any) error {
 func claims(r *http.Request) (*authx.Claims, error) {
 	c, ok := authx.ClaimsFromContext(r.Context())
 	if !ok {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	return c, nil
 }
@@ -110,7 +111,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 	raw := r.PathValue(name)
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errcode.Newf(errcode.CodeInvalidArgument, "路径参数 %s 非法", name)
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "invalid path parameter %s", name)
 	}
 	return id, nil
 }
@@ -122,7 +123,7 @@ func queryInt64(r *http.Request, name string) (int64, error) {
 	}
 	v, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
-		return 0, errcode.Newf(errcode.CodeInvalidArgument, "参数 %s 必须为整数", name)
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "parameter %s must be an integer", name)
 	}
 	return v, nil
 }
@@ -134,7 +135,7 @@ func queryInt(r *http.Request, name string, def int) (int, error) {
 	}
 	v, err := strconv.Atoi(raw)
 	if err != nil {
-		return 0, errcode.Newf(errcode.CodeInvalidArgument, "参数 %s 必须为整数", name)
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "parameter %s must be an integer", name)
 	}
 	return v, nil
 }

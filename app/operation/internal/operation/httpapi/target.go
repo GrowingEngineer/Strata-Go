@@ -5,10 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/operation/internal/operation/repo"
-	"platform/app/operation/internal/operation/service"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/operation/internal/operation/repo"
+	"strata/app/operation/internal/operation/service"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // listTargets 查询经营目标（默认当前年度）。 | listTargets Query business targets (default is the current year).
@@ -89,7 +90,7 @@ func (h *Server) targetsAchievement(w http.ResponseWriter, r *http.Request) {
 		if v < 0 || v > 12 {
 			writeJSON(w, http.StatusBadRequest, envelope{
 				Code:    int(errcode.CodeInvalidArgument),
-				Message: "month 必须在 0~12 之间（0 表示全年）",
+				Message: i18n.T(i18n.FromRequest(r), "month must be between 0 and 12 (0 means the full year)"),
 			})
 			return
 		}
@@ -151,7 +152,7 @@ func (h *Server) recordBizData(w http.ResponseWriter, r *http.Request) {
 		flag, err := strconv.ParseBool(raw)
 		if err != nil {
 			writeErr(w, r, errcode.New(errcode.CodeInvalidArgument,
-				"overwrite 仅支持 true / false"))
+				"overwrite only supports true / false"))
 			return
 		}
 		in.Overwrite = flag

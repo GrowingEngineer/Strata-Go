@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
 )
 
 // trialBalance 返回试算平衡表。 | trialBalance Return trial balance.
@@ -19,7 +19,7 @@ func (h *Handler) trialBalance(w http.ResponseWriter, r *http.Request) {
 	withOpening := r.URL.Query().Get("with_opening") == "true" || r.URL.Query().Get("with_opening") == "1"
 	if withOpening {
 		if year <= 0 || month <= 0 {
-			writeErr(w, errcode.New(errcode.CodeInvalidArgument, "with_opening=true 时必须指定 year 与 month"))
+			writeErr(w, errcode.New(errcode.CodeInvalidArgument, "year and month are required when with_opening=true"))
 			return
 		}
 		report, err := h.svc.TrialBalanceReport(r.Context(), id, year, month)

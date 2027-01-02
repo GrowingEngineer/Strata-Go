@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
 )
 
 // PaymentListFilter 是付款单列表筛选条件。 | PaymentListFilter is the filtering condition for the payment list.
@@ -40,11 +40,11 @@ func (s *Service) CreatePayment(ctx context.Context, id *Identity, in CreatePaym
 	}
 	amount := model.NormalizeAmount(in.Amount)
 	if amount.IsZero() || amount.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "付款金额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "payment amount must be greater than 0")
 	}
 	payee := strings.TrimSpace(in.PayeeName)
 	if payee == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "收款方名称不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "payee name cannot be empty")
 	}
 	serial, err := s.bd.nextSerial(ctx, id.Token, model.SerialBizPayment)
 	if err != nil {
@@ -87,10 +87,10 @@ func (s *Service) SubmitPayment(ctx context.Context, id *Identity, paymentID int
 		return nil, err
 	}
 	if current.Status == model.StatusRunning {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "付款单已提交审批，禁止重复提交")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "payment order has already been submitted for approval; duplicate submission is not allowed")
 	}
 	if current.Status != model.StatusDraft {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅草稿状态的付款单可以提交审批")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "only draft payment orders can be submitted for approval")
 	}
 	form, err := json.Marshal(map[string]any{
 		"pay_no":        current.PayNo,
@@ -101,7 +101,7 @@ func (s *Service) SubmitPayment(ctx context.Context, id *Identity, paymentID int
 		"biz_id":        current.BizID,
 	})
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "构造审批表单失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to build approval form").WithCause(err)
 	}
 	detail, err := s.wf.startInstance(ctx, id.Token, StartInstInput{
 		ProcKey:     s.opts.ProcCodePayment,
@@ -114,7 +114,7 @@ func (s *Service) SubmitPayment(ctx context.Context, id *Identity, paymentID int
 		return nil, err
 	}
 	if detail == nil || detail.Inst == nil || detail.Inst.ID <= 0 {
-		return nil, errcode.New(errcode.CodeInternal, "发起审批失败：workflow 未返回流程实例号")
+		return nil, errcode.New(errcode.CodeInternal, "failed to initiate approval: workflow did not return a process instance ID")
 	}
 	instID := detail.Inst.ID
 	ok, err := s.repo.UpdatePaymentStatus(ctx, s.repo.DB(), id.TenantID, paymentID,
@@ -123,7 +123,7 @@ func (s *Service) SubmitPayment(ctx context.Context, id *Identity, paymentID int
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "付款单状态已变更，请刷新后重试")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "payment order status has changed; please refresh and retry")
 	}
 	if target := mapWorkflowStatus(detail.Inst.Status); target != "" && target != model.StatusRunning {
 		evt := ProcessFinishedEvent{
@@ -155,10 +155,10 @@ func (s *Service) PayPayment(ctx context.Context, id *Identity, paymentID int64)
 		return nil, err
 	}
 	if current.Status == model.StatusPaid {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "付款单已完成付款，禁止重复付款")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "payment order has already been paid; duplicate payment is not allowed")
 	}
 	if current.Status != model.StatusApproved && current.Status != model.StatusRunning {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅审批通过或审批中的付款单可以付款")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "only payment orders that are approved or under approval can be paid")
 	}
 	now := time.Now()
 	year, month := now.Year(), int(now.Month())
@@ -188,10 +188,10 @@ func (s *Service) PayPayment(ctx context.Context, id *Identity, paymentID int64)
 			return err
 		}
 		if locked.Status == model.StatusPaid {
-			return errcode.New(errcode.CodeFailedPrecondition, "付款单已完成付款，禁止重复付款")
+			return errcode.New(errcode.CodeFailedPrecondition, "payment order has already been paid; duplicate payment is not allowed")
 		}
 		if locked.Status != model.StatusApproved && locked.Status != model.StatusRunning {
-			return errcode.New(errcode.CodeFailedPrecondition, "仅审批通过或审批中的付款单可以付款")
+			return errcode.New(errcode.CodeFailedPrecondition, "only payment orders that are approved or under approval can be paid")
 		}
 		serial, err := s.bd.nextSerial(ctx, id.Token, model.SerialBizVoucher)
 		if err != nil {
@@ -208,7 +208,7 @@ func (s *Service) PayPayment(ctx context.Context, id *Identity, paymentID int64)
 			return err
 		}
 		if !ok {
-			return errcode.New(errcode.CodeFailedPrecondition, "付款单状态已变更，请刷新后重试")
+			return errcode.New(errcode.CodeFailedPrecondition, "payment order status has changed; please refresh and retry")
 		}
 		return nil
 	}); err != nil {
@@ -253,10 +253,10 @@ func (s *Service) buildPaymentEntries(ctx context.Context, tenantID int64, p *mo
 	for _, code := range codes {
 		acc, ok := known[code]
 		if !ok {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "付款科目不存在: %s", code)
+			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "payment subject does not exist: %s", code)
 		}
 		if acc.Status != model.AccountEnabled || !acc.IsLeaf {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "付款科目不可记账（需启用且为叶子）: %s", code)
+			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "payment subject cannot be posted (must be enabled and a leaf): %s", code)
 		}
 	}
 	amount := model.NormalizeAmount(p.Amount)

@@ -2,7 +2,7 @@
 -- 04_bi_clickhouse.sql —— BI / ETL 的 ClickHouse 库表定义（第六批） | 04_bi_clickhouse.sql — BI/ETL ClickHouse Library Table Definitions (Sixth Batch)
 --
 -- 目标库：bi | Target library: bi
--- 目标实例：platform-clickhouse 24.3（127.0.0.1:9000 native / 127.0.0.1:8123 HTTP） | Target instance: platform-clickhouse 24.3 (127.0.0.1:9000 native / 127.0.0.1:8123 HTTP)
+-- 目标实例：strata-clickhouse 24.3（127.0.0.1:9000 native / 127.0.0.1:8123 HTTP） | Target instance: strata-clickhouse 24.3 (127.0.0.1:9000 native / 127.0.0.1:8123 HTTP)
 --
 -- 表职责： | Table responsibilities:
 --   1) bi_detail      明细事实表：ETL 抽取落地的逐条明细（按 src_table + src_id 幂等） | 1) bi_detail Detailed Fact Sheet: ETL extracts the item-by-item details (by src_table + src_id powers)

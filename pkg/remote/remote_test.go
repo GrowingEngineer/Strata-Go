@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
 )
 
 // TestDoSuccess 校验正常返回时 data 被正确反序列化，且请求头透传。 | TestDoSuccess validates that data is correctly deserialized when returned normally and request headers are propagated.

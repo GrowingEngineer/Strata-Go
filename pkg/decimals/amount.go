@@ -1,4 +1,4 @@
-// Package decimals 封装金额类型。平台内所有金额只允许使用 Amount， | Package decimals encapsulates the amount type. Within the platform, all amounts are only allowed to use Amount,
+// Package decimals 封装金额类型。平台内所有金额只允许使用 Amount， | Package decimals encapsulates the amount type. Within the strata, all amounts are only allowed to use Amount,
 // 严禁 float64 参与计算与序列化，避免精度丢失。 | It is strictly forbidden for float64 to participate in calculations and serialization to avoid precision loss.
 package decimals
 

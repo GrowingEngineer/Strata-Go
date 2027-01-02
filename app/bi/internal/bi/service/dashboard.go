@@ -5,12 +5,13 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/bi/internal/bi/model"
-	"platform/app/bi/internal/bi/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/bi/internal/bi/model"
+	"strata/app/bi/internal/bi/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
+	"strata/pkg/idgen"
 )
 
 // RenderBlock 是看板单块的取数结果。 | RenderBlock is the data retrieval result of a single dashboard block.
@@ -47,7 +48,7 @@ type RenderResult struct {
 // CreateDashboard 新建看板。 | CreateDashboard creates a new dashboard.
 func (s *Service) CreateDashboard(ctx context.Context, id *Identity, in model.DashboardInput) (*model.Dashboard, error) {
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if err := in.Validate(); err != nil {
 		return nil, errcode.New(errcode.CodeInvalidArgument, err.Error())
@@ -57,7 +58,7 @@ func (s *Service) CreateDashboard(ctx context.Context, id *Identity, in model.Da
 		return nil, errcode.From(err)
 	}
 	if exists > 0 {
-		return nil, errcode.New(errcode.CodeConflict, "看板编码已存在: "+in.Code)
+		return nil, errcode.Newf(errcode.CodeConflict, "dashboard code already exists: %v", in.Code)
 	}
 	newID, err := idgen.NextID()
 	if err != nil {
@@ -86,10 +87,10 @@ func (s *Service) CreateDashboard(ctx context.Context, id *Identity, in model.Da
 // UpdateDashboard 更新看板（布局与口径）。 | UpdateDashboard (layout and caliber) of the Kanban board.
 func (s *Service) UpdateDashboard(ctx context.Context, id *Identity, boardID int64, in model.DashboardInput) (*model.Dashboard, error) {
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if boardID <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "看板 id 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid dashboard id")
 	}
 	if err := in.Validate(); err != nil {
 		return nil, errcode.New(errcode.CodeInvalidArgument, err.Error())
@@ -97,7 +98,7 @@ func (s *Service) UpdateDashboard(ctx context.Context, id *Identity, boardID int
 	current, err := s.meta.GetDashboard(ctx, id.TenantID, boardID)
 	if err != nil {
 		if err == repo.ErrNotFound {
-			return nil, errcode.New(errcode.CodeNotFound, "看板不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "dashboard does not exist")
 		}
 		return nil, errcode.From(err)
 	}
@@ -106,7 +107,7 @@ func (s *Service) UpdateDashboard(ctx context.Context, id *Identity, boardID int
 		return nil, errcode.From(err)
 	}
 	if exists > 0 {
-		return nil, errcode.New(errcode.CodeConflict, "看板编码已存在: "+in.Code)
+		return nil, errcode.Newf(errcode.CodeConflict, "dashboard code already exists: %v", in.Code)
 	}
 	updated := &model.Dashboard{
 		ID:        boardID,
@@ -123,7 +124,7 @@ func (s *Service) UpdateDashboard(ctx context.Context, id *Identity, boardID int
 	}
 	if err := s.meta.UpdateDashboard(ctx, updated); err != nil {
 		if err == repo.ErrNotFound {
-			return nil, errcode.New(errcode.CodeNotFound, "看板不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "dashboard does not exist")
 		}
 		return nil, errcode.From(err)
 	}
@@ -134,14 +135,14 @@ func (s *Service) UpdateDashboard(ctx context.Context, id *Identity, boardID int
 // DeleteDashboard 删除看板配置。 | DeleteDashboard Delete dashboard configuration.
 func (s *Service) DeleteDashboard(ctx context.Context, id *Identity, boardID int64) error {
 	if id == nil {
-		return errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if boardID <= 0 {
-		return errcode.New(errcode.CodeInvalidArgument, "看板 id 非法")
+		return errcode.New(errcode.CodeInvalidArgument, "invalid dashboard id")
 	}
 	if err := s.meta.DeleteDashboard(ctx, id.TenantID, boardID); err != nil {
 		if err == repo.ErrNotFound {
-			return errcode.New(errcode.CodeNotFound, "看板不存在")
+			return errcode.New(errcode.CodeNotFound, "dashboard does not exist")
 		}
 		return errcode.From(err)
 	}
@@ -151,15 +152,15 @@ func (s *Service) DeleteDashboard(ctx context.Context, id *Identity, boardID int
 // GetDashboard 按 id 读取看板。 | GetDashboard reads the dashboard by id.
 func (s *Service) GetDashboard(ctx context.Context, id *Identity, boardID int64) (*model.Dashboard, error) {
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if boardID <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "看板 id 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid dashboard id")
 	}
 	board, err := s.meta.GetDashboard(ctx, id.TenantID, boardID)
 	if err != nil {
 		if err == repo.ErrNotFound {
-			return nil, errcode.New(errcode.CodeNotFound, "看板不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "dashboard does not exist")
 		}
 		return nil, errcode.From(err)
 	}
@@ -169,7 +170,7 @@ func (s *Service) GetDashboard(ctx context.Context, id *Identity, boardID int64)
 // ListDashboards 分页查询看板。 | ListDashboards paginates dashboards.
 func (s *Service) ListDashboards(ctx context.Context, id *Identity, keyword string, page dbx.PageReq) (*dbx.PageResp[model.Dashboard], error) {
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	page = page.Normalize()
 	list, total, err := s.meta.ListDashboards(ctx, id.TenantID, strings.TrimSpace(keyword), page)
@@ -223,7 +224,7 @@ func (s *Service) Render(ctx context.Context, id *Identity, boardID int64) (*Ren
 			OrgID:       block.OrgID,
 		})
 		if qerr != nil {
-			item.Error = errcode.From(qerr).Message()
+			item.Error = errcode.From(qerr).MessageFor(i18n.FromContext(ctx))
 			result.Blocks = append(result.Blocks, item)
 			continue
 		}

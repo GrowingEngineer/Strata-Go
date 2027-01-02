@@ -91,7 +91,7 @@ func Start(ctx context.Context, tracerName, spanName string, opts ...trace.SpanS
 
 // Int64Counter 创建 Int64 计数器，失败时返回 nil 供调用方降级。 | Int64Counter creates an Int64 counter, returning nil on failure for caller fallback.
 func Int64Counter(name, description string) metric.Int64Counter {
-	counter, err := Meter("platform").Int64Counter(name, metric.WithDescription(description))
+	counter, err := Meter("strata").Int64Counter(name, metric.WithDescription(description))
 	if err != nil {
 		return nil
 	}

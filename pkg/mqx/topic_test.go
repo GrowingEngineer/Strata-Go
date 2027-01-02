@@ -4,7 +4,7 @@ import "testing"
 
 func TestTopicFor(t *testing.T) {
 	t.Setenv("KAFKA_TOPIC_PREFIX", "")
-	if got, want := TopicFor("workflow.process.completed.v1"), "platform.workflow.process.completed.v1"; got != want {
+	if got, want := TopicFor("workflow.process.completed.v1"), "strata.workflow.process.completed.v1"; got != want {
 		t.Fatalf("默认前缀拼接 = %q, want %q", got, want)
 	}
 

@@ -8,10 +8,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/app/basedata/internal/basedata/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/app/basedata/internal/basedata/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
 )
 
 // 审计字段长度上限（与库表列宽一致）。 | Audit field length limit (consistent with the column width in the database table).
@@ -54,18 +54,18 @@ func (s *Service) WriteAudit(ctx context.Context, c *authx.Claims, in CreateAudi
 	module := strings.TrimSpace(in.Module)
 	action := strings.TrimSpace(in.Action)
 	if module == "" || utf8.RuneCountInString(module) > maxModuleLen {
-		return nil, invalid("module 不能为空且长度不超过 32")
+		return nil, invalid("module is required and must not exceed 32 characters")
 	}
 	if action == "" || utf8.RuneCountInString(action) > maxActionLen {
-		return nil, invalid("action 不能为空且长度不超过 64")
+		return nil, invalid("action is required and must not exceed 64 characters")
 	}
 	bizType := strings.TrimSpace(in.BizType)
 	if utf8.RuneCountInString(bizType) > maxAuditBizTypeLen {
-		return nil, invalid("biz_type 长度不超过 32")
+		return nil, invalid("biz_type must not exceed 32 characters")
 	}
 	bizID := strings.TrimSpace(in.BizID)
 	if utf8.RuneCountInString(bizID) > maxBizIDLen {
-		return nil, invalid("biz_id 长度不超过 64")
+		return nil, invalid("biz_id must not exceed 64 characters")
 	}
 	ip := strings.TrimSpace(in.IP)
 	if utf8.RuneCountInString(ip) > maxIPLen {
@@ -75,7 +75,7 @@ func (s *Service) WriteAudit(ctx context.Context, c *authx.Claims, in CreateAudi
 	if len(detail) > 0 {
 		trimmed := bytes.TrimSpace(detail)
 		if !json.Valid(trimmed) || len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-			return nil, invalid("detail 必须是合法的 JSON 对象或数组")
+			return nil, invalid("detail must be a valid JSON object or array")
 		}
 		detail = trimmed
 	}
@@ -117,10 +117,10 @@ func (s *Service) ListAudits(ctx context.Context, c *authx.Claims, f AuditListFi
 		return nil, err
 	}
 	if f.UserID != nil && *f.UserID <= 0 {
-		return nil, invalid("user_id 不合法")
+		return nil, invalid("user_id is invalid")
 	}
 	if f.StartTime != nil && f.EndTime != nil && f.EndTime.Before(*f.StartTime) {
-		return nil, invalid("end_time 不能早于 start_time")
+		return nil, invalid("end_time cannot be earlier than start_time")
 	}
 	page = page.Normalize()
 	filter := repo.AuditFilter{

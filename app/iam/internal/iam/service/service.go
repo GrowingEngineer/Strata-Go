@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"platform/app/iam/internal/iam/orgtree"
-	"platform/app/iam/internal/iam/repo"
-	"platform/pkg/authx"
-	"platform/pkg/session"
+	"strata/app/iam/internal/iam/orgtree"
+	"strata/app/iam/internal/iam/repo"
+	"strata/pkg/authx"
+	"strata/pkg/session"
 )
 
 // Options 是 IAM 服务运行参数，均来自环境变量注入。 | Options are the operating parameters of the IAM service, all injected from environment variables.
@@ -39,7 +39,7 @@ func New(opts Options, store *repo.Repo, tree *orgtree.Tree, sess *session.Store
 	}
 	tenantCode := opts.TenantCode
 	if tenantCode == "" {
-		tenantCode = "platform"
+		tenantCode = "strata"
 	}
 	ttl := opts.TokenTTL
 	if ttl <= 0 {

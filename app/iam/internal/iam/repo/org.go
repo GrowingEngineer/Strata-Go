@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 const orgColumns = `id, tenant_id, parent_id, code, name, org_type, path, level,

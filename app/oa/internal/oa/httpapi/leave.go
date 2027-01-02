@@ -3,8 +3,8 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/oa/internal/oa/repo"
-	"platform/app/oa/internal/oa/service"
+	"strata/app/oa/internal/oa/repo"
+	"strata/app/oa/internal/oa/service"
 )
 
 // createLeave 提交请假申请：类型校验、天数自动计算、取号落库。 | createLeave submits leave requests: type verification, automatic calculation of days, number retrieval and storage.

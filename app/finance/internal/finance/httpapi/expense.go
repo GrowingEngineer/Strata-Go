@@ -3,9 +3,9 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/finance/internal/finance/service"
-	"platform/pkg/decimals"
-	"platform/pkg/jsonx"
+	"strata/app/finance/internal/finance/service"
+	"strata/pkg/decimals"
+	"strata/pkg/jsonx"
 )
 
 // expenseItemReq 是报销明细请求体。 | expenseItemReq is the reimbursement details request body.

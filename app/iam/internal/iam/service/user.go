@@ -7,9 +7,9 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/app/iam/internal/iam/repo"
-	"platform/pkg/errcode"
+	"strata/app/iam/internal/iam/model"
+	"strata/app/iam/internal/iam/repo"
+	"strata/pkg/errcode"
 )
 
 // ListUsersInput 是用户分页查询入参。 | ListUsersInput is the input parameter for user pagination query.
@@ -39,7 +39,7 @@ func (s *Service) ListUsers(ctx context.Context, in ListUsersInput) (*UserPage, 
 		if in.IncludeSub {
 			ids, err := s.tree.SubtreeIDs(ctx, in.OrgID)
 			if err != nil {
-				return nil, errcode.Newf(errcode.CodeInternal, "查询组织子树失败: %v", err)
+				return nil, errcode.Newf(errcode.CodeInternal, "failed to query organization subtree: %v", err)
 			}
 			orgIDs = ids
 		} else {
@@ -55,7 +55,7 @@ func (s *Service) ListUsers(ctx context.Context, in ListUsersInput) (*UserPage, 
 		Limit:    size,
 	})
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询用户失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query user: %v", err)
 	}
 	items := make([]UserView, 0, len(users))
 	for i := range users {
@@ -81,15 +81,15 @@ type CreateUserInput struct {
 // CreateUser 创建用户，同时写主组织关系与角色。 | CreateUser creates a user, while also writing the main organizational relationships and roles.
 func (s *Service) CreateUser(ctx context.Context, in CreateUserInput) (*model.User, error) {
 	if strings.TrimSpace(in.Username) == "" || len(in.Password) < 8 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "用户名不能为空且密码长度不少于 8 位")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "username is required and password must be at least 8 characters")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "密码加密失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to encrypt password: %v", err)
 	}
 	if in.OrgID > 0 {
 		if _, err := s.repo.GetOrg(ctx, nil, in.TenantID, in.OrgID); err != nil {
-			return nil, errcode.New(errcode.CodeNotFound, "主组织不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "primary organization does not exist")
 		}
 	}
 	user := &model.User{
@@ -111,13 +111,13 @@ func (s *Service) CreateUser(ctx context.Context, in CreateUserInput) (*model.Us
 	}
 	if err := s.repo.CreateUser(ctx, nil, user); err != nil {
 		if errors.Is(err, repo.ErrDuplicate) {
-			return nil, errcode.New(errcode.CodeConflict, "用户名已存在")
+			return nil, errcode.New(errcode.CodeConflict, "username already exists")
 		}
-		return nil, errcode.Newf(errcode.CodeInternal, "创建用户失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to create user: %v", err)
 	}
 	if len(in.RoleIDs) > 0 {
 		if err := s.repo.ReplaceUserRoles(ctx, nil, in.TenantID, user.ID, in.RoleIDs, in.OrgID); err != nil {
-			return nil, errcode.Newf(errcode.CodeInternal, "分配角色失败: %v", err)
+			return nil, errcode.Newf(errcode.CodeInternal, "failed to assign roles: %v", err)
 		}
 	}
 	return user, nil
@@ -126,13 +126,13 @@ func (s *Service) CreateUser(ctx context.Context, in CreateUserInput) (*model.Us
 // SetUserStatus 启用或停用用户，停用时递增令牌版本使其现有令牌失效。 | SetUserStatus enables or deactivates users; when disabled, increments token versions to invalidate existing tokens.
 func (s *Service) SetUserStatus(ctx context.Context, tenantID, userID int64, status int8) error {
 	if status != 0 && status != 1 {
-		return errcode.New(errcode.CodeInvalidArgument, "状态值只能为 0 或 1")
+		return errcode.New(errcode.CodeInvalidArgument, "status value can only be 0 or 1")
 	}
 	if err := s.repo.UpdateUserStatus(ctx, nil, tenantID, userID, status); err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return errcode.New(errcode.CodeNotFound, "用户不存在")
+			return errcode.New(errcode.CodeNotFound, "user does not exist")
 		}
-		return errcode.Newf(errcode.CodeInternal, "更新用户状态失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to update user status: %v", err)
 	}
 	return nil
 }
@@ -140,13 +140,13 @@ func (s *Service) SetUserStatus(ctx context.Context, tenantID, userID int64, sta
 // AssignRoles 覆盖式给用户分配角色（带 org_id 维度）。 | AssignRoles assigns roles to users in an overriding manner (with org_id dimension).
 func (s *Service) AssignRoles(ctx context.Context, tenantID, userID int64, roleIDs []int64, orgID int64) error {
 	if _, err := s.repo.GetUserByID(ctx, nil, tenantID, userID); err != nil {
-		return errcode.New(errcode.CodeNotFound, "用户不存在")
+		return errcode.New(errcode.CodeNotFound, "user does not exist")
 	}
 	if err := s.repo.ReplaceUserRoles(ctx, nil, tenantID, userID, roleIDs, orgID); err != nil {
-		return errcode.Newf(errcode.CodeInternal, "分配角色失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to assign roles: %v", err)
 	}
 	if _, err := s.repo.IncrementTokenVersion(ctx, nil, tenantID, userID); err != nil && !errors.Is(err, repo.ErrNotFound) {
-		return errcode.Newf(errcode.CodeInternal, "刷新用户令牌版本失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to refresh user token version: %v", err)
 	}
 	return nil
 }
@@ -155,7 +155,7 @@ func (s *Service) AssignRoles(ctx context.Context, tenantID, userID int64, roleI
 func (s *Service) UserRoles(ctx context.Context, tenantID, userID int64) ([]model.UserRole, error) {
 	items, err := s.repo.ListUserRoles(ctx, nil, tenantID, userID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询用户角色失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query user roles: %v", err)
 	}
 	return items, nil
 }

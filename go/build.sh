@@ -9,7 +9,7 @@
 # 用法： | Usage:
 #   bash go/build.sh              # 编译全部服务 | bash go/build.sh # compile all services
 #   bash go/build.sh iam oa       # 只编译指定服务 | bash go/build.sh iam oa # Only compiles specified services
-#   GOARCH=amd64 bash go/build.sh # 为 Intel 平台编译 | GOARCH=amd64 bash go/build.sh # Compiled for Intel platforms
+#   GOARCH=amd64 bash go/build.sh # 为 Intel 平台编译 | GOARCH=amd64 bash go/build.sh # Compiled for Intel stratas
 set -uo pipefail
 
 GO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

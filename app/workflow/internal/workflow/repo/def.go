@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/dbx"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/dbx"
 )
 
 const defColumns = `id, tenant_id, proc_key, name, version, form_code, owner_system, status, remark, create_time, update_time`

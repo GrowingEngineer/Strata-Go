@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/notify/internal/notify/model"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
-	"platform/pkg/mqx"
+	"strata/app/notify/internal/notify/model"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
+	"strata/pkg/mqx"
 )
 
 // TemplateTaskCreated 是待办站内消息模板编码。 | TemplateTaskCreated is the template code for pending in-site messages.
@@ -58,7 +58,7 @@ func (h *TaskCreatedConsumer) Handle(ctx context.Context, msg *mqx.Message) erro
 		eventID = strings.TrimSpace(string(msg.Key))
 	}
 	if eventID == "" {
-		return errcode.New(errcode.CodeInvalidArgument, "事件缺少 event_id，无法保证幂等")
+		return errcode.New(errcode.CodeInvalidArgument, "event is missing event_id; idempotency cannot be guaranteed")
 	}
 	var evt TaskCreatedEvent
 	if err := json.Unmarshal(msg.Value, &evt); err != nil {
@@ -86,7 +86,7 @@ func (h *TaskCreatedConsumer) Handle(ctx context.Context, msg *mqx.Message) erro
 func (s *Service) CreateTaskCreatedNotification(ctx context.Context, evt TaskCreatedEvent, eventID string) (*model.Message, error) {
 	receiver := evt.AssigneeID
 	if receiver <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "待办事件缺少 assigneeId，无法投递")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "to-do event is missing assigneeId and cannot be delivered")
 	}
 	nodeName := strings.TrimSpace(evt.NodeName)
 	if nodeName == "" {
@@ -115,7 +115,7 @@ func (s *Service) CreateTaskCreatedNotification(ctx context.Context, evt TaskCre
 	now := s.now()
 	id, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "生成消息主键失败：%v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to generate message primary key: %v", err)
 	}
 	sendTime := now
 	msg := &model.Message{

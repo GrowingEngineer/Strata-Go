@@ -7,9 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/file/internal/file/repo"
-	"platform/app/file/internal/file/service"
-	"platform/pkg/errcode"
+	"strata/app/file/internal/file/repo"
+	"strata/app/file/internal/file/service"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // upload 处理 POST /api/v1/file/files：multipart 上传，支持单文件与多文件。 | upload handles POST /api/v1/file/files: multipart upload, supporting single and multiple files.
@@ -21,7 +22,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
-		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "解析 multipart 请求失败: "+err.Error()))
+		writeErr(w, errcode.Newf(errcode.CodeInvalidArgument, "failed to parse multipart request: %v", err.Error()))
 		return
 	}
 	if r.MultipartForm != nil {
@@ -33,7 +34,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 		fileHeaders = r.MultipartForm.File["file"]
 	}
 	if len(fileHeaders) == 0 {
-		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "未收到文件字段，请使用 files 或 file"))
+		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "no file field received; use files or file"))
 		return
 	}
 	bizType := strings.TrimSpace(r.FormValue("biz_type"))
@@ -49,7 +50,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	for _, fh := range fileHeaders {
 		f, err := fh.Open()
 		if err != nil {
-			writeErr(w, errcode.New(errcode.CodeInvalidArgument, "读取上传文件失败: "+fh.Filename))
+			writeErr(w, errcode.Newf(errcode.CodeInvalidArgument, "failed to read uploaded file: %v", fh.Filename))
 			return
 		}
 		opened = append(opened, f)
@@ -108,7 +109,7 @@ func (h *Handler) listPending(w http.ResponseWriter, r *http.Request) {
 	writeOK(w, map[string]any{
 		"items": list,
 		"count": len(list),
-		"note":  "超过阈值的未完成直传记录由后台回收任务删除对象并标记为已回收（upload_status=2、deleted=1）",
+		"note":  i18n.T(i18n.FromRequest(r), "Incomplete direct-upload records exceeding the threshold are cleaned up by the background recycle task, which deletes objects and marks them recycled (upload_status=2, deleted=1)"),
 	})
 }
 

@@ -3,9 +3,9 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/finance/internal/finance/service"
-	"platform/pkg/decimals"
-	"platform/pkg/jsonx"
+	"strata/app/finance/internal/finance/service"
+	"strata/pkg/decimals"
+	"strata/pkg/jsonx"
 )
 
 // verifyInvoiceReq 是发票验真请求体，verify_status 取 PASSED/FAILED，缺省 PASSED。 | verifyInvoiceReq is the invoice verification request body, verify_status takes PASSED/FAILED, default PASSED.

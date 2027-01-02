@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"platform/pkg/decimals"
+	"strata/pkg/decimals"
 )
 
 // 指标所属业务域。 | Metric business domain.
@@ -116,7 +116,7 @@ func (in *MetricInput) Validate() error {
 	in.Domain = strings.ToUpper(strings.TrimSpace(in.Domain))
 	in.AggType = strings.ToUpper(strings.TrimSpace(in.AggType))
 	if in.MetricCode == "" {
-		return fmt.Errorf("metric_code 不能为空")
+		return fmt.Errorf("metric_code cannot be empty")
 	}
 	if !IsSafeCode(in.MetricCode) {
 		return fmt.Errorf("metric_code 只允许字母、数字、下划线与点: %s", in.MetricCode)

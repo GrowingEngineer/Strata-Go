@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/app/iam/internal/iam/orgtree"
-	"platform/app/iam/internal/iam/repo"
-	"platform/pkg/errcode"
+	"strata/app/iam/internal/iam/model"
+	"strata/app/iam/internal/iam/orgtree"
+	"strata/app/iam/internal/iam/repo"
+	"strata/pkg/errcode"
 )
 
 // CreateOrgInput 是创建组织入参。 | CreateOrgInput is the parameter for creating the organization.
@@ -40,7 +40,7 @@ type UpdateOrgInput struct {
 func (s *Service) OrgTree(ctx context.Context, tenantID int64) ([]*model.Node, error) {
 	nodes, err := s.tree.Build(ctx, tenantID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询组织树失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query organization tree: %v", err)
 	}
 	return nodes, nil
 }
@@ -48,7 +48,7 @@ func (s *Service) OrgTree(ctx context.Context, tenantID int64) ([]*model.Node, e
 // CreateOrg 创建组织，同步维护闭包与路径。 | CreateOrg creates an organization and synchronously maintains closures and paths.
 func (s *Service) CreateOrg(ctx context.Context, in CreateOrgInput) (*model.Org, error) {
 	if in.Code == "" || in.Name == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "组织编码与名称不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "organization code and name cannot be empty")
 	}
 	org, err := s.tree.Create(ctx, orgtree.CreateInput{
 		TenantID:     in.TenantID,
@@ -121,7 +121,7 @@ func (s *Service) OrgDescendants(ctx context.Context, tenantID, orgID int64) ([]
 	}
 	items, err := s.tree.Descendants(ctx, tenantID, orgID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询组织子树失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query organization subtree: %v", err)
 	}
 	return items, nil
 }
@@ -140,16 +140,16 @@ func (s *Service) translateOrgErr(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, repo.ErrNotFound), errors.Is(err, orgtree.ErrOrgNotFound), errors.Is(err, orgtree.ErrParentNotFound):
-		return errcode.New(errcode.CodeNotFound, "组织不存在")
+		return errcode.New(errcode.CodeNotFound, "organization does not exist")
 	case errors.Is(err, repo.ErrDuplicate):
-		return errcode.New(errcode.CodeConflict, "组织编码已存在")
+		return errcode.New(errcode.CodeConflict, "organization code already exists")
 	case errors.Is(err, orgtree.ErrHasChildren):
-		return errcode.New(errcode.CodeFailedPrecondition, "存在下级组织，不能删除")
+		return errcode.New(errcode.CodeFailedPrecondition, "cannot delete an organization that has child organizations")
 	case errors.Is(err, orgtree.ErrMoveIntoSubtree):
-		return errcode.New(errcode.CodeInvalidArgument, "不能移动到自身或自身的下级组织")
+		return errcode.New(errcode.CodeInvalidArgument, "cannot move an organization to itself or one of its descendants")
 	case errors.Is(err, orgtree.ErrRootOrgImmutable), errors.Is(err, orgtree.ErrInvalidParent):
-		return errcode.New(errcode.CodeInvalidArgument, "根组织不允许移动或删除")
+		return errcode.New(errcode.CodeInvalidArgument, "root organization cannot be moved or deleted")
 	default:
-		return errcode.Newf(errcode.CodeInternal, "组织操作失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "organization operation failed: %v", err)
 	}
 }

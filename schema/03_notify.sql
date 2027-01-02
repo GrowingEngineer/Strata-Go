@@ -1,12 +1,12 @@
 -- ============================================================
--- 通知中心（platform_notify）业务表增量 DDL | Notify the Center (platform_notify) business table incremental DDL
+-- 通知中心（strata_notify）业务表增量 DDL | Notify the Center (strata_notify) business table incremental DDL
 -- 内容与 deploy/mysql/init/03_notify.sql 保持一致 | Content consistent with deploy/mysql/init/03_notify.sql
 -- 幂等：全部使用 CREATE TABLE IF NOT EXISTS，可重复执行 | Idempotency: Always use CREATE TABLE IF NOT EXISTS, can be executed repeatedly
 -- 口径：bigint unsigned 雪花主键 + tenant_id + create_time datetime(3)， | Aperture: bigint unsigned snowflake primary key + tenant_id + create_time datetime(3),
 --       utf8mb4 / utf8mb4_0900_ai_ci，与 P0 既有 DDL 风格一致 | utf8mb4 / utf8mb4_0900_ai_ci, consistent with P0's existing DDL style
 -- ============================================================
 
-USE platform_notify;
+USE strata_notify;
 
 -- 通知模板：同一租户下 template_code + channel 唯一。 | Notification template: template_code + channel unique under the same tenant.
 CREATE TABLE IF NOT EXISTS `notify_template` (

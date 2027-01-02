@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"platform/pkg/dbx"
+	"strata/pkg/dbx"
 )
 
 // TestParsePage 校验分页参数默认值与上限。 | TestParsePage verifies the default and upper limits of the paging parameter.

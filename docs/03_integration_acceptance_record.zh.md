@@ -21,7 +21,7 @@ AIGC:
 
 | 项 | 值 |
 | --- | --- |
-| 代码版本 | `platform` module，Go 1.26.5 |
+| 代码版本 | `strata` module，Go 1.26.5 |
 | 入口 | gateway `http://127.0.0.1:8080` |
 | 账号 | `admin/Admin@2026`（super_admin，tenant 1 / org 1） |
 | 数据库 | MySQL 9 库 66 表；ClickHouse `bi` 库 4 表 |
@@ -76,7 +76,7 @@ AIGC:
 | 32 | BI 看板渲染 | GET | `/api/v1/bi/dashboards/{id}/render` | 200 | `BI_MAIN` 四块：合同 1070000 / 报销 3620 / 收入 1198000 / 付款 1200 |
 | 33 | gateway 路由表 | GET | `/gateway/routes` | 200 | 10 条前缀映射 |
 | 34 | 文件上传 | POST | `/api/v1/file/files` | 200 | id `262094804261801984`，存 `2026/12/25/<id>-e2e_upload.txt` |
-| 35 | 文件元数据+预签名 | GET | `/api/v1/file/files/{id}` | 200 | 预签名 URL 指向 MinIO `platform-file` |
+| 35 | 文件元数据+预签名 | GET | `/api/v1/file/files/{id}` | 200 | 预签名 URL 指向 MinIO `strata-file` |
 | 36 | 文件下载 | GET | `/api/v1/file/files/{id}/download` | 200 | 下载内容 SHA256 与上传一致 ✅ |
 | 37 | 文件列表 | GET | `/api/v1/file/files?page=1&page_size=2` | 200 | total=9 |
 
@@ -136,20 +136,20 @@ AIGC:
 
 ## 7. 遗留项
 
-> 状态更新：2026-12-26 已完成第 1、2、3、4、10 项。第 1 项修复后审批回写实测 **1.45 秒**（原 25-50 秒），`platform_wf.sys_outbox` 17 条全部 `SENT`。
+> 状态更新：2026-12-26 已完成第 1、2、3、4、10 项。第 1 项修复后审批回写实测 **1.45 秒**（原 25-50 秒），`strata_wf.sys_outbox` 17 条全部 `SENT`。
 > 第 5、6、7、8、9、11 仍为待办，其中第 9 项（etcd 零接入）需在「摘除」与「迁入动态参数」之间二选一后再动。
 
 | # | 遗留项 | 状态 | 影响 | 建议 |
 | --- | --- | --- | --- | --- |
-| 1 | Kafka 双 listener 配置已改但容器未重启 | ✅ 已解决（2026-12-26） | 原：宿主机 outbox 投递 `lookup kafka: no such host`，审批回写靠 60s 轮询（25-50s）；现：`platform_wf.sys_outbox` 17 条全部 `SENT`，outboxd 日志 `no such host` 计数为 0 | 已重启容器，`KAFKA_LISTENERS=INTERNAL://:9092,CONTROLLER://:9093,HOST://:9094` 生效，宿主机 9092 可达 |
-| 2 | 容器数据卷仍挂旧路径 `/Users/chenghong/workSpace/platform-data` | ✅ 已解决（2026-12-26） | 原：两套目录并存，重启即换库；现：容器挂载 `/Users/chenghong/GolandProjects/platform/platform-data/*`，9 库 65 表校验通过 | 迁移前已做 `mysqldump` 全库逻辑备份（65 表/48 INSERT，`temp/backup-20261226-1031/full_backup.sql`）；12-15 旧快照留存于 `/Users/chenghong/GolandProjects/platform-data-snapshot-20261215` |
+| 1 | Kafka 双 listener 配置已改但容器未重启 | ✅ 已解决（2026-12-26） | 原：宿主机 outbox 投递 `lookup kafka: no such host`，审批回写靠 60s 轮询（25-50s）；现：`strata_wf.sys_outbox` 17 条全部 `SENT`，outboxd 日志 `no such host` 计数为 0 | 已重启容器，`KAFKA_LISTENERS=INTERNAL://:9092,CONTROLLER://:9093,HOST://:9094` 生效，宿主机 9092 可达 |
+| 2 | 容器数据卷仍挂旧路径 `/Users/chenghong/workSpace/strata-data` | ✅ 已解决（2026-12-26） | 原：两套目录并存，重启即换库；现：容器挂载 `/Users/chenghong/GolandProjects/strata/strata-data/*`，9 库 65 表校验通过 | 迁移前已做 `mysqldump` 全库逻辑备份（65 表/48 INSERT，`temp/backup-20261226-1031/full_backup.sql`）；12-15 旧快照留存于 `/Users/chenghong/GolandProjects/strata-data-snapshot-20261215` |
 | 3 | Tempo 3200 端口不可达 | ✅ 已解决（2026-12-26） | 现 `127.0.0.1:3200` 可达，`/status` 返回 tempo 2.5.0；`OTEL_ENABLED=false` 仍关闭采集，需要时置 true 即可 | compose 已补 `127.0.0.1:3200:3200` 映射并重建容器；`scripts/health.sh` 的 TCP 探测现通过 |
 | 4 | operation 服务端口变量名沿用 `FINANCE_HTTP_PORT` | ✅ 已解决（2026-12-26） | 现读取优先级 `OPERATION_HTTP_PORT` → `FINANCE_HTTP_PORT` → `HTTP_PORT` → 默认 8087，手工单启不再抢 8084 | `app/operation/cmd/main.go:49` 与 `scripts/start-all.sh` 已统一；旧变量名保留兼容 |
 | 5 | `deploy/.env` 含 6 个 dev 明文密钥（`JWT_SECRET`、MySQL/MinIO 口令等） | ⬜ 未解决 | 不可直接用于生产 | 生产改用密钥管理注入并轮换；当前 dev 环境按原决策保持可用 |
 | 6 | 联调脚本 `temp/chain_e2e_v4.sh` 依赖样例数据、单账号会话 | ⬜ 保留 | 数据变化后需改参数 | 作为验收留痕保留，未纳入 `scripts/` |
 | 7 | notify 外部通道（EMAIL/SMS/WEBHOOK）未接入 | ⬜ 未解决 | 仅站内信实际送达；外部通道落 `notify_send_log` 占位，`send_status` 为待发 | 接入供应商后由发送任务消费待发消息并回写状态，代码位置 `app/notify/internal/notify/service/message.go:102` |
 | 8 | file 24 小时直传未完成回收未落地 | ⬜ 未解决 | 超期未完成直传对象不会被自动清理，占用 MinIO 空间 | `app/file/internal/file/service/file.go:261`、`repo.go:158` 已有查询能力，缺定时任务 |
-| 9 | etcd 容器已部署但代码零接入 | ⬜ 未解决 | 容器空跑（`platform-etcd` healthy，但无任何 key）；`ETCD_HOSTS` 仅 compose 第 27 行定义，无 Go 代码读取，`go.mod` 无 etcd 依赖 | 二选一：摘除 etcd 与服务依赖，或将动态参数迁入 etcd；`.env` 仍需保留引导参数与密钥 |
+| 9 | etcd 容器已部署但代码零接入 | ⬜ 未解决 | 容器空跑（`strata-etcd` healthy，但无任何 key）；`ETCD_HOSTS` 仅 compose 第 27 行定义，无 Go 代码读取，`go.mod` 无 etcd 依赖 | 二选一：摘除 etcd 与服务依赖，或将动态参数迁入 etcd；`.env` 仍需保留引导参数与密钥 |
 | 10 | 架构文档技术栈口径与实现不符 | ✅ 已解决（2026-12-26） | 原：文档写 go-zero / ent / Casbin / franz-go / asynq / gRPC / etcd，实测均未使用 | `system_architecture_design.zh.md` 已升级 v1.2，第 10 章按实测重写并区分「实际实现 / 已生成未启用 / 规划未落地」 |
 | 11 | `web/node_modules` 仍在 Git 仓库 | ⬜ 未解决 | 12073 个文件约 158MB，克隆体积偏大 | 确认后 `git rm -r --cached web/node_modules` 并提交；`.gitignore` 规则已就位 |
 *（内容由AI生成，仅供参考）*

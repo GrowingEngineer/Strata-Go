@@ -1,4 +1,4 @@
-// Package repo 是 IAM 的仓储层，直接基于 database/sql 访问 platform_iam 库的 11 张业务表。 | The Package repo is the storage layer of IAM, directly accessing the 11 business tables of the platform_iam database based on database/sql.
+// Package repo 是 IAM 的仓储层，直接基于 database/sql 访问 strata_iam 库的 11 张业务表。 | The Package repo is the storage layer of IAM, directly accessing the 11 business tables of the strata_iam database based on database/sql.
 // 所有 SQL 均为参数化查询；需要参与事务的方法接受 dbx.Querier，便于与 *sql.Tx 组合。 | All SQL queries are parameterized; methods that need to participate in transactions accept dbx.Querier, making it convenient to work with *sql.Tx.
 package repo
 
@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
 )
 
 // 仓储层统一错误。 | Unified error at the storage level.

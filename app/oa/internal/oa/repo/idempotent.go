@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
-	"platform/pkg/mqx"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
+	"strata/pkg/mqx"
 )
 
 // consumeBizType 是 OA 事件消费写入 sys_idempotent 的 biz_type，与 notify 区分。 | consumeBizType is the biz_type used for writing OA event consumption into sys_idempotent, distinguished from notify.

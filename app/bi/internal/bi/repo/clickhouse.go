@@ -10,8 +10,8 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2"
 
-	"platform/app/bi/internal/bi/model"
-	"platform/pkg/decimals"
+	"strata/app/bi/internal/bi/model"
+	"strata/pkg/decimals"
 )
 
 // DefaultClickHouseDSN 是本地开发默认的 ClickHouse 连接串（库 bi，用户 default 无密码）。 | DefaultClickHouseDSN is the default ClickHouse connection string for local development (database bi, user default with no password).

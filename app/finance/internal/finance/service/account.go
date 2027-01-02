@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // AccountNode 是科目树的节点。 | AccountNode is a node in the account tree.
@@ -97,23 +97,23 @@ func (s *Service) CreateAccount(ctx context.Context, id *Identity, in CreateAcco
 	code := strings.TrimSpace(in.Code)
 	name := strings.TrimSpace(in.Name)
 	if code == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "科目编码不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "subject code cannot be empty")
 	}
 	if name == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "科目名称不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "subject name cannot be empty")
 	}
 	direction := strings.ToUpper(strings.TrimSpace(in.Direction))
 	if direction == "" {
 		direction = model.DirectionDebit
 	}
 	if direction != model.DirectionDebit && direction != model.DirectionCredit {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "科目方向只能是 DEBIT 或 CREDIT")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "subject direction can only be DEBIT or CREDIT")
 	}
 	level := 1
 	if in.ParentID > 0 {
 		parent, err := s.repo.GetAccount(ctx, id.TenantID, in.ParentID)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInvalidArgument, "上级科目不存在").WithCause(err)
+			return nil, errcode.New(errcode.CodeInvalidArgument, "parent subject does not exist").WithCause(err)
 		}
 		level = parent.Level + 1
 	}
@@ -127,7 +127,7 @@ func (s *Service) CreateAccount(ctx context.Context, id *Identity, in CreateAcco
 	}
 	newID, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "生成科目主键失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to generate subject primary key").WithCause(err)
 	}
 	acc := &model.Account{
 		ID:        newID,
@@ -169,7 +169,7 @@ func (s *Service) UpdateAccount(ctx context.Context, id *Identity, accountID int
 	}
 	if code := strings.TrimSpace(in.Code); code != "" && code != acc.Code {
 		if _, err := s.repo.GetAccountByCode(ctx, id.TenantID, code); err == nil {
-			return nil, errcode.New(errcode.CodeConflict, "科目编码已存在: "+code)
+			return nil, errcode.Newf(errcode.CodeConflict, "subject code already exists: %v", code)
 		}
 		acc.Code = code
 	}
@@ -178,13 +178,13 @@ func (s *Service) UpdateAccount(ctx context.Context, id *Identity, accountID int
 	}
 	if d := strings.ToUpper(strings.TrimSpace(in.Direction)); d != "" {
 		if d != model.DirectionDebit && d != model.DirectionCredit {
-			return nil, errcode.New(errcode.CodeInvalidArgument, "科目方向只能是 DEBIT 或 CREDIT")
+			return nil, errcode.New(errcode.CodeInvalidArgument, "subject direction can only be DEBIT or CREDIT")
 		}
 		acc.Direction = d
 	}
 	if in.Status != nil {
 		if *in.Status != model.AccountEnabled && *in.Status != model.AccountDisabled {
-			return nil, errcode.New(errcode.CodeInvalidArgument, "科目状态只能是 0（停用）或 1（启用）")
+			return nil, errcode.New(errcode.CodeInvalidArgument, "subject status can only be 0 (disabled) or 1 (enabled)")
 		}
 		acc.Status = *in.Status
 	}
@@ -195,7 +195,7 @@ func (s *Service) UpdateAccount(ctx context.Context, id *Identity, accountID int
 		if *in.ParentID > 0 {
 			parent, err := s.repo.GetAccount(ctx, id.TenantID, *in.ParentID)
 			if err != nil {
-				return nil, errcode.New(errcode.CodeInvalidArgument, "上级科目不存在").WithCause(err)
+				return nil, errcode.New(errcode.CodeInvalidArgument, "parent subject does not exist").WithCause(err)
 			}
 			acc.ParentID = parent.ID
 			acc.Level = parent.Level + 1
@@ -225,14 +225,14 @@ func (s *Service) ensureLeafAllowed(ctx context.Context, tenantID int64, acc *mo
 		return err
 	}
 	if children > 0 {
-		return errcode.New(errcode.CodeConflict, "该科目存在下级科目，不能改为叶子科目")
+		return errcode.New(errcode.CodeConflict, "subject has child subjects and cannot be changed to a leaf subject")
 	}
 	referenced, err := s.repo.AccountReferenced(ctx, tenantID, acc.Code)
 	if err != nil {
 		return err
 	}
 	if referenced {
-		return errcode.New(errcode.CodeConflict, "该科目已被凭证引用，不能改为叶子科目")
+		return errcode.New(errcode.CodeConflict, "subject is referenced by vouchers and cannot be changed to a leaf subject")
 	}
 	return nil
 }
@@ -243,18 +243,18 @@ func (s *Service) checkAccountCycle(ctx context.Context, tenantID, id, parentID 
 		return nil
 	}
 	if parentID == id {
-		return errcode.New(errcode.CodeInvalidArgument, "上级科目不能是自己")
+		return errcode.New(errcode.CodeInvalidArgument, "parent subject cannot be itself")
 	}
 	seen := map[int64]struct{}{id: {}}
 	cursor := parentID
 	for cursor > 0 {
 		if _, ok := seen[cursor]; ok {
-			return errcode.New(errcode.CodeInvalidArgument, "科目层级不能形成环")
+			return errcode.New(errcode.CodeInvalidArgument, "subject hierarchy cannot contain cycles")
 		}
 		seen[cursor] = struct{}{}
 		parent, err := s.repo.GetAccount(ctx, tenantID, cursor)
 		if err != nil {
-			return errcode.New(errcode.CodeInvalidArgument, "上级科目不存在").WithCause(err)
+			return errcode.New(errcode.CodeInvalidArgument, "parent subject does not exist").WithCause(err)
 		}
 		cursor = parent.ParentID
 	}

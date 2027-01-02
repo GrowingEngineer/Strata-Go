@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
 )
 
 // voucherColumns 是 fin_voucher 的查询列，顺序与 scanVoucher 保持一致。 | voucherColumns are query columns of fin_voucher, sequence consistent with scanVoucher.
@@ -50,7 +50,7 @@ func (r *Repo) CreateVoucher(ctx context.Context, q dbx.Querier, v *model.Vouche
 		v.ID, v.TenantID, v.OrgID, v.Year, v.Month, v.VoucherNo, v.BizType, nullableString(v.BizID),
 		nullableString(v.Summary), v.TotalDebit, v.TotalCredit, v.Status, v.PostTime)
 	if err != nil {
-		return mapRepoErr(err, "", "凭证号已存在: "+v.VoucherNo)
+		return mapRepoErr(err, "", "Voucher number already exists: "+v.VoucherNo)
 	}
 	for i := range v.Entries {
 		v.Entries[i].VoucherID = v.ID
@@ -110,7 +110,7 @@ func (r *Repo) LockVoucher(ctx context.Context, tx *sql.Tx, tenantID, id int64) 
 		"SELECT "+voucherColumns+" FROM fin_voucher WHERE tenant_id = ? AND id = ? FOR UPDATE", tenantID, id)
 	v, err := scanVoucher(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "凭证不存在", "")
+		return nil, mapRepoErr(err, "voucher does not exist", "")
 	}
 	return &v, nil
 }
@@ -151,7 +151,7 @@ func (r *Repo) GetVoucher(ctx context.Context, tenantID, id int64) (*model.Vouch
 		"SELECT "+voucherColumns+" FROM fin_voucher WHERE tenant_id = ? AND id = ?", tenantID, id)
 	v, err := scanVoucher(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "凭证不存在", "")
+		return nil, mapRepoErr(err, "voucher does not exist", "")
 	}
 	entries, err := r.listEntries(ctx, tenantID, id)
 	if err != nil {
@@ -167,7 +167,7 @@ func (r *Repo) GetVoucherByNo(ctx context.Context, tenantID int64, no string) (*
 		"SELECT "+voucherColumns+" FROM fin_voucher WHERE tenant_id = ? AND voucher_no = ?", tenantID, no)
 	v, err := scanVoucher(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "凭证不存在: "+no, "")
+		return nil, mapRepoErr(err, "Voucher does not exist: "+no, "")
 	}
 	return &v, nil
 }

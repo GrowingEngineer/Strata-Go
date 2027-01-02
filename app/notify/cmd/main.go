@@ -14,15 +14,15 @@ import (
 	"syscall"
 	"time"
 
-	"platform/app/notify/internal/notify"
-	"platform/app/notify/internal/notify/channel"
-	"platform/app/notify/internal/notify/httpapi"
-	"platform/app/notify/internal/notify/repo"
-	"platform/app/notify/internal/notify/service"
-	"platform/pkg/config"
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
-	"platform/pkg/otelx"
+	"strata/app/notify/internal/notify"
+	"strata/app/notify/internal/notify/channel"
+	"strata/app/notify/internal/notify/httpapi"
+	"strata/app/notify/internal/notify/repo"
+	"strata/app/notify/internal/notify/service"
+	"strata/pkg/config"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
+	"strata/pkg/otelx"
 
 	_ "github.com/go-sql-driver/mysql"
 )
@@ -72,7 +72,7 @@ func run() error {
 		}
 	}()
 
-	// 1) 数据库连接：DSN 由 DB_DSN 提供，指向 platform_notify 库。 | 1) Database connection: DSN provided by DB_DSN, points to the platform_notify database.
+	// 1) 数据库连接：DSN 由 DB_DSN 提供，指向 strata_notify 库。 | 1) Database connection: DSN provided by DB_DSN, points to the strata_notify database.
 	if cfg.DB.DSN == "" {
 		return errors.New("notify: 缺少数据库连接串 DB_DSN")
 	}
@@ -220,12 +220,12 @@ func run() error {
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		_, _ = fmt.Fprintf(w, "# HELP platform_http_requests_total 累计接收请求数\n")
-		_, _ = fmt.Fprintf(w, "# TYPE platform_http_requests_total counter\n")
-		_, _ = fmt.Fprintf(w, "platform_http_requests_total{service=%q} %d\n", notify.Name, requests.Load())
-		_, _ = fmt.Fprintf(w, "# HELP platform_uptime_seconds 进程运行时长（秒）\n")
-		_, _ = fmt.Fprintf(w, "# TYPE platform_uptime_seconds gauge\n")
-		_, _ = fmt.Fprintf(w, "platform_uptime_seconds{service=%q} %d\n", notify.Name, int64(time.Since(startedAt).Seconds()))
+		_, _ = fmt.Fprintf(w, "# HELP strata_http_requests_total 累计接收请求数\n")
+		_, _ = fmt.Fprintf(w, "# TYPE strata_http_requests_total counter\n")
+		_, _ = fmt.Fprintf(w, "strata_http_requests_total{service=%q} %d\n", notify.Name, requests.Load())
+		_, _ = fmt.Fprintf(w, "# HELP strata_uptime_seconds 进程运行时长（秒）\n")
+		_, _ = fmt.Fprintf(w, "# TYPE strata_uptime_seconds gauge\n")
+		_, _ = fmt.Fprintf(w, "strata_uptime_seconds{service=%q} %d\n", notify.Name, int64(time.Since(startedAt).Seconds()))
 	})
 
 	srv := &http.Server{

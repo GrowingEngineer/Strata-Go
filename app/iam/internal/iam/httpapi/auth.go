@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/iam/internal/iam/service"
+	"strata/app/iam/internal/iam/service"
 )
 
 type loginRequest struct {

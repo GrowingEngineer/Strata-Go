@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/workflow/internal/workflow/service"
+	"strata/app/workflow/internal/workflow/service"
 )
 
 // createDef 创建流程定义。 | createDef Create process definition.

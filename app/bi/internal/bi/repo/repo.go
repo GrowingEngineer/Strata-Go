@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/bi/internal/bi/model"
-	"platform/pkg/dbx"
+	"strata/app/bi/internal/bi/model"
+	"strata/pkg/dbx"
 )
 
 // ErrNotFound 表示记录不存在。 | ErrNotFound indicates that a record does not exist.

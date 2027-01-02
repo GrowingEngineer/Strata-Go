@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
 )
 
 // consumeBizType 是 operation 服务消费事件时写入幂等表的业务类型标识。 | consumeBizType Business type identifier written into the idempotent table when the operation service consumes events.
@@ -39,7 +39,7 @@ func (i *Idempotent) Exist(ctx context.Context, key string) (bool, error) {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
 		}
-		return false, errcode.New(errcode.CodeInternal, "查询幂等记录失败").WithCause(err)
+		return false, errcode.New(errcode.CodeInternal, "failed to query idempotency records").WithCause(err)
 	}
 	return true, nil
 }
@@ -51,7 +51,7 @@ func (i *Idempotent) Mark(ctx context.Context, key string) error {
 	}
 	const query = "INSERT IGNORE INTO sys_idempotent (id, idem_key, biz_type, create_time) VALUES (?,?,?,NOW(3))"
 	if _, err := i.db.ExecContext(ctx, query, mustID(), key, consumeBizType); err != nil {
-		return errcode.New(errcode.CodeInternal, "写入幂等记录失败").WithCause(err)
+		return errcode.New(errcode.CodeInternal, "failed to write idempotency record").WithCause(err)
 	}
 	return nil
 }

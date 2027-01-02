@@ -3,9 +3,9 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/finance/internal/finance/service"
-	"platform/pkg/decimals"
-	"platform/pkg/jsonx"
+	"strata/app/finance/internal/finance/service"
+	"strata/pkg/decimals"
+	"strata/pkg/jsonx"
 )
 
 // budgetReq 是新建/调整预算的请求体。创建时 total_amount 必填，调整时可选。 | budgetReq is the request body for creating/adjusting budgets. Total_amount is required when creating, optional when adjusting.

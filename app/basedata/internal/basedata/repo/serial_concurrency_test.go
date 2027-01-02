@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"platform/app/basedata/internal/basedata/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
+	"strata/app/basedata/internal/basedata/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
 )
 
-// defaultTestDSN 是平台开发环境的 platform_base 连接串，可用 BASEDATA_TEST_DSN 覆盖。 | defaultTestDSN is the platform_base connection string for the platform development environment and can be overridden by BASEDATA_TEST_DSN.
-const defaultTestDSN = "platform:Platform@2026@tcp(127.0.0.1:3306)/platform_base?charset=utf8mb4&parseTime=true&loc=Local"
+// defaultTestDSN 是平台开发环境的 strata_base 连接串，可用 BASEDATA_TEST_DSN 覆盖。 | defaultTestDSN is the strata_base connection string for the strata development environment and can be overridden by BASEDATA_TEST_DSN.
+const defaultTestDSN = "strata:Strata@2026@tcp(127.0.0.1:3306)/strata_base?charset=utf8mb4&parseTime=true&loc=Local"
 
 // testTenantID 使用独立的测试租户，避免与演示数据混淆。 | testTenantID uses a separate test tenant to avoid confusion with demo data.
 const testTenantID int64 = 990001

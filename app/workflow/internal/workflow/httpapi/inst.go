@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/workflow/internal/workflow/service"
+	"strata/app/workflow/internal/workflow/service"
 )
 
 // startInstance 发起流程实例。 | startInstance initiates the process instance.

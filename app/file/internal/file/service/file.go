@@ -13,12 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/file/internal/file/model"
-	"platform/app/file/internal/file/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/file/internal/file/model"
+	"strata/app/file/internal/file/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
+	"strata/pkg/idgen"
 )
 
 // UploadInput 是单个上传文件的入参。 | UploadInput is the input parameter for uploading a single file.
@@ -67,20 +68,20 @@ type PresignResult struct {
 // Upload 批量上传文件：逐个做文件名清洗、类型校验、大小校验、sha256 去重与对象落盘。 | Upload batch uploads files: individually perform filename cleaning, type check, size check, sha256 deduplication, and object storage.
 func (s *Service) Upload(ctx context.Context, claims *authx.Claims, inputs []*UploadInput) ([]*UploadResult, error) {
 	if claims == nil || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少有效租户上下文")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing valid tenant context")
 	}
 	if len(inputs) == 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "未收到任何文件")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "no files received")
 	}
 	results := make([]*UploadResult, 0, len(inputs))
 	for idx, in := range inputs {
 		if in == nil || in.Reader == nil {
-			return nil, errcode.Newf(errcode.CodeInvalidArgument, "第 %d 个文件缺少内容", idx+1)
+			return nil, errcode.Newf(errcode.CodeInvalidArgument, "file %d is missing content", idx+1)
 		}
 		res, err := s.uploadOne(ctx, claims, in)
 		if err != nil {
 			if e, ok := err.(*errcode.Error); ok {
-				return nil, errcode.Newf(e.Code(), "第 %d 个文件(%s): %s", idx+1, in.FileName, e.Message())
+				return nil, errcode.Newf(e.Code(), "file %d (%s): %s", idx+1, in.FileName, errcode.Localize(e, i18n.FromContext(ctx)))
 			}
 			return nil, err
 		}
@@ -100,12 +101,12 @@ func (s *Service) uploadOne(ctx context.Context, claims *authx.Claims, in *Uploa
 		return nil, err
 	}
 	if in.Size > MaxFileSize {
-		return nil, errcode.Newf(errcode.CodeResourceExhausted, "文件 %s 超过单文件上限 100MB", safeName)
+		return nil, errcode.Newf(errcode.CodeResourceExhausted, "file %s exceeds the 100MB single-file limit", safeName)
 	}
 
-	tmp, err := os.CreateTemp("", "platform-upload-*")
+	tmp, err := os.CreateTemp("", "strata-upload-*")
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "创建临时文件失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to create temporary file").WithCause(err)
 	}
 	tmpPath := tmp.Name()
 	defer func() {
@@ -117,13 +118,13 @@ func (s *Service) uploadOne(ctx context.Context, claims *authx.Claims, in *Uploa
 	md5h := md5.New()
 	size, err := io.Copy(io.MultiWriter(tmp, sha, md5h), io.LimitReader(in.Reader, MaxFileSize+1))
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "读取上传内容失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to read upload content").WithCause(err)
 	}
 	if size == 0 {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "文件 %s 内容为空", safeName)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "file %s is empty", safeName)
 	}
 	if size > MaxFileSize {
-		return nil, errcode.Newf(errcode.CodeResourceExhausted, "文件 %s 超过单文件上限 100MB", safeName)
+		return nil, errcode.Newf(errcode.CodeResourceExhausted, "file %s exceeds the 100MB single-file limit", safeName)
 	}
 	sum := hex.EncodeToString(sha.Sum(nil))
 	sumMD5 := hex.EncodeToString(md5h.Sum(nil))
@@ -134,20 +135,20 @@ func (s *Service) uploadOne(ctx context.Context, claims *authx.Claims, in *Uploa
 		return &UploadResult{File: existing, Dedup: true}, nil
 	}
 	if findErr != nil && !errors.Is(findErr, repo.ErrNotFound) {
-		return nil, errcode.New(errcode.CodeInternal, "去重查询失败").WithCause(findErr)
+		return nil, errcode.New(errcode.CodeInternal, "failed to query deduplication records").WithCause(findErr)
 	}
 
 	fileID, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "生成文件 ID 失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to generate file ID").WithCause(err)
 	}
 	objectKey := s.objectKey(fileID, safeName)
 
 	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "定位临时文件失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to locate temporary file").WithCause(err)
 	}
 	if err := s.store.PutObject(ctx, s.bucket, objectKey, tmp, size, contentType); err != nil {
-		return nil, errcode.New(errcode.CodeUnavailable, "写入对象存储失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeUnavailable, "failed to write to object storage").WithCause(err)
 	}
 
 	f := &model.File{
@@ -166,7 +167,7 @@ func (s *Service) uploadOne(ctx context.Context, claims *authx.Claims, in *Uploa
 		CreateTime:   s.now(),
 	}
 	if err := s.repo.Create(ctx, f); err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "写入文件记录失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to write file record").WithCause(err)
 	}
 	return &UploadResult{File: f, Dedup: false}, nil
 }
@@ -179,7 +180,7 @@ func (s *Service) Get(ctx context.Context, claims *authx.Claims, id int64) (*Fil
 	}
 	downloadURL, err := s.store.PresignGet(ctx, s.bucket, f.ObjectKey, s.presignTTL)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeUnavailable, "生成预签名下载地址失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeUnavailable, "failed to generate presigned download URL").WithCause(err)
 	}
 	return &FileDetail{File: f, DownloadURL: downloadURL, ExpireAt: s.now().Add(s.presignTTL)}, nil
 }
@@ -192,7 +193,7 @@ func (s *Service) Download(ctx context.Context, claims *authx.Claims, id int64) 
 	}
 	reader, info, err := s.store.GetObject(ctx, s.bucket, f.ObjectKey)
 	if err != nil {
-		return nil, nil, nil, errcode.New(errcode.CodeUnavailable, "读取文件对象失败").WithCause(err)
+		return nil, nil, nil, errcode.New(errcode.CodeUnavailable, "failed to read file object").WithCause(err)
 	}
 	return f, reader, info, nil
 }
@@ -200,17 +201,17 @@ func (s *Service) Download(ctx context.Context, claims *authx.Claims, id int64) 
 // Delete 逻辑删除文件记录，不删除 MinIO 对象（保留审计与恢复能力）。 | Delete logically deletes file records without deleting MinIO objects (retaining audit and recovery capabilities).
 func (s *Service) Delete(ctx context.Context, claims *authx.Claims, id int64) error {
 	if claims == nil || claims.CompanyID <= 0 {
-		return errcode.New(errcode.CodeUnauthenticated, "缺少有效租户上下文")
+		return errcode.New(errcode.CodeUnauthenticated, "missing valid tenant context")
 	}
 	if id <= 0 {
-		return errcode.New(errcode.CodeInvalidArgument, "文件 ID 非法")
+		return errcode.New(errcode.CodeInvalidArgument, "invalid file ID")
 	}
 	err := s.repo.SoftDelete(ctx, claims.CompanyID, id)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return errcode.New(errcode.CodeNotFound, "文件不存在或已删除")
+			return errcode.New(errcode.CodeNotFound, "file does not exist or has been deleted")
 		}
-		return errcode.New(errcode.CodeInternal, "删除文件记录失败").WithCause(err)
+		return errcode.New(errcode.CodeInternal, "failed to delete file record").WithCause(err)
 	}
 	return nil
 }
@@ -218,10 +219,10 @@ func (s *Service) Delete(ctx context.Context, claims *authx.Claims, id int64) er
 // ConfirmUpload 确认前端直传完成：以对象存储实际大小为准回填并置为已完成。 | ConfirmUpload confirms frontend passthrough completed: backfill and unposition are considered complete based on the actual size of the object stored.
 func (s *Service) ConfirmUpload(ctx context.Context, claims *authx.Claims, id int64) (*model.File, error) {
 	if claims == nil || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少有效租户上下文")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing valid tenant context")
 	}
 	if id <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "文件 ID 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid file ID")
 	}
 	f, err := s.mustGet(ctx, claims, id)
 	if err != nil {
@@ -229,7 +230,7 @@ func (s *Service) ConfirmUpload(ctx context.Context, claims *authx.Claims, id in
 	}
 	info, err := s.store.StatObject(ctx, s.bucket, f.ObjectKey)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeNotFound, "对象尚未上传完成").WithCause(err)
+		return nil, errcode.New(errcode.CodeNotFound, "object has not finished uploading").WithCause(err)
 	}
 	contentType := f.ContentType
 	if info != nil && strings.TrimSpace(info.ContentType) != "" {
@@ -240,7 +241,7 @@ func (s *Service) ConfirmUpload(ctx context.Context, claims *authx.Claims, id in
 		size = info.Size
 	}
 	if err := s.repo.ConfirmUpload(ctx, claims.CompanyID, id, size, contentType); err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "确认直传失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to confirm direct upload").WithCause(err)
 	}
 	return s.mustGet(ctx, claims, id)
 }
@@ -248,11 +249,11 @@ func (s *Service) ConfirmUpload(ctx context.Context, claims *authx.Claims, id in
 // List 分页查询文件，支持 biz_type / biz_id / 文件名模糊过滤。 | List paginated query files, supporting fuzzy filtering by biz_type / biz_id / file name.
 func (s *Service) List(ctx context.Context, claims *authx.Claims, filter repo.Filter, page dbx.PageReq) (dbx.PageResp[*model.File], error) {
 	if claims == nil || claims.CompanyID <= 0 {
-		return dbx.PageResp[*model.File]{}, errcode.New(errcode.CodeUnauthenticated, "缺少有效租户上下文")
+		return dbx.PageResp[*model.File]{}, errcode.New(errcode.CodeUnauthenticated, "missing valid tenant context")
 	}
 	list, total, err := s.repo.List(ctx, claims.CompanyID, filter, page)
 	if err != nil {
-		return dbx.PageResp[*model.File]{}, errcode.New(errcode.CodeInternal, "查询文件列表失败").WithCause(err)
+		return dbx.PageResp[*model.File]{}, errcode.New(errcode.CodeInternal, "failed to query file list").WithCause(err)
 	}
 	return dbx.NewPageResp(list, total, page), nil
 }
@@ -262,10 +263,10 @@ func (s *Service) List(ctx context.Context, claims *authx.Claims, filter repo.Fi
 // 删除对应对象后把记录标记为 upload_status=2、deleted=1。 | After deleting the corresponding object, mark the record as upload_status=2 and deleted=1.
 func (s *Service) PresignUpload(ctx context.Context, claims *authx.Claims, req *PresignRequest) (*PresignResult, error) {
 	if claims == nil || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少有效租户上下文")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing valid tenant context")
 	}
 	if req == nil {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "请求体不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
 	}
 	safeName, err := SanitizeFileName(req.FileName)
 	if err != nil {
@@ -288,12 +289,12 @@ func (s *Service) PresignUpload(ctx context.Context, claims *authx.Claims, req *
 
 	fileID, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "生成文件 ID 失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to generate file ID").WithCause(err)
 	}
 	objectKey := s.objectKey(fileID, safeName)
 	url, headers, err := s.store.PresignPut(ctx, s.bucket, objectKey, expiry, contentType)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeUnavailable, "生成直传地址失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeUnavailable, "failed to generate direct upload URL").WithCause(err)
 	}
 
 	f := &model.File{
@@ -310,7 +311,7 @@ func (s *Service) PresignUpload(ctx context.Context, claims *authx.Claims, req *
 		CreateTime:   s.now(),
 	}
 	if err := s.repo.Create(ctx, f); err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "写入直传记录失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to write direct upload record").WithCause(err)
 	}
 
 	hdr := make(map[string]string, len(headers))
@@ -331,11 +332,11 @@ func (s *Service) PresignUpload(ctx context.Context, claims *authx.Claims, req *
 // StalePendingUploads 查询当前租户超过 24 小时仍未完成的直传记录，用于巡检确认回收影响面。 | StalePendingUploads queries the direct upload records of the current tenant that have not been completed for more than 24 hours, used for inspection to confirm the impact of reclamation.
 func (s *Service) StalePendingUploads(ctx context.Context, claims *authx.Claims) ([]*model.File, error) {
 	if claims == nil || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少有效租户上下文")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing valid tenant context")
 	}
 	list, err := s.repo.ListStalePending(ctx, claims.CompanyID, s.now().Add(-PendingUploadTTL), 200)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "查询未完成直传记录失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to query unfinished direct upload records").WithCause(err)
 	}
 	return list, nil
 }
@@ -343,17 +344,17 @@ func (s *Service) StalePendingUploads(ctx context.Context, claims *authx.Claims)
 // mustGet 读取未删除文件记录，统一错误映射。 | mustGet reads undeleted file records with unified error mapping.
 func (s *Service) mustGet(ctx context.Context, claims *authx.Claims, id int64) (*model.File, error) {
 	if claims == nil || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少有效租户上下文")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing valid tenant context")
 	}
 	if id <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "文件 ID 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid file ID")
 	}
 	f, err := s.repo.GetByID(ctx, claims.CompanyID, id)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.New(errcode.CodeNotFound, "文件不存在或已删除")
+			return nil, errcode.New(errcode.CodeNotFound, "file does not exist or has been deleted")
 		}
-		return nil, errcode.New(errcode.CodeInternal, "读取文件记录失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to read file record").WithCause(err)
 	}
 	return f, nil
 }

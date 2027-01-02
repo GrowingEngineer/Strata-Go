@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
 )
 
 // InvoiceListFilter 是发票列表筛选条件。 | InvoiceListFilter is the filter condition for the invoice list.
@@ -47,15 +47,15 @@ func (s *Service) CreateInvoice(ctx context.Context, id *Identity, in CreateInvo
 	}
 	invoiceNo := strings.TrimSpace(in.InvoiceNo)
 	if invoiceNo == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "发票号码不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invoice number cannot be empty")
 	}
 	amount := model.NormalizeAmount(in.Amount)
 	if amount.IsZero() || amount.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "发票金额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invoice amount must be greater than 0")
 	}
 	tax := model.NormalizeAmount(in.TaxAmount)
 	if tax.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "发票税额不能为负数")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invoice tax amount cannot be negative")
 	}
 	issue, err := parseIssueDate(in.IssueDate)
 	if err != nil {
@@ -75,7 +75,7 @@ func (s *Service) CreateInvoice(ctx context.Context, id *Identity, in CreateInvo
 	}
 	for _, item := range existing {
 		if strings.TrimSpace(item.InvoiceNo) == invoiceNo {
-			return nil, errcode.Newf(errcode.CodeConflict, "发票号码已存在: %s", invoiceNo)
+			return nil, errcode.Newf(errcode.CodeConflict, "invoice number already exists: %s", invoiceNo)
 		}
 	}
 	orgID := in.OrgID
@@ -139,7 +139,7 @@ func (s *Service) VerifyInvoice(ctx context.Context, id *Identity, invoiceID int
 		status = model.InvoicePassed
 	}
 	if status != model.InvoicePassed && status != model.InvoiceFailed {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "验真结果只能为 PASSED 或 FAILED")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "verification result can only be PASSED or FAILED")
 	}
 	if current.VerifyStatus == status {
 		return current, nil
@@ -149,7 +149,7 @@ func (s *Service) VerifyInvoice(ctx context.Context, id *Identity, invoiceID int
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "发票状态已变更，请刷新后重试")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "invoice status has changed; please refresh and retry")
 	}
 	return s.repo.GetInvoice(ctx, id.TenantID, invoiceID)
 }
@@ -166,5 +166,5 @@ func parseIssueDate(raw string) (time.Time, error) {
 			return ts, nil
 		}
 	}
-	return time.Time{}, errcode.Newf(errcode.CodeInvalidArgument, "开票日期格式需为 2006-01-02 或 RFC3339: %s", raw)
+	return time.Time{}, errcode.Newf(errcode.CodeInvalidArgument, "invoice date must be in 2006-01-02 or RFC3339 format: %s", raw)
 }

@@ -1,19 +1,19 @@
 > **English** | [中文](./00_overview_and_architecture.zh.md)
 
-# Enterprise Integrated Platform · Overview and Architecture
+# Enterprise Integrated Strata · Overview and Architecture
 
 > Version basis: every port, database/table count, API count and code line count in this document reflects the local measurements and code scans of 2026-12-25, not design-phase estimates.
-> Project root: `/Users/chenghong/GolandProjects/platform`
+> Project root: `/Users/chenghong/GolandProjects/strata`
 
-## 1. Platform Positioning
+## 1. Strata Positioning
 
-A service-oriented back-end platform for group-level internal management, covering nine domains: identity and permissions, process approval, master data, files, notifications, collaborative office, finance, operations, metric analytics and data integration.
+A service-oriented back-end strata for group-level internal management, covering nine domains: identity and permissions, process approval, master data, files, notifications, collaborative office, finance, operations, metric analytics and data integration.
 
 Technology stack (`go.mod`, Go 1.26.5):
 
 | Category | Choice |
 | --- | --- |
-| Language / runtime | Go 1.26.5, single module `platform` |
+| Language / runtime | Go 1.26.5, single module `strata` |
 | HTTP | Standard library `net/http` (Go 1.22+ enhanced routing) + in-house `httpapi` layered skeleton |
 | Relational database | MySQL 8.0, `go-sql-driver/mysql` v1.10.1 |
 | Cache / session | Redis, `redis/go-redis/v9` v9.22.0 |
@@ -31,33 +31,33 @@ No Java and no Nacos; service registration and configuration discovery are handl
 
 | Service | Directory | Port | Database | Responsibility |
 | --- | --- | --- | --- | --- |
-| gateway | `app/gateway` | 8080 | `platform_base` (API call logs) | Single entry, route forwarding, JWT verification, Redis session validation, rate limiting, trace propagation, API call log capture (`sys_api_log`) |
-| iam | `app/iam` | 8081 | `platform_iam` | Sign-in, sessions, organization tree, users, roles, permissions, data permissions |
-| workflow | `app/workflow` | 8082 | `platform_wf` | Process definition/publish, instances, todo, approve, reject, add-sign, transfer, CC, forms, conditional branches |
+| gateway | `app/gateway` | 8080 | `strata_base` (API call logs) | Single entry, route forwarding, JWT verification, Redis session validation, rate limiting, trace propagation, API call log capture (`sys_api_log`) |
+| iam | `app/iam` | 8081 | `strata_iam` | Sign-in, sessions, organization tree, users, roles, permissions, data permissions |
+| workflow | `app/workflow` | 8082 | `strata_wf` | Process definition/publish, instances, todo, approve, reject, add-sign, transfer, CC, forms, conditional branches |
 | oa | `app/oa` | 8083 | `biz_oa` | Official documents and leave requests; approval-result write-back |
 | finance | `app/finance` | 8084 | `biz_finance` | Accounts, periods, vouchers, expenses, invoices, payments, budgets |
-| file | `app/file` | 8085 | `platform_file` | Upload/download, SHA256 deduplication, presigned direct upload, logical delete |
-| notify | `app/notify` | 8086 | `platform_notify` | Templates, in-app messages, unread counts, event-triggered notifications |
+| file | `app/file` | 8085 | `strata_file` | Upload/download, SHA256 deduplication, presigned direct upload, logical delete |
+| notify | `app/notify` | 8086 | `strata_notify` | Templates, in-app messages, unread counts, event-triggered notifications |
 | operation | `app/operation` | 8087 | `biz_operation` | Projects, contracts, targets, operational data, receipts |
 | bi | `app/bi` | 8088 | `biz_bi` + ClickHouse `bi` | Metric definitions, queries, series/compare/detail, dashboard rendering, overview |
 | etl | `app/etl` | 8089 | `biz_bi` + ClickHouse `bi` | Built-in extraction jobs, watermarks, run logs, scheduled execution |
-| basedata | `app/basedata` | 8090 | `platform_base` | Dictionaries, unified serial numbers, audit log, API call log query and statistics |
+| basedata | `app/basedata` | 8090 | `strata_base` | Dictionaries, unified serial numbers, audit log, API call log query and statistics |
 | outbox | `app/outbox` | — | `sys_outbox` in every business database | Polls outbox tables and publishes to Kafka (`OUTBOX_MODE=kafka`) |
 
 Infrastructure containers (`deploy/docker-compose.yml`, all bound to `127.0.0.1`):
 
 | Component | Port | Container name | Notes |
 | --- | --- | --- | --- |
-| MySQL | 3306 | platform-mysql | 9 business databases |
-| Redis | 6379 | platform-redis | Sessions, idempotency keys |
-| etcd | 2379 | platform-etcd | Configuration discovery |
-| Kafka | 9092 | platform-kafka | Dual listeners: INTERNAL `kafka:9092` (inside containers) / HOST `127.0.0.1:9092` (host) |
-| ClickHouse | 8123(HTTP)/9000(native) | platform-clickhouse | Database `bi`, 4 tables |
-| MinIO | 9005 | platform-minio | `platform-file`, `platform-archive` |
-| Prometheus | 9090 | platform-prometheus | Metrics |
-| Grafana | 3000 | platform-grafana | Dashboards |
-| Loki | 3100 | platform-loki | Logs |
-| Tempo | 4317/3200 | platform-tempo | Traces |
+| MySQL | 3306 | strata-mysql | 9 business databases |
+| Redis | 6379 | strata-redis | Sessions, idempotency keys |
+| etcd | 2379 | strata-etcd | Configuration discovery |
+| Kafka | 9092 | strata-kafka | Dual listeners: INTERNAL `kafka:9092` (inside containers) / HOST `127.0.0.1:9092` (host) |
+| ClickHouse | 8123(HTTP)/9000(native) | strata-clickhouse | Database `bi`, 4 tables |
+| MinIO | 9005 | strata-minio | `strata-file`, `strata-archive` |
+| Prometheus | 9090 | strata-prometheus | Metrics |
+| Grafana | 3000 | strata-grafana | Dashboards |
+| Loki | 3100 | strata-loki | Logs |
+| Tempo | 4317/3200 | strata-tempo | Traces |
 
 ## 3. Code Structure
 
@@ -113,11 +113,11 @@ MySQL: 9 databases, 66 tables in total (measured via `information_schema`):
 
 | Database | Tables | Main tables |
 | --- | --- | --- |
-| `platform_iam` | 13 | `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client`, `sys_outbox`, `sys_idempotent` |
-| `platform_base` | 7 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log`, `sys_outbox`, `sys_idempotent` |
-| `platform_wf` | 11 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `sys_outbox`, `sys_idempotent` |
-| `platform_file` | 3 | `sys_file`, `sys_outbox`, `sys_idempotent` |
-| `platform_notify` | 5 | `notify_template`, `notify_message`, `notify_send_log`, `sys_outbox`, `sys_idempotent` |
+| `strata_iam` | 13 | `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client`, `sys_outbox`, `sys_idempotent` |
+| `strata_base` | 7 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log`, `sys_outbox`, `sys_idempotent` |
+| `strata_wf` | 11 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `sys_outbox`, `sys_idempotent` |
+| `strata_file` | 3 | `sys_file`, `sys_outbox`, `sys_idempotent` |
+| `strata_notify` | 5 | `notify_template`, `notify_message`, `notify_send_log`, `sys_outbox`, `sys_idempotent` |
 | `biz_oa` | 4 | `oa_leave`, `oa_document`, `sys_outbox`, `sys_idempotent` |
 | `biz_finance` | 12 | `fin_account`, `fin_period`, `fin_budget`, `fin_budget_exec`, `fin_invoice`, `fin_expense`, `fin_expense_item`, `fin_payment`, `fin_voucher`, `fin_voucher_entry`, `sys_outbox`, `sys_idempotent` |
 | `biz_operation` | 6 | `op_contract`, `op_project`, `op_target`, `op_biz_data`, `sys_outbox`, `sys_idempotent` |
@@ -147,7 +147,7 @@ Key point: **a self-signed polling token from a service is not a sign-in session
 Business service (oa/finance/operation)
   1. Create document (serial number from basedata) → 2. submit: call workflow to create an instance, store process_inst_id
   3. Approver approves/rejects in the workflow todo list (matched by inst_id)
-  4. On terminal state write sys_outbox → outbox publishes to platform.workflow.process.completed.v1
+  4. On terminal state write sys_outbox → outbox publishes to strata.workflow.process.completed.v1
   5. Business service consumes that topic (sys_idempotent deduplicates by event_id) and writes back business status
      Fallback: when Kafka is unavailable, poll the workflow instance state every 60s (OA/FINANCE/OPERATION_POLL_INTERVAL_SECONDS)
 ```

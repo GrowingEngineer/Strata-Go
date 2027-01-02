@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
 )
 
 // expenseColumns 是 fin_expense 的查询列，顺序与 scanExpense 保持一致。 | expenseColumns Columns for querying fin_expense, order consistent with scanExpense.
@@ -43,7 +43,7 @@ func (r *Repo) CreateExpense(ctx context.Context, q dbx.Querier, e *model.Expens
 		e.ID, e.TenantID, e.OrgID, nullableString(e.OrgPath), e.BillNo, e.ApplicantID, e.ExpenseType,
 		e.TotalAmount, e.Currency, e.Status, e.ProcessInstID, e.BudgetID, e.VoucherID, e.ApproveTime, e.CreatedBy)
 	if err != nil {
-		return mapRepoErr(err, "", "报销单号已存在: "+e.BillNo)
+		return mapRepoErr(err, "", "Expense claim number already exists: "+e.BillNo)
 	}
 	for i := range e.Items {
 		e.Items[i].ExpenseID = e.ID
@@ -101,7 +101,7 @@ func (r *Repo) LockExpense(ctx context.Context, tx *sql.Tx, tenantID, id int64) 
 		tenantID, id)
 	e, err := scanExpense(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "报销单不存在", "")
+		return nil, mapRepoErr(err, "expense claim does not exist", "")
 	}
 	return &e, nil
 }
@@ -112,7 +112,7 @@ func (r *Repo) GetExpense(ctx context.Context, tenantID, id int64, withItems boo
 		"SELECT "+expenseColumns+" FROM fin_expense WHERE tenant_id = ? AND id = ? AND deleted = 0", tenantID, id)
 	e, err := scanExpense(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "报销单不存在", "")
+		return nil, mapRepoErr(err, "expense claim does not exist", "")
 	}
 	if withItems {
 		items, err := r.ListItems(ctx, tenantID, id)
@@ -131,7 +131,7 @@ func (r *Repo) GetExpenseByBillNo(ctx context.Context, tenantID int64, billNo st
 		tenantID, billNo)
 	e, err := scanExpense(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "报销单不存在: "+billNo, "")
+		return nil, mapRepoErr(err, "Expense claim does not exist: "+billNo, "")
 	}
 	return &e, nil
 }

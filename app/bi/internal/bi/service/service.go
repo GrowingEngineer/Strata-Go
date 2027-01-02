@@ -7,18 +7,18 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/bi/internal/bi/model"
-	"platform/app/bi/internal/bi/repo"
-	"platform/pkg/authx"
-	"platform/pkg/datascope"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/bi/internal/bi/model"
+	"strata/app/bi/internal/bi/repo"
+	"strata/pkg/authx"
+	"strata/pkg/datascope"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // 默认参数。 | Default parameters.
 const (
 	// DefaultTokenIssuer 是令牌签发方默认值。 | DefaultTokenIssuer is the default value for the token issuer.
-	DefaultTokenIssuer = "platform"
+	DefaultTokenIssuer = "strata"
 	// DefaultQueryDays 是未显式传区间时默认回看的天数。 | DefaultQueryDays is the default number of days to look back when the interval is not explicitly passed.
 	DefaultQueryDays = 30
 	// MaxQueryDays 是单次查询允许的最大区间天数，避免全表扫描。 | MaxQueryDays is the maximum number of days allowed for a single query to prevent full table scans.
@@ -76,13 +76,13 @@ type Service struct {
 // New 装配 BI 服务。 | New assembly BI service.
 func New(store *repo.Repo, ch *repo.ClickHouse, summary *repo.MySQLSummary, conn dbx.Querier, opts Options) (*Service, error) {
 	if store == nil {
-		return nil, errcode.New(errcode.CodeInternal, "bi: 缺少元数据仓储实现")
+		return nil, errcode.New(errcode.CodeInternal, "bi: missing metadata repository implementation")
 	}
 	if ch == nil {
-		return nil, errcode.New(errcode.CodeInternal, "bi: 缺少 ClickHouse 连接")
+		return nil, errcode.New(errcode.CodeInternal, "bi: missing ClickHouse connection")
 	}
 	if conn == nil {
-		return nil, errcode.New(errcode.CodeInternal, "bi: 缺少 MySQL 连接")
+		return nil, errcode.New(errcode.CodeInternal, "bi: missing MySQL connection")
 	}
 	if opts.TokenIssuer == "" {
 		opts.TokenIssuer = DefaultTokenIssuer
@@ -97,7 +97,7 @@ func New(store *repo.Repo, ch *repo.ClickHouse, summary *repo.MySQLSummary, conn
 	if opts.TokenSecret != "" {
 		auth, err := authx.NewAuthenticator(opts.TokenSecret, opts.TokenIssuer)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInternal, "bi: 初始化令牌校验器失败: "+err.Error())
+			return nil, errcode.Newf(errcode.CodeInternal, "bi: failed to initialize token validator: %v", err.Error())
 		}
 		svc.auth = auth
 	}
@@ -113,7 +113,7 @@ func (s *Service) ClickHouse() *repo.ClickHouse { return s.ch }
 // CurrentIdentity 依据令牌声明构造当前请求身份并解析数据权限。 | CurrentIdentity constructs the current request identity based on token claims and parses data permissions.
 func (s *Service) CurrentIdentity(ctx context.Context, token string, claims *authx.Claims) (*Identity, error) {
 	if claims == nil || claims.UserID <= 0 || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	scope, err := s.scope.Resolve(ctx, claims)
 	if err != nil {
@@ -135,20 +135,20 @@ func (s *Service) CurrentIdentity(ctx context.Context, token string, claims *aut
 func (s *Service) metricWhitelist(ctx context.Context, tenantID int64, code string) (*model.MetricDef, error) {
 	code = strings.TrimSpace(code)
 	if code == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "metric_code 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "metric_code cannot be empty")
 	}
 	if !model.IsSafeCode(code) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "metric_code 含非法字符: "+code)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "metric_code contains invalid characters: %v", code)
 	}
 	def, err := s.meta.GetMetricByCode(ctx, tenantID, code)
 	if err != nil {
 		if err == repo.ErrNotFound {
-			return nil, errcode.New(errcode.CodeInvalidArgument, "metric_code 不存在或未定义: "+code)
+			return nil, errcode.Newf(errcode.CodeInvalidArgument, "metric_code does not exist or is undefined: %v", code)
 		}
 		return nil, errcode.From(err)
 	}
 	if def.Status != model.StatusEnabled {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "metric_code 已停用: "+code)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "metric_code is disabled: %v", code)
 	}
 	return def, nil
 }
@@ -157,11 +157,11 @@ func (s *Service) metricWhitelist(ctx context.Context, tenantID int64, code stri
 func parseDate(raw string, field string) (time.Time, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return time.Time{}, errcode.New(errcode.CodeInvalidArgument, field+" 不能为空，格式 YYYY-MM-DD")
+		return time.Time{}, errcode.Newf(errcode.CodeInvalidArgument, "%v cannot be empty; format YYYY-MM-DD", field)
 	}
 	parsed, err := time.ParseInLocation(model.DateLayout, trimmed, time.Local)
 	if err != nil {
-		return time.Time{}, errcode.New(errcode.CodeInvalidArgument, field+" 格式应为 YYYY-MM-DD")
+		return time.Time{}, errcode.Newf(errcode.CodeInvalidArgument, "%v must be in YYYY-MM-DD format", field)
 	}
 	return parsed, nil
 }
@@ -183,11 +183,11 @@ func resolveRange(startRaw, endRaw string) (time.Time, time.Time, error) {
 			return time.Time{}, time.Time{}, perr
 		}
 		if end.Before(start) {
-			return time.Time{}, time.Time{}, errcode.New(errcode.CodeInvalidArgument, "end 不能早于 start")
+			return time.Time{}, time.Time{}, errcode.New(errcode.CodeInvalidArgument, "end cannot be earlier than start")
 		}
 		if end.Sub(start) > MaxQueryDays*24*time.Hour {
 			return time.Time{}, time.Time{}, errcode.New(errcode.CodeInvalidArgument,
-				"查询区间过大，最多支持 3660 天")
+				"query range is too large; at most 3660 days are supported")
 		}
 		return start, end, nil
 	}
@@ -202,7 +202,7 @@ func normalizeGranularity(raw string) (string, error) {
 	}
 	value, ok := model.AllowedGranularities()[key]
 	if !ok {
-		return "", errcode.New(errcode.CodeInvalidArgument, "granularity 必须是 day 或 month")
+		return "", errcode.New(errcode.CodeInvalidArgument, "granularity must be day or month")
 	}
 	return value, nil
 }
@@ -215,7 +215,7 @@ func normalizeAgg(raw string) (string, error) {
 	}
 	value, ok := model.AllowedAggTypes()[key]
 	if !ok {
-		return "", errcode.New(errcode.CodeInvalidArgument, "agg 必须是 sum / avg / count / max")
+		return "", errcode.New(errcode.CodeInvalidArgument, "agg must be sum / avg / count / max")
 	}
 	return value, nil
 }
@@ -233,7 +233,7 @@ func filterByOrg(want int64, allowed []int64) ([]int64, error) {
 			return []int64{want}, nil
 		}
 	}
-	return nil, errcode.New(errcode.CodePermissionDenied, "无权访问该组织的数据")
+	return nil, errcode.New(errcode.CodePermissionDenied, "not authorized to access this organization's data")
 }
 
 // pagePtr 把分页结果转成指针，供上层区分"无结果"与"空列表"。 | pagePtr converts paged results to a pointer to differentiate "no result" from "empty list" on the upper layer.

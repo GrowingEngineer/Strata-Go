@@ -9,10 +9,11 @@ import (
 	"net/http"
 	"strconv"
 
-	"platform/app/notify/internal/notify/service"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/notify/internal/notify/service"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // apiPrefix 是通知中心的统一接口前缀。 | apiPrefix is the unified interface prefix of the notification center.
@@ -46,7 +47,7 @@ func (h *Handler) Routes() http.Handler {
 	protected.HandleFunc("POST "+apiPrefix+"/messages/{id}/read", h.markRead)
 
 	public.Handle(apiPrefix+"/", h.svc.Authenticator().Middleware(protected))
-	return public
+	return i18n.Middleware(public)
 }
 
 // health 是健康检查，供探针与 gateway 直连探测使用。 | Health is a health check, used for probe detection with direct connection to the gateway.
@@ -89,11 +90,11 @@ func writeOK(w http.ResponseWriter, data any) {
 func writeErr(w http.ResponseWriter, err error) {
 	var e *errcode.Error
 	if errors.As(err, &e) {
-		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.Message()})
+		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.MessageFor(i18n.LocaleOfWriter(w))})
 		return
 	}
 	slog.Error("请求处理失败", "err", err)
-	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: "服务器内部错误"})
+	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: i18n.T(i18n.LocaleOfWriter(w), "Internal server error")})
 }
 
 // decodeBody 解码 JSON 请求体并禁止未知字段。 | decodeBody decodes the JSON request body and disallows unknown fields.
@@ -101,7 +102,7 @@ func decodeBody(r *http.Request, dst any) error {
 	dec := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return errcode.Newf(errcode.CodeInvalidArgument, "请求体解析失败：%v", err)
+		return errcode.Newf(errcode.CodeInvalidArgument, "failed to parse request body: %v", err)
 	}
 	return nil
 }
@@ -110,7 +111,7 @@ func decodeBody(r *http.Request, dst any) error {
 func claims(r *http.Request) (*authx.Claims, error) {
 	c, ok := authx.ClaimsFromContext(r.Context())
 	if !ok || c == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少鉴权信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing authentication information")
 	}
 	return c, nil
 }
@@ -120,7 +121,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 	raw := r.PathValue(name)
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errcode.Newf(errcode.CodeInvalidArgument, "路径参数 %s 非法：%s", name, raw)
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "invalid path parameter %s: %s", name, raw)
 	}
 	return id, nil
 }
@@ -146,7 +147,7 @@ func queryInt8(r *http.Request, name string) (*int8, error) {
 	}
 	v, err := strconv.ParseInt(raw, 10, 8)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "参数 %s 非法：%s", name, raw)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "invalid parameter %s: %s", name, raw)
 	}
 	out := int8(v)
 	return &out, nil

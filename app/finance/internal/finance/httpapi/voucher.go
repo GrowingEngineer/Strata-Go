@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"platform/app/finance/internal/finance/service"
-	"platform/pkg/decimals"
+	"strata/app/finance/internal/finance/service"
+	"strata/pkg/decimals"
 )
 
 // voucherEntryReq 是凭证分录请求体。金额必须以字符串传输。 | voucherEntryReq is the voucher entry request body. Amounts must be transmitted as strings.

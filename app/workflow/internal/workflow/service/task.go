@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"time"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // CheckInput 是审批与驳回的入参。 | CheckInput is the input for approval and rejection.
@@ -36,13 +36,13 @@ func (s *Service) ListDone(ctx context.Context, claims *authx.Claims, page dbx.P
 func (s *Service) listAssigneeTasks(ctx context.Context, claims *authx.Claims,
 	page dbx.PageReq, statuses []string) (dbx.PageResp[model.ProcessTask], error) {
 	if claims == nil {
-		return dbx.PageResp[model.ProcessTask]{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return dbx.PageResp[model.ProcessTask]{}, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	normalized := page.Normalize()
 	items, total, err := s.repo.ListTasksByAssignee(ctx, nil, claims.CompanyID, claims.UserID,
 		statuses, normalized.Offset(), normalized.Limit())
 	if err != nil {
-		return dbx.PageResp[model.ProcessTask]{}, translateRepoErr(err, "查询任务失败")
+		return dbx.PageResp[model.ProcessTask]{}, translateRepoErr(err, "failed to query tasks")
 	}
 	return dbx.NewPageResp(items, total, normalized), nil
 }
@@ -60,7 +60,7 @@ func (s *Service) RejectTask(ctx context.Context, claims *authx.Claims, taskID i
 // check 是审批与驳回的统一实现：校验归属、落任务与记录、按会签/或签推进实例。 | Check is a unified implementation of approval and rejection: verifying attribution, assigning tasks and records, and advancing cases by countersigning/or signing off.
 func (s *Service) check(ctx context.Context, claims *authx.Claims, taskID int64, approve bool, in CheckInput) (*InstanceDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	tenantID := claims.CompanyID
 
@@ -68,20 +68,20 @@ func (s *Service) check(ctx context.Context, claims *authx.Claims, taskID int64,
 	err := s.repo.WithTx(ctx, func(ctx context.Context, tx dbx.Querier) error {
 		task, err := s.repo.GetTaskByID(ctx, tx, tenantID, taskID)
 		if err != nil {
-			return translateRepoErr(err, "任务不存在")
+			return translateRepoErr(err, "task does not exist")
 		}
 		if task.AssigneeID != claims.UserID {
-			return errcode.New(errcode.CodePermissionDenied, "无权处理该任务")
+			return errcode.New(errcode.CodePermissionDenied, "not authorized to process this task")
 		}
 		if task.Status != model.TaskStatusPending {
-			return errcode.Newf(errcode.CodeFailedPrecondition, "任务状态为 %s，不能重复处理", task.Status)
+			return errcode.Newf(errcode.CodeFailedPrecondition, "task status is %s; cannot be processed again", task.Status)
 		}
 		inst, err := s.repo.GetInstByID(ctx, tx, tenantID, task.InstID)
 		if err != nil {
-			return translateRepoErr(err, "流程实例不存在")
+			return translateRepoErr(err, "process instance does not exist")
 		}
 		if inst.Status != model.InstStatusRunning {
-			return errcode.Newf(errcode.CodeFailedPrecondition, "流程实例状态为 %s，不能审批", inst.Status)
+			return errcode.Newf(errcode.CodeFailedPrecondition, "process instance is in status %s; cannot approve", inst.Status)
 		}
 		instID = inst.ID
 
@@ -91,7 +91,7 @@ func (s *Service) check(ctx context.Context, claims *authx.Claims, taskID int64,
 		}
 		node, ok := g.byKey[task.NodeKey]
 		if !ok {
-			return errcode.Newf(errcode.CodeFailedPrecondition, "节点 %s 未在流程定义中定义", task.NodeKey)
+			return errcode.Newf(errcode.CodeFailedPrecondition, "node %s is not defined in the process definition", task.NodeKey)
 		}
 
 		taskStatus := model.TaskStatusApproved
@@ -103,21 +103,21 @@ func (s *Service) check(ctx context.Context, claims *authx.Claims, taskID int64,
 		affected, err := s.repo.FinishTask(ctx, tx, tenantID, task.ID, taskStatus, action,
 			in.Opinion, in.Attachments, timeNow())
 		if err != nil {
-			return translateRepoErr(err, "处理任务失败")
+			return translateRepoErr(err, "failed to process task")
 		}
 		if affected == 0 {
-			return errcode.New(errcode.CodeConflict, "任务已被处理")
+			return errcode.New(errcode.CodeConflict, "task has already been processed")
 		}
 		if err := s.writeRecord(ctx, tx, inst, task.NodeKey, task.NodeName, &task.ID,
 			claims.UserID, action, in.Opinion, in.Attachments); err != nil {
-			return translateRepoErr(err, "写入审批记录失败")
+			return translateRepoErr(err, "failed to write approval record")
 		}
 
 		if approve {
 			if node.IsAllMode() {
 				pending, err := s.repo.CountPendingTasksAtNode(ctx, tx, tenantID, inst.ID, node.NodeKey)
 				if err != nil {
-					return translateRepoErr(err, "统计待办失败")
+					return translateRepoErr(err, "failed to count to-dos")
 				}
 				if pending > 0 {
 					// 会签未全部通过，实例停留在当前节点。 | If countersignature is not fully approved, the instance stays at the current node.
@@ -125,12 +125,12 @@ func (s *Service) check(ctx context.Context, claims *authx.Claims, taskID int64,
 				}
 			} else {
 				if err := s.repo.CancelTasksAtNode(ctx, tx, tenantID, inst.ID, node.NodeKey, task.ID); err != nil {
-					return translateRepoErr(err, "关闭同节点其余待办失败")
+					return translateRepoErr(err, "failed to close other to-dos on the same node")
 				}
 			}
 			vars, err := s.repo.ListVarsByInst(ctx, tx, inst.ID)
 			if err != nil {
-				return translateRepoErr(err, "查询流程变量失败")
+				return translateRepoErr(err, "failed to query process variables")
 			}
 			nextKey, err := s.next(ctx, g, task.NodeKey, buildEnv(inst, vars))
 			if err != nil {
@@ -141,7 +141,7 @@ func (s *Service) check(ctx context.Context, claims *authx.Claims, taskID int64,
 
 		// 驳回：关闭同节点其余待办，按节点配置决定回退上一节点或直接结束。 | Rejection: closes other pending tasks at the same node, and either reverts to the previous node or ends directly according to node configuration.
 		if err := s.repo.CancelTasksAtNode(ctx, tx, tenantID, inst.ID, node.NodeKey, task.ID); err != nil {
-			return translateRepoErr(err, "关闭同节点其余待办失败")
+			return translateRepoErr(err, "failed to close other to-dos on the same node")
 		}
 		if node.AllowRejectEnabled() {
 			if prevKey := g.previousApprovalKey(node.NodeKey); prevKey != "" {

@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package platform.oa.v1;
+package strata.oa.v1;
 
-option go_package = "platform/gen/go/oa/v1;oav1";
+option go_package = "strata/gen/go/oa/v1;oav1";
 
 // OA 协同服务（OaService）v1 契约。P0 仅提供健康探测占位 RPC， | OA Collaboration Service (OaService) v1 contract. P0 only provides placeholder RPC for health check.
 // 业务接口在对应阶段按领域补充。 | The business interface is supplemented according to the domain at the corresponding stage.

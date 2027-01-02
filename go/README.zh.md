@@ -14,7 +14,7 @@ AIGC:
 # go —— 全部 Go 服务的容器化构建目录
 
 本目录负责把 `app/` 下的 12 个 Go 程序（11 个 HTTP 服务 + `outboxd` 事务消息投递器）
-打包成**同一个运行镜像** `platform-go:local`，由 `deploy/docker-compose.yml` 编排运行。
+打包成**同一个运行镜像** `strata-go:local`，由 `deploy/docker-compose.yml` 编排运行。
 
 ## 目录内容
 
@@ -53,7 +53,7 @@ docker compose --env-file .env up -d
 docker compose --env-file .env up -d --no-deps --force-recreate oa
 
 # 5. 看日志
-docker logs -f platform-oa
+docker logs -f strata-oa
 ```
 
 ## 容器编排要点

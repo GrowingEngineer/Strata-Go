@@ -2,10 +2,10 @@
 
 # 第六批交付报告：BI 服务（8088）+ ETL 服务（8089）
 
-- 项目根目录：`/Users/chenghong/GolandProjects/platform`
-- Go module：`platform`
+- 项目根目录：`/Users/chenghong/GolandProjects/strata`
+- Go module：`strata`
 - 交付日期：2026-12-24
-- 数据仓库：ClickHouse 24.3.18（容器 `platform-clickhouse`，127.0.0.1:9000 native / 127.0.0.1:8123 HTTP，用户 `default` 无密码）
+- 数据仓库：ClickHouse 24.3.18（容器 `strata-clickhouse`，127.0.0.1:9000 native / 127.0.0.1:8123 HTTP，用户 `default` 无密码）
 - 元数据库：MySQL 127.0.0.1:3306（`biz_bi` 库）
 - 服务端口：BI 8088、ETL 8089，统一经 gateway（8080）前缀 `/api/v1/bi`、`/api/v1/etl` 暴露
 
@@ -63,7 +63,7 @@
 
 ## 二、ClickHouse 表 DDL 摘要
 
-库 `bi`，4 张表全部通过 `docker exec platform-clickhouse clickhouse-client` 实际执行建表。
+库 `bi`，4 张表全部通过 `docker exec strata-clickhouse clickhouse-client` 实际执行建表。
 
 | 表 | 引擎 / 分区 / 排序键 | 关键字段 | 用途 |
 | --- | --- | --- | --- |

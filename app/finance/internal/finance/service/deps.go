@@ -3,13 +3,12 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"strconv"
 	"time"
 
-	"platform/pkg/errcode"
-	"platform/pkg/remote"
+	"strata/pkg/errcode"
+	"strata/pkg/remote"
 )
 
 // WorkflowInstance 是 workflow 实例的本地投影，只声明财务服务需要的字段。 | WorkflowInstance is the local projection of the workflow instance, only declaring fields required by the finance service.
@@ -71,7 +70,7 @@ func (w *workflowClient) startInstance(ctx context.Context, token string, in Sta
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -84,7 +83,7 @@ func (w *workflowClient) getInstance(ctx context.Context, token string, instID i
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -109,7 +108,7 @@ func (w *workflowDirect) getInstance(ctx context.Context, token string, instID i
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "finance: workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "finance: workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -127,7 +126,7 @@ func (b *basedataClient) nextSerial(ctx context.Context, token, bizType string) 
 		return nil, err
 	}
 	if serial.Serial == "" {
-		return nil, errcode.New(errcode.CodeInternal, "basedata 未返回单号")
+		return nil, errcode.New(errcode.CodeInternal, "basedata did not return a document number")
 	}
 	return &serial, nil
 }
@@ -153,7 +152,7 @@ func (f *fileClient) ensureFile(ctx context.Context, token string, fileID int64)
 		return nil
 	}
 	if _, err := f.metadata(ctx, token, fileID); err != nil {
-		return errcode.New(errcode.CodeInvalidArgument, fmt.Sprintf("附件不存在或无权访问: %d", fileID)).WithCause(err)
+		return errcode.Newf(errcode.CodeInvalidArgument, "attachment does not exist or access is denied: %d", fileID).WithCause(err)
 	}
 	return nil
 }

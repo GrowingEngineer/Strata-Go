@@ -13,10 +13,10 @@ AIGC:
 
 # basedata Master Data Service — First Usable Slice Delivery Report
 
-- Project path: `/Users/chenghong/GolandProjects/platform`
+- Project path: `/Users/chenghong/GolandProjects/strata`
 - Scope: dictionaries, unified serial numbers, audit log (HTTP APIs + four-layer structure + self-tests against a real database)
 - Completed: 2026-12-23
-- Database: `platform_base` (`sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`), no DDL changes
+- Database: `strata_base` (`sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`), no DDL changes
 
 ## 1. File List and Line Counts
 
@@ -29,7 +29,7 @@ AIGC:
 | `app/basedata/internal/basedata/repo/dict.go` | 293 | Dictionary and item CRUD, fuzzy pagination, batch IN queries, cascade delete of items by code |
 | `app/basedata/internal/basedata/repo/serial.go` | 156 | EnsureSerial (INSERT … ON DUPLICATE KEY UPDATE), AllocateSerial (UPDATE + SELECT in one transaction), deadlock retry |
 | `app/basedata/internal/basedata/repo/audit.go` | 114 | Audit writes (explicit create_time), multi-criteria paginated queries |
-| `app/basedata/internal/basedata/repo/serial_concurrency_test.go` | 197 | Concurrency test of serial allocation using real `database/sql` against `platform_base` |
+| `app/basedata/internal/basedata/repo/serial_concurrency_test.go` | 197 | Concurrency test of serial allocation using real `database/sql` against `strata_base` |
 | `app/basedata/internal/basedata/service/service.go` | 117 | Service assembly, JWT verifier, tenant extraction (Claims.CompanyID), error mapping |
 | `app/basedata/internal/basedata/service/dict.go` | 312 | Dictionary and item application logic, batch limit 50, cascade delete in one transaction |
 | `app/basedata/internal/basedata/service/serial.go` | 198 | Number-segment rules, daily rollover, prefix rules, batch allocation (limit 1000) and formatting |
@@ -75,7 +75,7 @@ Conventions: everything except `/healthz` is verified through `pkg/authx`, tenan
 2. **Atomic allocation**: inside one transaction `UPDATE sys_serial SET current_val = current_val + n` (hits the unique key, takes an exclusive row lock, serializes across processes) → then `SELECT current_val` in the same transaction to read the result. No duplicate numbers and no gaps; only a transaction rollback discards a segment (acceptable holes).
 3. **Transient error retry**: the concurrent first row creation can hit MySQL deadlock/lock conflicts (1213 / 1205 / 1020); up to 3 backoff retries (20/40/60ms) avoid occasional 500s on concurrent first use.
 
-### 3.3 Concurrency Self-Test Conclusions (all real `database/sql` against `platform_base`)
+### 3.3 Concurrency Self-Test Conclusions (all real `database/sql` against `strata_base`)
 
 | Scenario | Method | Result |
 |---|---|---|
@@ -88,7 +88,7 @@ Note: before deadlock retry was added, two processes concurrently hitting a **br
 
 ## 4. API-Level Test Results (real HTTP calls + real database)
 
-Startup: `DB_DSN=platform:...@tcp(127.0.0.1:3306)/platform_base`, `JWT_SECRET=dev-jwt-secret-please-change-0123456789`, `JWT_ISSUER=platform`, `BASEDATA_HTTP_PORT=8090`; the token came from iam `POST /api/v1/iam/auth/login` (`tenant_code=platform`, `admin/Admin@2026`).
+Startup: `DB_DSN=strata:...@tcp(127.0.0.1:3306)/strata_base`, `JWT_SECRET=dev-jwt-secret-please-change-0123456789`, `JWT_ISSUER=strata`, `BASEDATA_HTTP_PORT=8090`; the token came from iam `POST /api/v1/iam/auth/login` (`tenant_code=strata`, `admin/Admin@2026`).
 
 | # | Scenario | Expected | Measured |
 |---|---|---|---|
@@ -150,7 +150,7 @@ go test ./app/basedata/... -count=1 → ok (repo concurrency tests 2.06s)
 2. **Prefix override is persisted**: passing `prefix` to `POST /serials/{biz_type}/next` updates `sys_serial.prefix`, affecting only the current row for that `biz_type + date_part`; the new row the next day falls back to the default rule. If "this call only, not persisted" is wanted, the contract needs adjusting.
 3. **Number gaps**: a transaction rollback discards an allocated segment (accepted). Strict continuity could be achieved with "segment cache + read-only allocation", at the cost of multi-process consistency.
 4. **Audit detail tightened**: `detail` must be a JSON object or array; strings/scalars are rejected with 40001. Two historical string-typed detail rows (written before the fix) remain as demo data only.
-5. **`privilege` and migrations**: no new DDL and no `deploy/**` changes; the `platform` account already holds all privileges on `platform_base.*`.
+5. **`privilege` and migrations**: no new DDL and no `deploy/**` changes; the `strata` account already holds all privileges on `strata_base.*`.
 6. **Not behind the gateway**: the gateway routing table is unchanged (the task forbade touching `app/gateway/**`); basedata is reached directly on 8090. Exposing it through the gateway needs a separate task to change gateway configuration.
 7. **Async audit**: audit writes are synchronous today; under high concurrency `sys_outbox` could be reused for asynchronous delivery (the table exists, unused here).
 8. **Service processes**: two basedata instances (8090, 8091) were started during the self-tests for the two-process concurrency check and can be killed afterwards; iam (8081) and gateway (8080) were unaffected.

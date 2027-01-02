@@ -11,10 +11,10 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/app/workflow/internal/workflow/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/app/workflow/internal/workflow/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
 )
 
 // stubOrgFilter 是测试用的数据权限桩，不做任何过滤。 | stubOrgFilter is a test data permission stub that performs no filtering.
@@ -41,7 +41,7 @@ func TestEmitTaskCreatedEventInTx(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	svc, err := New(Options{TokenIssuer: "platform", TokenSecret: "workflow-integration-test-secret"},
+	svc, err := New(Options{TokenIssuer: "strata", TokenSecret: "workflow-integration-test-secret"},
 		repo.New(db), stubOrgFilter{})
 	if err != nil {
 		t.Fatalf("装配流程服务失败：%v", err)

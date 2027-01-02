@@ -8,7 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"platform/pkg/authx"
+	"strata/pkg/authx"
+	"strata/pkg/i18n"
 )
 
 // EnvFunc 读取环境变量的函数，便于单测注入。 | EnvFunc is a function to read environment variables, convenient for unit test injection.
@@ -89,7 +90,7 @@ func (s *Server) Handler() http.Handler {
 	if s.logging || s.apiLog != nil {
 		h = accessLogMiddleware(h, s.apiLog, s.logging)
 	}
-	return h
+	return i18n.Middleware(h)
 }
 
 // Routes 描述当前生效的下游路由，供排查使用。 | Routes describe the currently active downstream routes for troubleshooting purposes.
@@ -110,7 +111,7 @@ func (s *Server) proxyHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rt := s.match(r.URL.Path)
 		if rt == nil {
-			writeJSON(w, http.StatusNotFound, map[string]any{"code": 40401, "message": "未找到可用的下游服务"})
+			writeJSON(w, http.StatusNotFound, map[string]any{"code": 40401, "message": i18n.T(i18n.FromRequest(r), "no downstream service found for this path")})
 			return
 		}
 		rt.proxy.ServeHTTP(w, r)
@@ -185,7 +186,7 @@ func newReverseProxy(target *url.URL) *httputil.ReverseProxy {
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
 		l := logger()
 		l.Error("下游服务请求失败", "service", target.String(), "path", r.URL.Path, "err", err)
-		writeJSON(w, http.StatusBadGateway, map[string]any{"code": 50201, "message": "下游服务不可用"})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"code": 50201, "message": i18n.T(i18n.FromRequest(r), "downstream service is unavailable")})
 	}
 	return proxy
 }

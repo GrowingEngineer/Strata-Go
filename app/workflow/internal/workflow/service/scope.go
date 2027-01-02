@@ -3,18 +3,18 @@ package service
 import (
 	"context"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/authx"
-	"platform/pkg/datascope"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/authx"
+	"strata/pkg/datascope"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // scopeCustom 是自定义组织范围常量，保留以兼容既有调用方与测试。 | scopeCustom is a custom organization-wide constant reserved to accommodate existing callers and tests.
 const scopeCustom authx.DataScope = datascope.ScopeCustom
 
 // ScopeSource 是数据权限解析所需的只读数据源契约。 | ScopeSource is a read-only data source contract required for data permission resolution.
-// 具体实现位于 repo 层，只读访问 platform_iam 的角色数据权限与组织闭包。 | The specific implementation resides in the repo layer, accessing role and organization data permissions of platform_iam in read-only mode.
+// 具体实现位于 repo 层，只读访问 strata_iam 的角色数据权限与组织闭包。 | The specific implementation resides in the repo layer, accessing role and organization data permissions of strata_iam in read-only mode.
 type ScopeSource interface {
 	ListDataScopesByUser(ctx context.Context, q dbx.Querier, tenantID, userID int64) ([]model.DataScope, error)
 	ListSubtreeIDs(ctx context.Context, q dbx.Querier, rootID int64) ([]int64, error)
@@ -37,14 +37,14 @@ func NewDataScopeResolver(src ScopeSource) *DataScopeResolver {
 // Resolve 按当前登录人的角色数据权限产出组织过滤条件。 | Resolve outputs organizational filter criteria based on the current login's role, data, permissions, and permissions.
 func (r *DataScopeResolver) Resolve(ctx context.Context, claims *authx.Claims) (authx.OrgFilter, error) {
 	if claims == nil {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if r == nil || r.src == nil {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, "数据权限解析器未装配")
+		return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, "data scope resolver is not configured")
 	}
 	scopes, err := r.src.ListDataScopesByUser(ctx, nil, claims.CompanyID, claims.UserID)
 	if err != nil {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, "查询数据权限失败: "+err.Error())
+		return authx.OrgFilter{}, errcode.Newf(errcode.CodeInternal, "failed to query data scope: %v", err.Error())
 	}
 	return BuildOrgFilter(claims.CompanyID, claims.OrgID, claims.OrgPath, scopes,
 		func(rootID int64) ([]int64, error) {

@@ -80,17 +80,17 @@ AIGC:
 
 | 服务 | 职责 | 明确不负责 | 独立库 |
 |---|---|---|---|
-| `gateway` | 路由、JWT 验签、限流熔断、审计日志、接口调用日志采集、灰度 | 业务判断 | 无（接口调用日志写入 `platform_base.sys_api_log`） |
-| `iam` | 认证 SSO、用户、组织树、岗位、角色、菜单权限、数据权限、单点登出 | 业务数据 | platform_iam |
-| `workflow` | 流程定义、实例、任务、表单、待办、抄送、审批记录、流程监控 | 业务单据数据 | platform_wf |
+| `gateway` | 路由、JWT 验签、限流熔断、审计日志、接口调用日志采集、灰度 | 业务判断 | 无（接口调用日志写入 `strata_base.sys_api_log`） |
+| `iam` | 认证 SSO、用户、组织树、岗位、角色、菜单权限、数据权限、单点登出 | 业务数据 | strata_iam |
+| `workflow` | 流程定义、实例、任务、表单、待办、抄送、审批记录、流程监控 | 业务单据数据 | strata_wf |
 | `oa` | 公文、请假、考勤、会议、用章、通知公告 | 审批流转逻辑 | biz_oa |
 | `finance` | 报销、付款、发票、预算、总账、凭证、期间结账 | 不做流程流转 | biz_finance |
 | `operation` | 合同、项目、经营目标、业务量、经营分析 | 不做记账 | biz_operation |
 | `bi` | 指标口径定义、看板聚合、大屏数据 API | 只读，不回写 | biz_bi |
 | `etl` | CDC 与事件清洗、指标预聚合写入 ClickHouse | 不参与在线业务 | 无（ClickHouse） |
-| `notify` | 站内信、邮件、待办推送（PC 端） | 不管理待办状态 | platform_notify |
-| `file` | 附件上传、预览、水印、MinIO 存储 | — | platform_file |
-| `basedata` | 数据字典、统一单号生成、系统参数、接口调用日志查询与统计 | — | platform_base |
+| `notify` | 站内信、邮件、待办推送（PC 端） | 不管理待办状态 | strata_notify |
+| `file` | 附件上传、预览、水印、MinIO 存储 | — | strata_file |
+| `basedata` | 数据字典、统一单号生成、系统参数、接口调用日志查询与统计 | — | strata_base |
 
 边界红线：
 1. 一个服务一个独立 database，禁止跨库查询与 join。
@@ -99,23 +99,23 @@ AIGC:
 
 ### 3.1 数据库清单（9 库）
 
-已取消原 `platform_common` 共享库，按「一服务一库」拆分为 9 个库，字符集统一 `utf8mb4` / `utf8mb4_0900_ai_ci`。DDL 唯一来源为 `schema/mysql_schema.sql`，`deploy/mysql/init/01_schema.sql` 为其同步副本。
+已取消原 `strata_common` 共享库，按「一服务一库」拆分为 9 个库，字符集统一 `utf8mb4` / `utf8mb4_0900_ai_ci`。DDL 唯一来源为 `schema/mysql_schema.sql`，`deploy/mysql/init/01_schema.sql` 为其同步副本。
 
 | 序号 | 库名 | 归属服务 | 业务表数 | 主要表 |
 |---|---|---|---|---|
-| 1 | `platform_iam` | iam | 13 | `iam_tenant`、`iam_org`、`iam_org_closure`、`iam_user`、`iam_user_org`、`iam_role`、`iam_user_role`、`iam_permission`、`iam_role_permission`、`iam_data_scope`、`iam_sso_client` + 2 张事务表 |
-| 2 | `platform_wf` | workflow | 11 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc` + 2 张事务表 |
+| 1 | `strata_iam` | iam | 13 | `iam_tenant`、`iam_org`、`iam_org_closure`、`iam_user`、`iam_user_org`、`iam_role`、`iam_user_role`、`iam_permission`、`iam_role_permission`、`iam_data_scope`、`iam_sso_client` + 2 张事务表 |
+| 2 | `strata_wf` | workflow | 11 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc` + 2 张事务表 |
 | 3 | `biz_oa` | oa | 4 | `oa_leave`、`oa_document` + 2 张事务表 |
 | 4 | `biz_finance` | finance | 12 | `fin_account`、`fin_period`、`fin_budget`、`fin_budget_exec`、`fin_invoice`、`fin_expense`、`fin_expense_item`、`fin_payment`、`fin_voucher`、`fin_voucher_entry` + 2 张事务表 |
 | 5 | `biz_operation` | operation | 6 | `op_contract`、`op_project`、`op_target`、`op_biz_data` + 2 张事务表 |
 | 6 | `biz_bi` | bi | 5 | `bi_metric_def`、`bi_dashboard`、`etl_job` + 2 张事务表 |
-| 7 | `platform_base` | basedata | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log` + 2 张事务表 |
-| 8 | `platform_file` | file | 3 | `sys_file` + 2 张事务表 |
-| 9 | `platform_notify` | notify | 2（+3） | `sys_outbox`、`sys_idempotent`；`notify_template`/`notify_message`/`notify_send_log` 见 `schema/03_notify.sql` |
+| 7 | `strata_base` | basedata | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log` + 2 张事务表 |
+| 8 | `strata_file` | file | 3 | `sys_file` + 2 张事务表 |
+| 9 | `strata_notify` | notify | 2（+3） | `sys_outbox`、`sys_idempotent`；`notify_template`/`notify_message`/`notify_send_log` 见 `schema/03_notify.sql` |
 
 合计 9 库、63 张表（含 `03_notify.sql` 增量 3 张为 66 张）。
 
-`sys_outbox` 与 `sys_idempotent` 的归属约定（原 `platform_common` 中的两张公共表）：
+`sys_outbox` 与 `sys_idempotent` 的归属约定（原 `strata_common` 中的两张公共表）：
 
 - 这两张表承担的是**本地事务消息**（业务写入与消息落库在同一本地事务内提交）与**消费幂等**（按消息去重键判重），必须与被保护的业务数据处于同一 MySQL 实例的同一事务域内，跨库就退化为分布式事务。
 - 因此按「一库一份」部署：上述 9 个库各建一份 `sys_outbox`、`sys_idempotent`，共 18 张，表名不加库前缀，结构完全一致，由各服务的 `pkg/outbox` 连接本库读写。
@@ -125,8 +125,8 @@ AIGC:
 
 | 项目 | 命名规则 | 取值与示例 |
 |---|---|---|
-| Kafka 主题 | `platform.<域>.<事件>.v1`，域与 `app/` 目录同名 | 域：`iam` / `workflow` / `oa` / `finance` / `operation` / `bi` / `etl` / `notify` / `file` / `basedata`；示例 `platform.workflow.process.completed.v1`，环境变量 `KAFKA_TOPIC_PREFIX=platform` |
-| MinIO 桶 | 固定两个桶，不按服务分桶 | `platform-file`（业务附件）、`platform-archive`（归档与导出） |
+| Kafka 主题 | `strata.<域>.<事件>.v1`，域与 `app/` 目录同名 | 域：`iam` / `workflow` / `oa` / `finance` / `operation` / `bi` / `etl` / `notify` / `file` / `basedata`；示例 `strata.workflow.process.completed.v1`，环境变量 `KAFKA_TOPIC_PREFIX=strata` |
+| MinIO 桶 | 固定两个桶，不按服务分桶 | `strata-file`（业务附件）、`strata-archive`（归档与导出） |
 | ClickHouse | 库名与库内表名固定 | 库 `bi`；明细表 `bi_detail`；聚合表 `bi_agg` |
 
 完整口径、变更影响面与同步修改清单见 `docs/naming_and_conventions.zh.md`。
@@ -379,7 +379,7 @@ DRAFT → RUNNING → APPROVED
 | ETL → ClickHouse → BI | 批量 + 准实时 | 指标聚合 | 幂等 upsert |
 | BI → 前端大屏 | HTTP | 只读聚合结果 | Redis 缓存 |
 
-Kafka 主题统一格式 `platform.<域>.<事件>.v1`，域取值与 `app/` 目录同名（iam / workflow / oa / finance / operation / bi / etl / notify / file / basedata），例如 `platform.workflow.process.completed.v1`、`platform.finance.voucher.posted.v1`。新事件先定域再定事件名，禁止出现 `platform_common`、`common.*` 之类的跨域共享主题。
+Kafka 主题统一格式 `strata.<域>.<事件>.v1`，域取值与 `app/` 目录同名（iam / workflow / oa / finance / operation / bi / etl / notify / file / basedata），例如 `strata.workflow.process.completed.v1`、`strata.finance.voucher.posted.v1`。新事件先定域再定事件名，禁止出现 `strata_common`、`common.*` 之类的跨域共享主题。
 
 ### 8.1 审批结果事件契约
 
@@ -418,7 +418,7 @@ Kafka 主题统一格式 `platform.<域>.<事件>.v1`，域取值与 `app/` 目�
 5. **主键**：雪花 ID，`BIGINT UNSIGNED`，禁止 UUID 做主键。
 6. **删除**：业务数据逻辑删除 `deleted` 标记，财务凭证只红冲不删除。
 7. **字典与枚举**：状态类枚举在 Go 常量中定义，展示文案走 `basedata` 字典。
-8. **审计**：所有单据的创建、修改、审批动作写 `sys_audit_log`，按月分区。接口调用日志由网关采集写入 `platform_base.sys_api_log`（同样按月分区），记录接口、接口功能、用户、访问时间、成功/失败、耗时、脱敏截断后的调用参数与返回结果，不区分租户（运维数据）；按功能/按用户统计由 basedata 接口查询。
+8. **审计**：所有单据的创建、修改、审批动作写 `sys_audit_log`，按月分区。接口调用日志由网关采集写入 `strata_base.sys_api_log`（同样按月分区），记录接口、接口功能、用户、访问时间、成功/失败、耗时、脱敏截断后的调用参数与返回结果，不区分租户（运维数据）；按功能/按用户统计由 basedata 接口查询。
 
 ---
 
@@ -428,7 +428,7 @@ Kafka 主题统一格式 `platform.<域>.<事件>.v1`，域取值与 `app/` 目�
 
 | 层次 | 实际选型 | 版本 | 落地位置 |
 |---|---|---|---|
-| 语言 | Go | go.mod 声明 1.26.5（本机工具链 1.27.5） | 单 module `platform` |
+| 语言 | Go | go.mod 声明 1.26.5（本机工具链 1.27.5） | 单 module `strata` |
 | HTTP 服务 | 标准库 `net/http` + `ServeMux` 增强路由 | — | `pkg/` + 各 `app/*/httpapi` |
 | 服务框架 | **无第三方框架**（未引入 go-zero） | — | — |
 | 网关 | 自研 `app/gateway`（验签、路由表、限流、审计） | — | `app/gateway` |
@@ -457,7 +457,7 @@ Kafka 主题统一格式 `platform.<域>.<事件>.v1`，域取值与 `app/` 目�
 |---|---|---|
 | go-zero | 未引入 | 改用标准库，降低框架耦合 |
 | ent ORM | 未引入 | 改手写 SQL，便于复杂报表与执行计划控制 |
-| Casbin | 未引入 | 自研 RBAC，权限表在 `platform_iam` |
+| Casbin | 未引入 | 自研 RBAC，权限表在 `strata_iam` |
 | asynq 延迟任务 | 未引入 | 催办/超时/对账目前由各服务内轮询实现 |
 | etcd 配置中心 | **容器已部署、代码零接入** | `go.mod` 无 etcd 依赖，无 `etcdctl put` 脚本，`ETCD_HOSTS` 仅 compose 第 27 行定义且无代码读取；当前配置唯一来源为 `deploy/.env` → 进程环境变量 → `pkg/config` |
 | gRPC 内部通信 | 未启用 | 见 10.2 |
@@ -518,7 +518,7 @@ etcd 若后续接入，仅承担动态业务参数与配置热更新，不接管
 
 | 设计点 | 实现 |
 |---|---|
-| 镜像策略 | 单一镜像 `platform-go:local`（约 373MB）内含 12 个静态二进制，各服务以 `command` 指定启动哪一个，避免 12 次重复编译 |
+| 镜像策略 | 单一镜像 `strata-go:local`（约 373MB）内含 12 个静态二进制，各服务以 `command` 指定启动哪一个，避免 12 次重复编译 |
 | 构建方式 | 宿主机交叉编译（`bash go/build.sh`，`CGO_ENABLED=0` → linux/arm64）+ `alpine:3.20` 运行时，构建实测 3.5 秒；不依赖容器内拉取 Go 模块 |
 | 服务发现 | compose 服务名 DNS：`mysql:3306`、`workflow:8082`、`minio:9000`、`clickhouse:9000`；容器内禁用 `127.0.0.1` |
 | 网关路由 | 通过 `<SVC>_BASE_URL` 显式覆盖代码默认值（默认 `http://127.0.0.1:<port>` 在容器内指向自身），10 条路由全部指向服务名 |
@@ -526,10 +526,10 @@ etcd 若后续接入，仅承担动态业务参数与配置热更新，不接管
 | 端口暴露 | `gateway` 为 `8080:8080` 对外；其余 `127.0.0.1:<port>:<port>` 仅宿主机调试可达 |
 | 健康检查 | 各服务 `healthcheck` 用 `wget --spider /healthz`，15s 间隔、5 次重试、20s 启动宽限 |
 | 运行身份 | 镜像内以非 root 用户 `app` 运行 |
-| 构建上下文 | `.dockerignore` 排除 `app/ pkg/ web/ platform-data/ temp/`，避免每次构建打包近 1GB（仅保留 `go/bin/`） |
+| 构建上下文 | `.dockerignore` 排除 `app/ pkg/ web/ strata-data/ temp/`，避免每次构建打包近 1GB（仅保留 `go/bin/`） |
 
 实测结论（2026-12-26）：21 个容器全部 Up，11 个 HTTP 服务全部 200，基础设施全部可达，
-`platform_wf.sys_outbox` 投递状态全为 `SENT`，新建请假单审批回写耗时 **1.0 秒**。
+`strata_wf.sys_outbox` 投递状态全为 `SENT`，新建请假单审批回写耗时 **1.0 秒**。
 
 ## 12. 实施计划
 
@@ -553,7 +553,7 @@ etcd 若后续接入，仅承担动态业务参数与配置热更新，不接管
 ## 13. 工程目录结构
 
 ```
-platform/
+strata/
 ├── go.work
 ├── api/                         # protobuf 契约
 │   ├── iam/v1/ workflow/v1/ oa/v1/ finance/v1/ operation/v1/ bi/v1/

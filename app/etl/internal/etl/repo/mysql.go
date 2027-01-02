@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/etl/internal/etl/model"
+	"strata/app/etl/internal/etl/model"
 )
 
 // ErrNotFound 表示记录不存在。 | ErrNotFound indicates that a record does not exist.
-var ErrNotFound = errors.New("记录不存在")
+var ErrNotFound = errors.New("record does not exist")
 
 // MySQL 是任务定义与源数据读取的仓储。 | MySQL is the repository for task definitions and source data reading.
 //

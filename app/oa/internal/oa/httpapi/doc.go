@@ -3,8 +3,8 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/oa/internal/oa/repo"
-	"platform/app/oa/internal/oa/service"
+	"strata/app/oa/internal/oa/repo"
+	"strata/app/oa/internal/oa/service"
 )
 
 // createDoc 新建公文草稿。 | createDoc Create a new official document draft.

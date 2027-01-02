@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/pkg/dbx"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/pkg/dbx"
 )
 
 // sys_dict 与 sys_dict_item 的查询列，集中维护避免 SELECT * 带来的列顺序漂移。 | Query columns of sys_dict and sys_dict_item are centrally maintained to avoid column order drift caused by SELECT *.

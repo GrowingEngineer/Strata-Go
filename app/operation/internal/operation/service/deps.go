@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"time"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
-	"platform/pkg/remote"
+	"strata/app/operation/internal/operation/model"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
+	"strata/pkg/remote"
 )
 
 // 默认装配参数。 | Default assembly parameters.
@@ -121,7 +121,7 @@ func (w *workflowClient) startInstance(ctx context.Context, token string, in Sta
 		return nil, err
 	}
 	if detail.Inst == nil || detail.Inst.ID <= 0 {
-		return nil, errcode.New(errcode.CodeInternal, "workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -134,7 +134,7 @@ func (w *workflowClient) getInstance(ctx context.Context, token string, instID i
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -159,7 +159,7 @@ func (w *workflowDirect) getInstance(ctx context.Context, token string, instID i
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "operation: workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "operation: workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -184,7 +184,7 @@ func (b *basedataClient) nextSerial(ctx context.Context, token, bizType string) 
 		serial = *out.Item
 	}
 	if serial.Serial == "" {
-		return nil, errcode.New(errcode.CodeInternal, "basedata 未返回单号")
+		return nil, errcode.New(errcode.CodeInternal, "basedata did not return a document number")
 	}
 	return &serial, nil
 }

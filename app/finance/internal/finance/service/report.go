@@ -3,11 +3,11 @@ package service
 import (
 	"context"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
 )
 
 // AccountBalanceRow 是科目余额表的一行。 | AccountBalanceRow is a row in the account balance sheet.
@@ -44,7 +44,7 @@ type TrialBalanceReport struct {
 // 期初余额取同年度 1 月至上月已过账分录累计，本期发生额取本月已过账分录。 | Beginning balance is the cumulative posted entries from January to last month of the same year; current period activity is the posted entries for this month.
 func (s *Service) TrialBalanceReport(ctx context.Context, id *Identity, year, month int) (*TrialBalanceReport, error) {
 	if !isValidPeriod(year, month) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年月不合法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid year/month")
 	}
 	if err := requireTenant(id); err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func (s *Service) TrialBalanceReport(ctx context.Context, id *Identity, year, mo
 	report.UnbalancedBy = diff
 	report.Balanced = diff.IsZero()
 	if !report.Balanced {
-		return nil, errcode.New(errcode.CodeInternal, "试算平衡表借贷不平衡，差额="+diff.StringFixed(2))
+		return nil, errcode.Newf(errcode.CodeInternal, "trial balance is unbalanced; difference=%v", diff.StringFixed(2))
 	}
 	return report, nil
 }

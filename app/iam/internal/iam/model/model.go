@@ -1,4 +1,4 @@
-// Package model 定义 IAM 服务的领域模型，字段与 platform_iam 库表一一对应。 | The model package defines the domain model of the IAM service; fields correspond one-to-one with the platform_iam database table.
+// Package model 定义 IAM 服务的领域模型，字段与 strata_iam 库表一一对应。 | The model package defines the domain model of the IAM service; fields correspond one-to-one with the strata_iam database table.
 package model
 
 import "time"

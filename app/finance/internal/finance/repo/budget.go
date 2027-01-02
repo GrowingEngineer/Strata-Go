@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"strings"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
 )
 
 // budgetColumns 是 fin_budget 的查询列，顺序与 scanBudget 保持一致。 | budgetColumns Columns to query in fin_budget, order consistent with scanBudget.
@@ -31,7 +31,7 @@ func (r *Repo) CreateBudget(ctx context.Context, b *model.Budget) error {
 			"total_amount, used_amount, frozen_amount, version) VALUES (?,?,?,?,?,?,?,?,?,?)",
 		b.ID, b.TenantID, b.OrgID, nullableString(b.OrgPath), b.Year, b.SubjectCode,
 		b.TotalAmount, b.UsedAmount, b.FrozenAmount, b.Version)
-	return mapRepoErr(err, "", "同一组织、年度、科目的预算已存在: "+b.SubjectCode)
+	return mapRepoErr(err, "", "A budget already exists for the same organization, year and subject: "+b.SubjectCode)
 }
 
 // GetBudget 按主键查询预算。 | GetBudget Query budget by primary key.
@@ -40,7 +40,7 @@ func (r *Repo) GetBudget(ctx context.Context, tenantID, id int64) (*model.Budget
 		"SELECT "+budgetColumns+" FROM fin_budget WHERE tenant_id = ? AND id = ?", tenantID, id)
 	b, err := scanBudget(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "预算不存在", "")
+		return nil, mapRepoErr(err, "budget does not exist", "")
 	}
 	return &b, nil
 }
@@ -51,7 +51,7 @@ func (r *Repo) LockBudget(ctx context.Context, tx *sql.Tx, tenantID, id int64) (
 		"SELECT "+budgetColumns+" FROM fin_budget WHERE tenant_id = ? AND id = ? FOR UPDATE", tenantID, id)
 	b, err := scanBudget(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "预算不存在", "")
+		return nil, mapRepoErr(err, "budget does not exist", "")
 	}
 	return &b, nil
 }
@@ -197,7 +197,7 @@ func (r *Repo) GetExec(ctx context.Context, q dbx.Querier, tenantID, budgetID in
 	var e model.BudgetExec
 	err := row.Scan(&e.ID, &e.TenantID, &e.BudgetID, &e.BizType, &e.BizID, &e.Amount, &e.ExecType, &e.ExecTime)
 	if err != nil {
-		return nil, mapRepoErr(err, "预算执行流水不存在", "")
+		return nil, mapRepoErr(err, "budget execution transaction does not exist", "")
 	}
 	return &e, nil
 }

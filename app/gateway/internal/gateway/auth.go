@@ -4,8 +4,9 @@ import (
 	"net/http"
 	"strings"
 
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // whitelist 是免鉴权路径（精确匹配）。 | whitelist is an authentication-free path (exact match).
@@ -37,6 +38,7 @@ func IsWhitelisted(path string) bool {
 // authMiddleware 校验 JWT 并核验 Redis 会话（含 token_version 比对）。 | authMiddleware validates JWT and verifies the Redis session (including token_version comparison).
 func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		loc := i18n.FromRequest(r)
 		if IsWhitelisted(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
@@ -45,7 +47,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if token == "" {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{
 				"code":    int(errcode.CodeUnauthenticated),
-				"message": "缺少访问令牌",
+				"message": i18n.T(loc, "missing access token"),
 			})
 			return
 		}
@@ -53,7 +55,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{
 				"code":    int(errcode.CodeUnauthenticated),
-				"message": "访问令牌无效或已过期",
+				"message": i18n.T(loc, "access token is invalid or expired"),
 			})
 			return
 		}
@@ -62,14 +64,14 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			if err != nil {
 				writeJSON(w, http.StatusServiceUnavailable, map[string]any{
 					"code":    int(errcode.CodeUnavailable),
-					"message": "会话服务暂不可用",
+					"message": i18n.T(loc, "session service is unavailable"),
 				})
 				return
 			}
 			if !ok {
 				writeJSON(w, http.StatusUnauthorized, map[string]any{
 					"code":    int(errcode.CodeUnauthenticated),
-					"message": "登录状态已失效，请重新登录",
+					"message": i18n.T(loc, "login session is no longer valid; please sign in again"),
 				})
 				return
 			}

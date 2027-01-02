@@ -3,13 +3,12 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"strconv"
 	"time"
 
-	"platform/pkg/errcode"
-	"platform/pkg/remote"
+	"strata/pkg/errcode"
+	"strata/pkg/remote"
 )
 
 // WorkflowInstance 是 workflow 实例的本地投影，只声明 OA 需要的字段。 | WorkflowInstance is the local projection of the workflow instance, only declaring the fields required by OA.
@@ -107,7 +106,7 @@ func (w *workflowClient) startInstance(ctx context.Context, token string, in Sta
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -120,7 +119,7 @@ func (w *workflowClient) getInstance(ctx context.Context, token string, instID i
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -145,7 +144,7 @@ func (w *workflowDirect) getInstance(ctx context.Context, token string, instID i
 		return nil, err
 	}
 	if detail.Inst == nil {
-		return nil, errcode.New(errcode.CodeInternal, "oa: workflow 未返回流程实例")
+		return nil, errcode.New(errcode.CodeInternal, "oa: workflow did not return a process instance")
 	}
 	return &detail, nil
 }
@@ -163,7 +162,7 @@ func (b *basedataClient) nextSerial(ctx context.Context, token, bizType string) 
 		return nil, err
 	}
 	if serial.Serial == "" {
-		return nil, errcode.New(errcode.CodeInternal, "basedata 未返回单号")
+		return nil, errcode.New(errcode.CodeInternal, "basedata did not return a document number")
 	}
 	return &serial, nil
 }
@@ -199,19 +198,19 @@ func (f *fileClient) validateAttachments(ctx context.Context, token string, ids 
 		return nil
 	}
 	if len(ids) > 20 {
-		return errcode.New(errcode.CodeInvalidArgument, "附件数量不能超过 20 个")
+		return errcode.New(errcode.CodeInvalidArgument, "attachments cannot exceed 20 files")
 	}
 	seen := make(map[int64]struct{}, len(ids))
 	for _, id := range ids {
 		if id <= 0 {
-			return errcode.New(errcode.CodeInvalidArgument, "附件 file_id 非法: "+strconv.FormatInt(id, 10))
+			return errcode.Newf(errcode.CodeInvalidArgument, "invalid attachment file_id: %v", strconv.FormatInt(id, 10))
 		}
 		if _, ok := seen[id]; ok {
 			continue
 		}
 		seen[id] = struct{}{}
 		if _, err := f.metadata(ctx, token, id); err != nil {
-			return errcode.New(errcode.CodeInvalidArgument, fmt.Sprintf("附件不存在或无权访问: %d", id)).WithCause(err)
+			return errcode.Newf(errcode.CodeInvalidArgument, "attachment does not exist or access is denied: %d", id).WithCause(err)
 		}
 	}
 	return nil

@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package platform.bi.v1;
+package strata.bi.v1;
 
-option go_package = "platform/gen/go/bi/v1;biv1";
+option go_package = "strata/gen/go/bi/v1;biv1";
 
 // 数据分析服务（BiService）v1 契约。P0 仅提供健康探测占位 RPC， | Data Analysis Service (BiService) v1 Contract. P0 only provides a placeholder RPC for health checks,
 // 业务接口在对应阶段按领域补充。 | The business interface is supplemented according to the domain at the corresponding stage.

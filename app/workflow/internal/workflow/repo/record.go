@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"time"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/dbx"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/dbx"
 )
 
 const recordColumns = `id, tenant_id, inst_id, node_key, node_name, task_id, operator_id, action,

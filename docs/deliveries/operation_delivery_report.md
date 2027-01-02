@@ -70,7 +70,7 @@ The 4 business tables already present in `schema/mysql_schema.sql`; no schema ch
 | `op_target` | Operation targets: year, organization, metric, target value |
 | `op_biz_data` | Operational data reports: organization, metric, business date, value, source |
 
-Cross-database dependencies: `platform_iam.iam_data_scope`, `platform_iam.iam_org_closure` (data permissions), `sys_idempotent` (event idempotency).
+Cross-database dependencies: `strata_iam.iam_data_scope`, `strata_iam.iam_org_closure` (data permissions), `sys_idempotent` (event idempotency).
 
 ---
 
@@ -163,7 +163,7 @@ Receipt rule: only `APPROVED` / `COMPLETED` can record receipts; cumulative rece
 ### 3.4 Approval Write-Back Mechanism
 
 - Initiation: `submit` calls workflow `POST /api/v1/workflow/instances` with process key `op_contract` (overridable by `WF_PROCESS_CODE_CONTRACT`)
-- Primary channel: Kafka topic `platform.workflow.process.completed.v1`, consumed idempotently by `event_id` via `sys_idempotent`
+- Primary channel: Kafka topic `strata.workflow.process.completed.v1`, consumed idempotently by `event_id` via `sys_idempotent`
 - Fallback channel: when `KAFKA_BROKERS` is not configured the log prints `event consumption disabled reason="KAFKA_BROKERS not configured" fallback="60s fallback polling"` and a 60-second polling loop checks terminal states of workflow instances for contracts in approval
 - This acceptance environment used the fallback channel (log in section 5, E1)
 
@@ -280,7 +280,7 @@ Conclusion: **the full contract loop — create → submit for approval → appr
 
 | Item | Status | Reason |
 |---|---|---|
-| Kafka event-consumption primary channel | **Not tested** | `KAFKA_BROKERS` is not configured in this environment, so the service degraded to 60-second fallback polling by design; the `platform.workflow.process.completed.v1` consumer and `sys_idempotent` idempotency exist in code only |
+| Kafka event-consumption primary channel | **Not tested** | `KAFKA_BROKERS` is not configured in this environment, so the service degraded to 60-second fallback polling by design; the `strata.workflow.process.completed.v1` consumer and `sys_idempotent` idempotency exist in code only |
 | Approval rejection (`REJECTED`) write-back | **Not tested** | Only the approval path was exercised this round; rejection shares the same write-back logic but was not requested separately |
 | Project `CLOSED` terminal-state blocking | **Not tested** | No `CLOSED` data was constructed to verify "no further edits or cost recording" |
 | Progress 100 auto-transition to `COMPLETED` | **Not tested** | Progress only reached 30 this round; the branch exists in code but was not exercised |
@@ -336,7 +336,7 @@ Organization tree: `1 HQ Group Headquarters path=/`, `2 RD R&D Center path=/1`, 
 
 | # | Open item | Impact | Recommendation |
 |---|---|---|---|
-| 1 | Kafka event consumption not verified on a real chain | If fallback polling were disabled in a multi-instance deployment, approval status write-back could be delayed or lost | Configure `KAFKA_BROKERS` and test consumption of `platform.workflow.process.completed.v1` plus `sys_idempotent` |
+| 1 | Kafka event consumption not verified on a real chain | If fallback polling were disabled in a multi-instance deployment, approval status write-back could be delayed or lost | Configure `KAFKA_BROKERS` and test consumption of `strata.workflow.process.completed.v1` plus `sys_idempotent` |
 | 2 | Rejection (`REJECTED`) path not tested | Whether a rejected contract can be edited and resubmitted is unverified | Test `reject` → `PUT /contracts/{id}` → second `submit` end to end |
 | 3 | Project `CLOSED` terminal-state blocking not tested | Whether closed projects still accept cost/progress is unverified | Construct `CLOSED` data and verify the blocking code |
 | 4 | Progress 100 auto-transition to `COMPLETED` not tested | Automatic completion transition unverified | Send one `progress=100` request and verify the transition |

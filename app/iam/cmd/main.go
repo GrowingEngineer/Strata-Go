@@ -15,16 +15,16 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"platform/app/iam/internal/iam"
-	"platform/app/iam/internal/iam/httpapi"
-	"platform/app/iam/internal/iam/orgtree"
-	"platform/app/iam/internal/iam/repo"
-	"platform/app/iam/internal/iam/service"
-	"platform/pkg/config"
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
-	"platform/pkg/otelx"
-	"platform/pkg/session"
+	"strata/app/iam/internal/iam"
+	"strata/app/iam/internal/iam/httpapi"
+	"strata/app/iam/internal/iam/orgtree"
+	"strata/app/iam/internal/iam/repo"
+	"strata/app/iam/internal/iam/service"
+	"strata/pkg/config"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
+	"strata/pkg/otelx"
+	"strata/pkg/session"
 )
 
 const version = "0.1.0"
@@ -94,7 +94,7 @@ func run() error {
 	store := repo.New(database)
 	tree := orgtree.New(store, store)
 	svc, err := service.New(service.Options{
-		TenantCode:  config.StringEnv("IAM_TENANT_CODE", "platform"),
+		TenantCode:  config.StringEnv("IAM_TENANT_CODE", "strata"),
 		TokenIssuer: cfg.JWT.Issuer,
 		TokenSecret: cfg.JWT.Secret,
 		TokenTTL:    cfg.JWT.AccessTTL,

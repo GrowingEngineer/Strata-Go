@@ -4,7 +4,7 @@
 set -uo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_DIR="${PLATFORM_RUN_DIR:-$PROJECT_DIR/temp}"
+RUN_DIR="${STRATA_RUN_DIR:-$PROJECT_DIR/temp}"
 PID_DIR="$RUN_DIR/run"
 
 stop_pid() {
@@ -45,7 +45,7 @@ for port in 8080 8081 8082 8083 8084 8085 8086 8087 8088 8089 8090; do
   for pid in $pids; do
     cmd="$(ps -o command= -p "$pid" 2>/dev/null)"
     case "$cmd" in
-      *platform*|*bin-*|*outboxd*)
+      *strata*|*bin-*|*outboxd*)
         kill "$pid" 2>/dev/null
         stop_pid "port$port" "$pid"
         ;;

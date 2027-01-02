@@ -7,8 +7,8 @@ import (
 	"errors"
 	"time"
 
-	"platform/app/workflow/internal/workflow/repo"
-	"platform/pkg/authx"
+	"strata/app/workflow/internal/workflow/repo"
+	"strata/pkg/authx"
 )
 
 // DefaultTokenTTL 是访问令牌默认有效期，与 IAM 侧保持一致。 | DefaultTokenTTL is the default validity period for access tokens, consistent with IAM side.

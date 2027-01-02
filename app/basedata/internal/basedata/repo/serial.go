@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/pkg/dbx"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/pkg/dbx"
 )
 
 // serialRetryAttempts 是并发瞬时错误的最大重试次数。 | serialRetryAttempts is the maximum number of retry attempts for transient concurrent errors.

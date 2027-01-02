@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
 )
 
 // EntryInput 是凭证分录入参。 | EntryInput is the voucher entry parameter.
@@ -100,7 +100,7 @@ func (s *Service) UpdateVoucher(ctx context.Context, id *Identity, voucherID int
 		return nil, err
 	}
 	if current.Status != model.VoucherDraft {
-		return nil, errcode.New(errcode.CodeConflict, "凭证已过账或已作废，禁止修改")
+		return nil, errcode.New(errcode.CodeConflict, "voucher is posted or voided; modification is not allowed")
 	}
 	if err := s.ensurePeriodOpen(ctx, id.TenantID, current.Year, current.Month); err != nil {
 		return nil, err
@@ -138,16 +138,16 @@ func (s *Service) PostVoucher(ctx context.Context, id *Identity, voucherID int64
 			return err
 		}
 		if v.Status == model.VoucherPosted {
-			return errcode.New(errcode.CodeFailedPrecondition, "凭证已过账，禁止重复过账")
+			return errcode.New(errcode.CodeFailedPrecondition, "voucher is already posted; duplicate posting is not allowed")
 		}
 		if v.Status != model.VoucherDraft {
-			return errcode.New(errcode.CodeFailedPrecondition, "仅草稿凭证可以过账")
+			return errcode.New(errcode.CodeFailedPrecondition, "only draft vouchers can be posted")
 		}
 		if err := s.ensurePeriodOpenTx(ctx, tx, id.TenantID, v.Year, v.Month); err != nil {
 			return err
 		}
 		if !v.TotalDebit.Equal(v.TotalCredit) || v.TotalDebit.IsZero() {
-			return errcode.New(errcode.CodeInvalidArgument, "借贷不平衡，禁止过账")
+			return errcode.New(errcode.CodeInvalidArgument, "debits and credits are unbalanced; posting is not allowed")
 		}
 		now := time.Now()
 		ok, err := s.repo.UpdateVoucherStatus(ctx, tx, id.TenantID, voucherID,
@@ -156,7 +156,7 @@ func (s *Service) PostVoucher(ctx context.Context, id *Identity, voucherID int64
 			return err
 		}
 		if !ok {
-			return errcode.New(errcode.CodeFailedPrecondition, "凭证状态已变化，请刷新后重试")
+			return errcode.New(errcode.CodeFailedPrecondition, "voucher status has changed; please refresh and retry")
 		}
 		return nil
 	})
@@ -182,7 +182,7 @@ func (s *Service) VoidVoucher(ctx context.Context, id *Identity, voucherID int64
 			return err
 		}
 		if v.Status != model.VoucherPosted {
-			return errcode.New(errcode.CodeFailedPrecondition, "仅已过账凭证可以作废")
+			return errcode.New(errcode.CodeFailedPrecondition, "only posted vouchers can be voided")
 		}
 		if err := s.ensurePeriodOpenTx(ctx, tx, id.TenantID, v.Year, v.Month); err != nil {
 			return err
@@ -193,7 +193,7 @@ func (s *Service) VoidVoucher(ctx context.Context, id *Identity, voucherID int64
 			return err
 		}
 		if !ok {
-			return errcode.New(errcode.CodeFailedPrecondition, "凭证状态已变化，请刷新后重试")
+			return errcode.New(errcode.CodeFailedPrecondition, "voucher status has changed; please refresh and retry")
 		}
 		return nil
 	})
@@ -264,7 +264,7 @@ func (s *Service) TrialBalance(ctx context.Context, id *Identity, year, month in
 		return nil, err
 	}
 	if !isValidPeriod(year, month) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年月不合法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid year/month")
 	}
 	sums, err := s.repo.SumPostedEntries(ctx, id.TenantID, year, month)
 	if err != nil {
@@ -324,7 +324,7 @@ func (s *Service) TrialBalance(ctx context.Context, id *Identity, year, month in
 	out.UnbalancedBy = diff
 	out.Balanced = diff.IsZero()
 	if !out.Balanced {
-		return nil, errcode.New(errcode.CodeInternal, "试算平衡表借贷不平衡，差额="+diff.StringFixed(2))
+		return nil, errcode.Newf(errcode.CodeInternal, "trial balance is unbalanced; difference=%v", diff.StringFixed(2))
 	}
 	return out, nil
 }
@@ -332,14 +332,14 @@ func (s *Service) TrialBalance(ctx context.Context, id *Identity, year, month in
 // ensurePeriodOpenTx 在事务内校验期间未关账。 | ensurePeriodOpenTx checks within the transaction that the period is not closed.
 func (s *Service) ensurePeriodOpenTx(ctx context.Context, tx *sql.Tx, tenantID int64, year, month int) error {
 	if !isValidPeriod(year, month) {
-		return errcode.New(errcode.CodeInvalidArgument, "会计年月不合法")
+		return errcode.New(errcode.CodeInvalidArgument, "invalid accounting year/month")
 	}
 	period, err := s.repo.GetPeriod(ctx, tx, tenantID, year, month)
 	if err != nil {
 		return err
 	}
 	if period.Status == model.PeriodClosed {
-		return errcode.New(errcode.CodeConflict, "会计期间已关账，禁止新增或修改凭证")
+		return errcode.New(errcode.CodeConflict, "accounting period is closed; adding or modifying vouchers is not allowed")
 	}
 	return nil
 }
@@ -353,16 +353,16 @@ func (s *Service) ensurePeriodOpenTx(ctx context.Context, tx *sql.Tx, tenantID i
 //  4. 借贷合计相等且非零。 | 4. The total debit and credit are equal and non-zero.
 func (s *Service) buildEntries(ctx context.Context, tenantID int64, in []EntryInput) ([]model.VoucherEntry, decimals.Amount, decimals.Amount, error) {
 	if len(in) == 0 {
-		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "凭证至少需要一条分录")
+		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "voucher requires at least one entry")
 	}
 	if len(in) > 200 {
-		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "凭证分录不能超过 200 条")
+		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "voucher cannot contain more than 200 entries")
 	}
 	codes := make([]string, 0, len(in))
 	for _, e := range in {
 		code := strings.TrimSpace(e.AccountCode)
 		if code == "" {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "分录科目编码不能为空")
+			return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "entry subject code cannot be empty")
 		}
 		codes = append(codes, code)
 	}
@@ -378,24 +378,24 @@ func (s *Service) buildEntries(ctx context.Context, tenantID int64, in []EntryIn
 		acc, ok := accounts[code]
 		if !ok {
 			return nil, decimals.Zero(), decimals.Zero(),
-				errcode.New(errcode.CodeInvalidArgument, "科目不存在: "+code)
+				errcode.Newf(errcode.CodeInvalidArgument, "subject does not exist: %v", code)
 		}
 		if acc.Status != model.AccountEnabled {
 			return nil, decimals.Zero(), decimals.Zero(),
-				errcode.New(errcode.CodeInvalidArgument, "科目已停用: "+code)
+				errcode.Newf(errcode.CodeInvalidArgument, "subject is disabled: %v", code)
 		}
 		if !acc.IsLeaf {
 			return nil, decimals.Zero(), decimals.Zero(),
-				errcode.New(errcode.CodeInvalidArgument, "科目不是叶子科目，不能记账: "+code)
+				errcode.Newf(errcode.CodeInvalidArgument, "subject is not a leaf account and cannot be posted to: %v", code)
 		}
 		debit := model.NormalizeAmount(e.DebitAmount)
 		credit := model.NormalizeAmount(e.CreditAmount)
 		if debit.IsNegative() || credit.IsNegative() {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "分录金额不能为负数")
+			return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "entry amount cannot be negative")
 		}
 		if debit.IsZero() == credit.IsZero() {
 			return nil, decimals.Zero(), decimals.Zero(),
-				errcode.New(errcode.CodeInvalidArgument, "第 "+strconv.Itoa(i+1)+" 行分录的借方与贷方必须且只能填一项")
+				errcode.Newf(errcode.CodeInvalidArgument, "entry on line %v must fill exactly one of debit or credit", strconv.Itoa(i+1))
 		}
 		totalDebit = totalDebit.Add(debit)
 		totalCredit = totalCredit.Add(credit)
@@ -410,11 +410,11 @@ func (s *Service) buildEntries(ctx context.Context, tenantID int64, in []EntryIn
 		})
 	}
 	if totalDebit.IsZero() {
-		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "借贷合计不能为零")
+		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "debit/credit total cannot be zero")
 	}
 	if !totalDebit.Equal(totalCredit) {
 		return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument,
-			"借贷不平衡：借方合计 %s，贷方合计 %s", totalDebit.StringFixed(2), totalCredit.StringFixed(2))
+			"debits and credits are unbalanced: total debit %s, total credit %s", totalDebit.StringFixed(2), totalCredit.StringFixed(2))
 	}
 	return entries, totalDebit, totalCredit, nil
 }

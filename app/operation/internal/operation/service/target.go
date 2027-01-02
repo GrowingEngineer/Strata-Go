@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"time"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/app/operation/internal/operation/repo"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/operation/internal/operation/model"
+	"strata/app/operation/internal/operation/repo"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
 )
 
 // CreateTargetInput 是新建经营目标入参。 | CreateTargetInput is the input parameter for creating a new business target.
@@ -46,13 +46,13 @@ func (s *Service) CreateTarget(ctx context.Context, id *Identity, in CreateTarge
 		return nil, err
 	}
 	if in.Year < 2000 || in.Year > 2999 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年度必须在 2000~2999 之间")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "year must be between 2000 and 2999")
 	}
-	metricCode, err := requireText(in.MetricCode, "指标编码")
+	metricCode, err := requireText(in.MetricCode, "metric code")
 	if err != nil {
 		return nil, err
 	}
-	if err := requirePositive(in.TargetValue, "目标值"); err != nil {
+	if err := requirePositive(in.TargetValue, "target value"); err != nil {
 		return nil, err
 	}
 	orgID := in.OrgID
@@ -60,7 +60,7 @@ func (s *Service) CreateTarget(ctx context.Context, id *Identity, in CreateTarge
 		orgID = id.OrgID
 	}
 	if orgID <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "组织不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "organization cannot be empty")
 	}
 	target := &model.Target{
 		TenantID:    id.TenantID,
@@ -85,7 +85,7 @@ func (s *Service) UpdateTarget(
 	if err := requireTenant(id); err != nil {
 		return nil, err
 	}
-	if err := requirePositive(in.TargetValue, "目标值"); err != nil {
+	if err := requirePositive(in.TargetValue, "target value"); err != nil {
 		return nil, err
 	}
 	err := s.withTx(ctx, func(ctx context.Context, tx *sql.Tx) error {
@@ -94,7 +94,7 @@ func (s *Service) UpdateTarget(
 			return lerr
 		}
 		if !visibleOrgOnly(id.Scope, current.OrgID) {
-			return errcode.New(errcode.CodePermissionDenied, "无权修改该组织目标")
+			return errcode.New(errcode.CodePermissionDenied, "not authorized to modify this organization target")
 		}
 		return s.repo.UpdateTargetValue(ctx, tx, id.TenantID, targetID, in.TargetValue)
 	})
@@ -131,10 +131,10 @@ func (s *Service) TargetsAchievement(
 		year = time.Now().Year()
 	}
 	if year < 2000 || year > 2999 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年度必须在 2000~2999 之间")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "year must be between 2000 and 2999")
 	}
 	if q.Month < 0 || q.Month > 12 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "月份必须在 1~12 之间（不传表示全年）")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "month must be between 1 and 12 (omit for the full year)")
 	}
 	start := model.NewDate(year, time.Month(1), 1)
 	end := model.NewDate(year, time.Month(12), 31)

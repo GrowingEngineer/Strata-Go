@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
 )
 
 // initPeriodsReq 是初始化年度会计期间的请求体。 | initPeriodsReq is the request body for initializing annual accounting periods.
@@ -101,7 +101,7 @@ func (h *Handler) reopenPeriod(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "反关账必须填写原因"))
+		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "reason is required when reversing period close"))
 		return
 	}
 	period, err := h.svc.ReopenPeriod(r.Context(), id, year, month, req.Reason)

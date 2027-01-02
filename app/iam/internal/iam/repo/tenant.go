@@ -3,8 +3,8 @@ package repo
 import (
 	"context"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 const tenantColumns = "id, code, name, status, create_time, update_time"

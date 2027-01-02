@@ -58,7 +58,7 @@ func NewConfig(brokers []string, groupID string) Config {
 	return Config{
 		Brokers:        brokers,
 		GroupID:        groupID,
-		ClientID:       "platform",
+		ClientID:       "strata",
 		AutoCommit:     false,
 		CommitInterval: time.Second,
 		MaxRetries:     3,

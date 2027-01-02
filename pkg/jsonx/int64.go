@@ -1,6 +1,6 @@
 // Package jsonx 提供 JSON 编解码的兼容辅助类型。 | Package jsonx provides compatible helper types for JSON encoding and decoding.
 //
-// 平台内的业务主键是 19 位雪花 ID，超出 JavaScript Number.MAX_SAFE_INTEGER | The business primary key within the platform is a 19-digit Snowflake ID, exceeding JavaScript's Number.MAX_SAFE_INTEGER.
+// 平台内的业务主键是 19 位雪花 ID，超出 JavaScript Number.MAX_SAFE_INTEGER | The business primary key within the strata is a 19-digit Snowflake ID, exceeding JavaScript's Number.MAX_SAFE_INTEGER.
 // （9007199254740991），前端必须以字符串形式传输才能保证精度。为了让后端 | (9007199254740991), the frontend must transmit as a string to ensure precision. For the backend:
 // 同时接受「规范的数字」「前端为防精度丢失而提交的字符串」两种写法， | At the same time, it accepts both 'standard numbers' and 'strings submitted by the frontend to prevent precision loss'.
 // 这里提供 Int64 类型：解码时兼容两种形式，编码时统一输出字符串。 | Int64 type is provided here: compatible with both forms when decoding, and outputs as a string when encoding.

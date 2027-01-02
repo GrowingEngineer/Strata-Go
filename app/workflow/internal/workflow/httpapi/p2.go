@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/workflow/internal/workflow/service"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/service"
+	"strata/pkg/errcode"
 )
 
 // getDefForm 返回流程定义绑定的表单定义与 schema。 | getDefForm Return the form definition and schema bound to the workflow definition.
@@ -127,7 +127,7 @@ func (h *Handler) listCCs(w http.ResponseWriter, r *http.Request) {
 	if raw := queryString(r, "read_flag"); raw != "" {
 		parsed, convErr := strconv.Atoi(raw)
 		if convErr != nil || (parsed != 0 && parsed != 1) {
-			writeErr(w, errcode.New(errcode.CodeInvalidArgument, "read_flag 只支持 0 或 1"))
+			writeErr(w, errcode.New(errcode.CodeInvalidArgument, "read_flag only supports 0 or 1"))
 			return
 		}
 		value := int8(parsed)

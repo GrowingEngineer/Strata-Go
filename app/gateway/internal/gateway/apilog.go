@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
 )
 
 // 接口调用日志采集上限。 | Capture limits for API call logs.
@@ -31,7 +31,7 @@ const (
 	apiLogQueueSize = 1024
 )
 
-// APILogEntry 是一条接口调用日志，字段与 platform_base.sys_api_log 一一对应。 | APILogEntry is a single API call log record whose fields map one-to-one to platform_base.sys_api_log.
+// APILogEntry 是一条接口调用日志，字段与 strata_base.sys_api_log 一一对应。 | APILogEntry is a single API call log record whose fields map one-to-one to strata_base.sys_api_log.
 type APILogEntry struct {
 	ID           int64
 	UserID       int64

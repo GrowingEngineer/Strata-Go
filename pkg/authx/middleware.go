@@ -3,20 +3,23 @@ package authx
 import (
 	"encoding/json"
 	"net/http"
+
+	"strata/pkg/i18n"
 )
 
 // Middleware 返回 JWT 验签中间件：验签通过后把 Claims 注入上下文， | Middleware returns JWT verification middleware: after verification passes, it injects Claims into the context,
 // 失败直接返回 401。白名单路径由调用方在挂载前放行。 | Failure returns 401 directly. Whitelist paths are allowed by the caller before mounting.
 func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		loc := i18n.FromRequest(r)
 		token := BearerToken(r)
 		if token == "" {
-			writeUnauthorized(w, ErrMissingToken.Error())
+			writeUnauthorized(w, i18n.T(loc, ErrMissingToken.Error()))
 			return
 		}
 		claims, err := a.Verify(token)
 		if err != nil {
-			writeUnauthorized(w, "访问令牌无效或已过期")
+			writeUnauthorized(w, i18n.T(loc, "access token is invalid or expired"))
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(WithClaims(r.Context(), claims)))
@@ -27,9 +30,10 @@ func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 func RequireRoles(roles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			loc := i18n.FromRequest(r)
 			claims, ok := ClaimsFromContext(r.Context())
 			if !ok {
-				writeUnauthorized(w, ErrMissingToken.Error())
+				writeUnauthorized(w, i18n.T(loc, ErrMissingToken.Error()))
 				return
 			}
 			for _, role := range roles {
@@ -42,7 +46,7 @@ func RequireRoles(roles ...string) func(http.Handler) http.Handler {
 			w.WriteHeader(http.StatusForbidden)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"code":    40301,
-				"message": "无访问权限",
+				"message": i18n.T(loc, "Permission denied"),
 			})
 		})
 	}

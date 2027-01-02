@@ -6,7 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // ipLimiter 是按 IP 的令牌桶限流器。 | ipLimiter is a token bucket rate limiter by IP.
@@ -78,7 +79,7 @@ func (s *Server) rateLimitMiddleware(next http.Handler) http.Handler {
 			w.Header().Set("Retry-After", itoa(wait))
 			writeJSON(w, http.StatusTooManyRequests, map[string]any{
 				"code":    int(errcode.CodeResourceExhausted),
-				"message": "请求过于频繁，请稍后重试",
+				"message": i18n.T(i18n.FromRequest(r), "too many requests; please try again later"),
 			})
 			return
 		}

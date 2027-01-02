@@ -3,7 +3,7 @@ package model
 import (
 	"testing"
 
-	"platform/pkg/decimals"
+	"strata/pkg/decimals"
 )
 
 // TestCostCeiling 校验成本上限为预算的 120%。 | TestCostCeiling Check that cost ceiling is 120% of the budget.

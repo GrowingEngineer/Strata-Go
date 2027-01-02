@@ -1,8 +1,8 @@
 > **中文** | [English](./finance_delivery_report.md)
 
-# platform / app/finance 交付报告
+# strata / app/finance 交付报告
 
-- 交付范围：`/Users/chenghong/GolandProjects/platform` 的 `app/finance`（财务服务，端口 8084）
+- 交付范围：`/Users/chenghong/GolandProjects/strata` 的 `app/finance`（财务服务，端口 8084）
 - 报告生成时间：2026-12-24
 - 验收方式：全量静态检查 + 经 gateway（8080）真实 HTTP 端到端实测
 - 结论：**构建、静态检查、单测全绿；科目/期间/凭证/试算平衡/报销/预算/发票/付款九条链路实测通过，关键异常分支返回码与业务口径一致。**

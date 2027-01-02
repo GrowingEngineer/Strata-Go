@@ -20,8 +20,8 @@ const DefaultTokenTTL = 2 * time.Hour
 
 // 错误定义。 | Error definitions.
 var (
-	ErrMissingToken = errors.New("authx: 缺少访问令牌")
-	ErrInvalidToken = errors.New("authx: 访问令牌无效")
+	ErrMissingToken = errors.New("authx: missing access token")
+	ErrInvalidToken = errors.New("authx: invalid access token")
 )
 
 // DataScope 是数据权限范围，与组织闭包表配合下推过滤条件。 | DataScope is a data permission scope, working with organizational closure tables to push down filtering conditions.
@@ -36,7 +36,7 @@ const (
 	ScopeSelf       DataScope = "SELF"         // 仅本人 | Only self
 )
 
-// Claims 是平台访问令牌载荷，字段与 IAM 签发契约保持一致。 | Claims is the platform access token payload, fields consistent with IAM issuance contract.
+// Claims 是平台访问令牌载荷，字段与 IAM 签发契约保持一致。 | Claims is the strata access token payload, fields consistent with IAM issuance contract.
 type Claims struct {
 	UserID    int64     `json:"uid"`
 	Username  string    `json:"usr"`

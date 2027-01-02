@@ -11,8 +11,8 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"platform/app/notify/internal/notify/repo"
-	"platform/pkg/mqx"
+	"strata/app/notify/internal/notify/repo"
+	"strata/pkg/mqx"
 )
 
 // TestTaskCreatedConsumerSkipsInvalid 验证缺 tenantId / assigneeId / event_id 的分支： | TestTaskCreatedConsumerSkipsInvalid verifies branches missing tenantId / assigneeId / event_id:

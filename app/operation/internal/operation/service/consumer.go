@@ -8,10 +8,10 @@ import (
 	"log/slog"
 	"time"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/app/operation/internal/operation/repo"
-	"platform/pkg/errcode"
-	"platform/pkg/mqx"
+	"strata/app/operation/internal/operation/model"
+	"strata/app/operation/internal/operation/repo"
+	"strata/pkg/errcode"
+	"strata/pkg/mqx"
 )
 
 // TopicProcessFinished 流程终态事件主题（与 workflow 保持一致，按口径 <prefix>.workflow.<事件>.v1 拼装）。 | TopicProcessFinished Terminal event topic for workflow (consistent with workflow, constructed as <prefix>.workflow.<event>.v1 by perspective).
@@ -55,7 +55,7 @@ func (s *Service) handleEvent(ctx context.Context, msg *mqx.Message) error {
 	}
 	var ev ProcessFinishedEvent
 	if err := json.Unmarshal(msg.Value, &ev); err != nil {
-		return errcode.New(errcode.CodeInvalidArgument, "流程终态事件解析失败").WithCause(err)
+		return errcode.New(errcode.CodeInvalidArgument, "failed to parse process terminal event").WithCause(err)
 	}
 	key := eventKey(msg, &ev)
 	exist, err := s.idem.Exist(ctx, key)
@@ -97,7 +97,7 @@ func (s *Service) ApplyWorkflowResult(ctx context.Context, ev *ProcessFinishedEv
 		return false, nil
 	}
 	if ev.TenantID <= 0 || ev.BizID == "" {
-		return false, errcode.New(errcode.CodeInvalidArgument, "流程终态事件缺少租户或业务标识")
+		return false, errcode.New(errcode.CodeInvalidArgument, "process terminal event is missing tenant or business identifiers")
 	}
 	if ev.BizType != "" && ev.BizType != model.BizTypeContract {
 		return false, nil

@@ -1,6 +1,6 @@
 > **English** | [中文](./01_api_inventory.zh.md)
 
-# Enterprise Integrated Platform · API Inventory
+# Enterprise Integrated Strata · API Inventory
 
 > Automatically extracted from route registration statements (`HandleFunc`) in the source code: **174 routes** in total (excluding `/healthz` on each service).
 > All business APIs share the prefix `/api/v1/<service>` and are reached through the gateway `http://127.0.0.1:8080`; calling service ports directly also works but requires carrying the JWT yourself.

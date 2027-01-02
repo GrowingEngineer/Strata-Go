@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/expr-lang/expr"
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
 )
 
 // ConditionEvalTimeout 是单个条件表达式的最大求值时长，超时即失败（不静默走默认分支）。 | ConditionEvalTimeout is the maximum evaluation duration for a single condition expression; timeout results in failure (does not silently go to the default branch).
@@ -67,18 +67,18 @@ var stringLiteralPattern = regexp.MustCompile(`"([^"\\]|\\.)*"|'([^'\\]|\\.)*'`)
 func ValidateCondition(source string, allowedVars map[string]struct{}) error {
 	src := strings.TrimSpace(source)
 	if src == "" {
-		return errcode.New(errcode.CodeInvalidArgument, "条件表达式不能为空")
+		return errcode.New(errcode.CodeInvalidArgument, "condition expression cannot be empty")
 	}
 	if len(src) > maxConditionLength {
-		return errcode.Newf(errcode.CodeInvalidArgument, "条件表达式长度不能超过 %d", maxConditionLength)
+		return errcode.Newf(errcode.CodeInvalidArgument, "condition expression length must not exceed %d", maxConditionLength)
 	}
 	if !conditionCharPattern.MatchString(src) {
-		return errcode.Newf(errcode.CodeInvalidArgument, "条件表达式包含非法字符：%s", src)
+		return errcode.Newf(errcode.CodeInvalidArgument, "condition expression contains invalid characters: %s", src)
 	}
 
 	// 剥离字符串字面量后校验标识符与函数调用。 | After stripping string literals, verify identifiers and function calls.
 	stripped := stringLiteralPattern.ReplaceAllString(src, `""`)
-	identifiers := identifierPattern.FindAllString(stripped, -1)
+	identifiers := rootIdentifiers(stripped)
 	for _, ident := range identifiers {
 		if _, ok := safeKeywords[ident]; ok {
 			continue
@@ -93,29 +93,46 @@ func ValidateCondition(source string, allowedVars map[string]struct{}) error {
 			continue
 		}
 		return errcode.Newf(errcode.CodeInvalidArgument,
-			"条件表达式引用了未声明变量 %q（可用变量：表单字段、内置变量 initiator_id/org_id/tenant_id/proc_key/biz_type/business_key）", ident)
+			"condition expression references undeclared variable %q (available variables: form fields, built-in variables initiator_id/org_id/tenant_id/proc_key/biz_type/business_key)", ident)
 	}
 
 	// 语法与结果类型校验：必须能编译为布尔表达式。 | Syntax and result type validation: must compile to a boolean expression.
 	probe := probeEnv(allowedVars)
 	if _, err := expr.Compile(src, expr.Env(probe), expr.AsBool(), expr.AllowUndefinedVariables()); err != nil {
-		return errcode.Newf(errcode.CodeInvalidArgument, "条件表达式语法错误或结果不是布尔值：%v", err)
+		return errcode.Newf(errcode.CodeInvalidArgument, "condition expression syntax error or result is not boolean: %v", err)
 	}
 	return nil
+}
+
+// rootIdentifiers 提取表达式中的根标识符：点号后的成员字段名（如 ai_risk.level 中的 level）不作为独立变量校验。 | rootIdentifiers extracts root identifiers from an expression: member field names after a dot (such as level in ai_risk.level) are not validated as standalone variables.
+func rootIdentifiers(stripped string) []string {
+	matches := identifierPattern.FindAllStringIndex(stripped, -1)
+	out := make([]string, 0, len(matches))
+	for _, m := range matches {
+		i := m[0] - 1
+		for i >= 0 && (stripped[i] == ' ' || stripped[i] == '\t' || stripped[i] == '\n' || stripped[i] == '\r') {
+			i--
+		}
+		if i >= 0 && stripped[i] == '.' {
+			continue
+		}
+		out = append(out, stripped[m[0]:m[1]])
+	}
+	return out
 }
 
 // EvalCondition 在超时保护下对条件表达式求值。求值失败或超时都返回错误，由调用方中止推进。 | EvalCondition evaluates condition expressions under timeout protection. Evaluation failure or timeout returns an error for the caller to abort progression.
 func EvalCondition(ctx context.Context, source string, env map[string]any) (bool, error) {
 	src := strings.TrimSpace(source)
 	if src == "" {
-		return false, errcode.New(errcode.CodeInvalidArgument, "条件表达式不能为空")
+		return false, errcode.New(errcode.CodeInvalidArgument, "condition expression cannot be empty")
 	}
 	if env == nil {
 		env = map[string]any{}
 	}
 	program, err := expr.Compile(src, expr.Env(env), expr.AsBool(), expr.AllowUndefinedVariables())
 	if err != nil {
-		return false, errcode.Newf(errcode.CodeFailedPrecondition, "条件表达式编译失败：%v", err)
+		return false, errcode.Newf(errcode.CodeFailedPrecondition, "condition expression compilation failed: %v", err)
 	}
 
 	type outcome struct {
@@ -126,7 +143,7 @@ func EvalCondition(ctx context.Context, source string, env map[string]any) (bool
 	go func() {
 		defer func() {
 			if p := recover(); p != nil {
-				done <- outcome{err: fmt.Errorf("条件求值 panic: %v", p)}
+				done <- outcome{err: fmt.Errorf("condition evaluation panic: %v", p)}
 			}
 		}()
 		out, runErr := expr.Run(program, env)
@@ -136,7 +153,7 @@ func EvalCondition(ctx context.Context, source string, env map[string]any) (bool
 		}
 		value, ok := out.(bool)
 		if !ok {
-			done <- outcome{err: fmt.Errorf("条件求值结果不是布尔值: %T", out)}
+			done <- outcome{err: fmt.Errorf("condition evaluation result is not boolean: %T", out)}
 			return
 		}
 		done <- outcome{value: value}
@@ -146,13 +163,13 @@ func EvalCondition(ctx context.Context, source string, env map[string]any) (bool
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
-		return false, errcode.New(errcode.CodeFailedPrecondition, "条件求值被取消")
+		return false, errcode.New(errcode.CodeFailedPrecondition, "condition evaluation was canceled")
 	case <-timer.C:
 		return false, errcode.Newf(errcode.CodeFailedPrecondition,
-			"条件表达式求值超时（%s）：%s", ConditionEvalTimeout, src)
+			"condition expression evaluation timed out (%s): %s", ConditionEvalTimeout, src)
 	case got := <-done:
 		if got.err != nil {
-			return false, errcode.Newf(errcode.CodeFailedPrecondition, "条件表达式求值失败：%v", got.err)
+			return false, errcode.Newf(errcode.CodeFailedPrecondition, "condition expression evaluation failed: %v", got.err)
 		}
 		return got.value, nil
 	}

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
 )
 
 // MaxFileSize 是单文件大小上限：100MB。 | MaxFileSize is the maximum size of a single file: 100MB.
@@ -71,13 +71,13 @@ func SanitizeFileName(raw string) (string, error) {
 	name = strings.ReplaceAll(name, "..", "")
 	name = strings.Trim(name, ". ")
 	if name == "" {
-		return "", errcode.New(errcode.CodeInvalidArgument, "文件名不合法，清洗后为空")
+		return "", errcode.New(errcode.CodeInvalidArgument, "invalid file name: empty after sanitization")
 	}
 
 	ext := filepath.Ext(name)
 	base := strings.TrimSuffix(name, ext)
 	if base == "" {
-		return "", errcode.New(errcode.CodeInvalidArgument, "文件名不合法，缺少主文件名")
+		return "", errcode.New(errcode.CodeInvalidArgument, "invalid file name: missing base name")
 	}
 	if runes := []rune(base); len(runes) > 80 {
 		base = string(runes[:80])
@@ -93,17 +93,17 @@ func SanitizeFileName(raw string) (string, error) {
 func ValidateFileType(fileName, declared string) (string, error) {
 	ext := strings.ToLower(filepath.Ext(fileName))
 	if ext == "" {
-		return "", errcode.New(errcode.CodeInvalidArgument, "文件缺少扩展名，无法识别类型")
+		return "", errcode.New(errcode.CodeInvalidArgument, "file has no extension; cannot determine type")
 	}
 	if _, bad := blockedExtensions[ext]; bad {
-		return "", errcode.New(errcode.CodeInvalidArgument, "禁止上传可执行/脚本类文件: "+ext)
+		return "", errcode.Newf(errcode.CodeInvalidArgument, "executable/script files are not allowed for upload: %v", ext)
 	}
 	contentType, ok := allowedTypes[ext]
 	if !ok {
-		return "", errcode.New(errcode.CodeInvalidArgument, "不支持的文件类型: "+ext+"（仅允许图片、PDF、Office、TXT、CSV、ZIP）")
+		return "", errcode.Newf(errcode.CodeInvalidArgument, "unsupported file type: %v (only images, PDF, Office, TXT, CSV and ZIP are allowed)", ext)
 	}
 	if isBlockedMIME(declared) {
-		return "", errcode.New(errcode.CodeInvalidArgument, "声明的 Content-Type 不允许: "+declared)
+		return "", errcode.Newf(errcode.CodeInvalidArgument, "declared Content-Type is not allowed: %v", declared)
 	}
 	return contentType, nil
 }

@@ -39,7 +39,7 @@ coverage.*
 /tmp/
 
 # 本地中间件数据目录（不进版本库） | Local middleware data directories (not in the repository)
-/platform-data/
+/strata-data/
 
 # 运行态与联调临时目录（含 JWT 留痕、PID、日志） | Runtime and temporary directories for joint debugging (including JWT traces, PID, logs)
 /temp/

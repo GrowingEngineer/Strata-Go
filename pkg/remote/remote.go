@@ -12,7 +12,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -22,10 +21,11 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"platform/pkg/errcode"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
-// HeaderTraceID 是平台内部约定的链路标识头，gateway 与各服务复用同一名称。 | HeaderTraceID is a link identification header agreed upon internally within the platform, and the gateway and various services reuse the same name.
+// HeaderTraceID 是平台内部约定的链路标识头，gateway 与各服务复用同一名称。 | HeaderTraceID is a link identification header agreed upon internally within the strata, and the gateway and various services reuse the same name.
 const HeaderTraceID = "X-Trace-Id"
 
 // DefaultTimeout 是单次内部调用的默认超时时间。 | DefaultTimeout is the default timeout for a single internal call.
@@ -34,7 +34,7 @@ const DefaultTimeout = 5 * time.Second
 // maxResponseBytes 限制下游响应体读取大小，避免异常响应占满内存。 | maxResponseBytes limits the size of downstream response body reads to prevent abnormal responses from consuming memory.
 const maxResponseBytes = 4 << 20
 
-// envelope 是平台统一的 HTTP 响应结构。 | Envelope is the platform's unified HTTP response structure.
+// envelope 是平台统一的 HTTP 响应结构。 | Envelope is the strata's unified HTTP response structure.
 type envelope struct {
 	Code    int             `json:"code"`
 	Message string          `json:"message"`
@@ -132,7 +132,7 @@ func (c *Client) Do(ctx context.Context, req Request, out any) error {
 	if req.Body != nil {
 		payload, err := json.Marshal(req.Body)
 		if err != nil {
-			return errcode.New(errcode.CodeInternal, fmt.Sprintf("%s: 序列化请求体失败: %v", c.name, err))
+			return errcode.Newf(errcode.CodeInternal, "%s: failed to serialize request body: %v", c.name, err)
 		}
 		bodyReader = bytes.NewReader(payload)
 	}
@@ -146,12 +146,13 @@ func (c *Client) Do(ctx context.Context, req Request, out any) error {
 
 	httpReq, err := http.NewRequestWithContext(callCtx, method, endpoint, bodyReader)
 	if err != nil {
-		return errcode.New(errcode.CodeInternal, fmt.Sprintf("%s: 构造请求失败: %v", c.name, err))
+		return errcode.Newf(errcode.CodeInternal, "%s: failed to build request: %v", c.name, err)
 	}
 	if req.Body != nil {
 		httpReq.Header.Set("Content-Type", "application/json")
 	}
 	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("Accept-Language", i18n.HeaderValue(i18n.FromContext(ctx)))
 	if req.Token != "" {
 		httpReq.Header.Set("Authorization", "Bearer "+req.Token)
 	}
@@ -163,26 +164,25 @@ func (c *Client) Do(ctx context.Context, req Request, out any) error {
 	resp, err := c.hc.Do(httpReq)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || callCtx.Err() != nil {
-			return errcode.New(errcode.CodeDeadlineExceeded, fmt.Sprintf("%s: 调用超时 %s %s", c.name, method, req.Path))
+			return errcode.Newf(errcode.CodeDeadlineExceeded, "%s: request timed out %s %s", c.name, method, req.Path)
 		}
-		return errcode.New(errcode.CodeUnavailable, fmt.Sprintf("%s: 调用失败 %s: %v", c.name, req.Path, err))
+		return errcode.Newf(errcode.CodeUnavailable, "%s: request failed %s: %v", c.name, req.Path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
-		return errcode.New(errcode.CodeUnavailable, fmt.Sprintf("%s: 读取响应失败: %v", c.name, err))
+		return errcode.Newf(errcode.CodeUnavailable, "%s: failed to read response: %v", c.name, err)
 	}
 
 	var env envelope
 	hasEnvelope := len(bytes.TrimSpace(raw)) > 0 && json.Unmarshal(raw, &env) == nil && env.Code != 0
 	if env.Code != 0 {
 		// 下游业务错误码原样透传，便于前端与调用链保持一致。 | Downstream business error codes are transparently passed through to keep consistency with the frontend and call chain.
-		msg := env.Message
-		if msg == "" {
-			msg = fmt.Sprintf("%s: 下游返回错误码 %d", c.name, env.Code)
+		if env.Message != "" {
+			return errcode.New(errcode.Code(env.Code), env.Message)
 		}
-		return errcode.New(errcode.Code(env.Code), msg)
+		return errcode.Newf(errcode.Code(env.Code), "%s: downstream returned error code %d", c.name, env.Code)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		code := statusToCode(resp.StatusCode)
@@ -191,7 +191,7 @@ func (c *Client) Do(ctx context.Context, req Request, out any) error {
 			msg = http.StatusText(resp.StatusCode)
 		}
 		_ = hasEnvelope
-		return errcode.New(code, fmt.Sprintf("%s: 下游 HTTP %d: %s", c.name, resp.StatusCode, truncate(msg, 200)))
+		return errcode.Newf(code, "%s: downstream HTTP %d: %s", c.name, resp.StatusCode, truncate(msg, 200))
 	}
 	if out == nil {
 		return nil
@@ -201,7 +201,7 @@ func (c *Client) Do(ctx context.Context, req Request, out any) error {
 		return nil
 	}
 	if err := json.Unmarshal(env.Data, out); err != nil {
-		return errcode.New(errcode.CodeInternal, fmt.Sprintf("%s: 解析响应 data 失败: %v", c.name, err))
+		return errcode.Newf(errcode.CodeInternal, "%s: failed to parse response data: %v", c.name, err)
 	}
 	return nil
 }
@@ -231,7 +231,7 @@ func propagateTrace(ctx context.Context, header http.Header) {
 	header.Set("traceparent", "00-"+spanCtx.TraceID().String()+"-"+spanCtx.SpanID().String()+"-"+sampled)
 }
 
-// statusToCode 把 HTTP 状态映射为平台错误码。 | statusToCode maps HTTP status to platform error codes.
+// statusToCode 把 HTTP 状态映射为平台错误码。 | statusToCode maps HTTP status to strata error codes.
 func statusToCode(status int) errcode.Code {
 	switch status {
 	case http.StatusBadRequest:

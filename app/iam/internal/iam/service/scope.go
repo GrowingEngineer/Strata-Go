@@ -4,9 +4,9 @@ import (
 	"context"
 	"sort"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
 )
 
 // scopeRank 决定数据权限的宽窄优先级，数值越小范围越大。 | scopeRank determines the priority of the breadth of data permissions; the smaller the value, the larger the scope.
@@ -36,11 +36,11 @@ func (s *Service) Resolve(ctx context.Context, claims *authx.Claims) (authx.OrgF
 
 func (s *Service) resolveScope(ctx context.Context, claims *authx.Claims) (authx.OrgFilter, error) {
 	if claims == nil {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	scopes, err := s.repo.ListDataScopesByUser(ctx, nil, claims.CompanyID, claims.UserID)
 	if err != nil {
-		return authx.OrgFilter{}, errcode.Newf(errcode.CodeInternal, "查询数据权限失败: %v", err)
+		return authx.OrgFilter{}, errcode.Newf(errcode.CodeInternal, "failed to query data scope: %v", err)
 	}
 	return BuildOrgFilter(claims.CompanyID, claims.OrgID, claims.OrgPath, scopes, func(rootID int64) ([]int64, error) {
 		return s.repo.ListSubtreeIDs(ctx, nil, rootID)

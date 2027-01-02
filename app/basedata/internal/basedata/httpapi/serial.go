@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"platform/app/basedata/internal/basedata/service"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/service"
+	"strata/pkg/errcode"
 )
 
 // nextSerial 处理 POST /api/v1/basedata/serials/{biz_type}/next。 | nextSerial handles POST /api/v1/basedata/serials/{biz_type}/next.
@@ -18,7 +18,7 @@ func (h *Handler) nextSerial(w http.ResponseWriter, r *http.Request) {
 	}
 	bizType := strings.TrimSpace(r.PathValue("biz_type"))
 	if bizType == "" {
-		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "biz_type 不能为空"))
+		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "biz_type cannot be empty"))
 		return
 	}
 	var in service.NextSerialInput
@@ -43,7 +43,7 @@ func (h *Handler) nextSerialBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	bizType := strings.TrimSpace(r.PathValue("biz_type"))
 	if bizType == "" {
-		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "biz_type 不能为空"))
+		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "biz_type cannot be empty"))
 		return
 	}
 	var in service.NextSerialBatchInput
@@ -52,7 +52,7 @@ func (h *Handler) nextSerialBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Count <= 0 {
-		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "count 必须大于 0"))
+		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "count must be greater than 0"))
 		return
 	}
 	batch, err := h.svc.NextSerialBatch(r.Context(), c, bizType, in)

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 // GetDataScopeByRole 查询单个角色的数据权限配置。 | GetDataScopeByRole queries the data permission configuration of a single role.

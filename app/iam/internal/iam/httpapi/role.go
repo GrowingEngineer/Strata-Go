@@ -3,8 +3,8 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/iam/internal/iam/service"
-	"platform/pkg/jsonx"
+	"strata/app/iam/internal/iam/service"
+	"strata/pkg/jsonx"
 )
 
 type createRoleRequest struct {

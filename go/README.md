@@ -13,7 +13,7 @@ AIGC:
 
 # go — Container Build Directory for All Go Services
 
-This directory packages the 12 Go programs under `app/` (11 HTTP services + the `outboxd` transactional message dispatcher) into a **single runtime image** `platform-go:local`, orchestrated by `deploy/docker-compose.yml`.
+This directory packages the 12 Go programs under `app/` (11 HTTP services + the `outboxd` transactional message dispatcher) into a **single runtime image** `strata-go:local`, orchestrated by `deploy/docker-compose.yml`.
 
 ## Contents
 
@@ -36,7 +36,7 @@ The local Go toolchain is at `/opt/homebrew/opt/go/bin/go`; `build.sh` detects i
 ## Usage
 
 ```bash
-# 1. Compile (run from the platform root)
+# 1. Compile (run from the strata root)
 bash go/build.sh                 # all 12 programs
 bash go/build.sh iam oa          # only the listed ones
 GOARCH=amd64 bash go/build.sh   # compile for Intel machines
@@ -52,7 +52,7 @@ docker compose --env-file .env up -d
 docker compose --env-file .env up -d --no-deps --force-recreate oa
 
 # 5. Follow logs
-docker logs -f platform-oa
+docker logs -f strata-oa
 ```
 
 ## Orchestration Notes

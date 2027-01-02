@@ -5,14 +5,14 @@ import (
 	"errors"
 	"time"
 
-	"platform/app/file/internal/file/repo"
-	"platform/pkg/authx"
+	"strata/app/file/internal/file/repo"
+	"strata/pkg/authx"
 )
 
 // 服务默认参数。 | Service default parameters.
 const (
 	// DefaultBucketFile 是业务附件默认 bucket。 | DefaultBucketFile is the default bucket for business attachments.
-	DefaultBucketFile = "platform-file"
+	DefaultBucketFile = "strata-file"
 	// DefaultPresignTTL 是预签名地址默认有效期：15 分钟。 | DefaultPresignTTL is the default validity of pre-signed addresses: 15 minutes.
 	DefaultPresignTTL = 15 * time.Minute
 	// DefaultTokenTTL 是鉴权器默认令牌有效期。 | DefaultTokenTTL is the default token validity period for the authenticator.
@@ -55,7 +55,7 @@ func New(opts Options, store *repo.Repo) (*Service, error) {
 	}
 	issuer := opts.TokenIssuer
 	if issuer == "" {
-		issuer = "platform"
+		issuer = "strata"
 	}
 	ttl := opts.TokenTTL
 	if ttl <= 0 {

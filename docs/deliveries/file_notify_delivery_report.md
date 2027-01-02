@@ -1,8 +1,8 @@
 > **English** | [中文](./file_notify_delivery_report.zh.md)
 
-# Batch 2 Delivery Report: platform_file File Service + platform_notify Notification Center
+# Batch 2 Delivery Report: strata_file File Service + strata_notify Notification Center
 
-- Project root: `/Users/chenghong/GolandProjects/platform`
+- Project root: `/Users/chenghong/GolandProjects/strata`
 - Date: 2026-12-23
 - Conclusion: the four-layer code of both services is in place, the incremental DDL has been imported into the local MySQL, file and notify are both started and passed end-to-end testing through gateway (8080); `go build ./...`, `go vet ./...`, `gofmt -l app pkg` (empty) and `go test ./...` all pass.
 
@@ -10,7 +10,7 @@
 
 ## 1. Added Files and Line Counts
 
-### 1.1 platform_file (8085, database platform_file)
+### 1.1 strata_file (8085, database strata_file)
 
 | File | Lines |
 | --- | --- |
@@ -26,7 +26,7 @@
 | app/file/internal/file/httpapi/httpapi.go | 172 |
 | app/file/internal/file/httpapi/file.go | 237 |
 
-### 1.2 platform_notify (8086, database platform_notify)
+### 1.2 strata_notify (8086, database strata_notify)
 
 | File | Lines |
 | --- | --- |
@@ -64,20 +64,20 @@ SQL total: 178 lines.
 
 ### 2.1 sys_file Incremental Columns (missing in the original table)
 
-The original `platform_file.sys_file` lacked sha256/deleted/upload_status/update_time; they were added through `schema/2026_12_23_file_increment.sql` and actually imported (`FILE_DDL_OK`). Current columns:
+The original `strata_file.sys_file` lacked sha256/deleted/upload_status/update_time; they were added through `schema/2026_12_23_file_increment.sql` and actually imported (`FILE_DDL_OK`). Current columns:
 
 `id, tenant_id, file_name, object_key, file_size, content_type, md5, sha256, biz_type, biz_id, created_by, upload_status, deleted, create_time, update_time`
 
 ### 2.2 New notify Tables
 
-`schema/03_notify.sql` → imported; `platform_notify` now has `notify_template`, `notify_message`, `notify_send_log`, `sys_idempotent`, `sys_outbox` (`NOTIFY_DDL_OK`).
+`schema/03_notify.sql` → imported; `strata_notify` now has `notify_template`, `notify_message`, `notify_send_log`, `sys_idempotent`, `sys_outbox` (`NOTIFY_DDL_OK`).
 
 - `notify_template`: UNIQUE(tenant_id, template_code, channel), channel ∈ INBOX/EMAIL/SMS/WEBHOOK
 - `notify_message`: status (0 unread / 1 read), send_status (0 pending / 1 success / 2 failed), retry_count; indexes `(receiver_id,status)`, `(tenant_id,create_time)`, `(biz_type,biz_id)`
 - `notify_send_log`: message_id/channel/target/result/error_msg
 - All use `bigint unsigned` primary keys, `tenant_id bigint unsigned` and `datetime(3)`; `CREATE TABLE IF NOT EXISTS` is idempotent
 
-Import command: `mysql --default-character-set=utf8mb4` against container `platform-mysql`; no containers restarted.
+Import command: `mysql --default-character-set=utf8mb4` against container `strata-mysql`; no containers restarted.
 
 ---
 
@@ -118,7 +118,7 @@ Import command: `mysql --default-character-set=utf8mb4` against container `platf
 
 ### 4.1 MinIO Object Keys and Buckets
 
-- Buckets: `platform-file` (business), `platform-archive` (archive); `EnsureBuckets` validates at startup and creates missing ones, treating `BucketAlreadyOwnedByYou` as success.
+- Buckets: `strata-file` (business), `strata-archive` (archive); `EnsureBuckets` validates at startup and creates missing ones, treating `BucketAlreadyOwnedByYou` as success.
 - Object key rule: `yyyy/MM/dd/<file_id>-<safe file name>`
 - Measured samples:
   - `2026/12/23/261500320851431424-sample.png`
@@ -148,7 +148,7 @@ The object key is built after the `file_id` exists, so one object is never share
 
 ### 4.5 Event Consumption Idempotency
 
-- Subscribes to `platform.workflow.process.completed.v1`, using `pkg/mqx.WrapIdempotent` + `repo.Idempotent` (`sys_idempotent.idem_key = <topic>:<event_id>`);
+- Subscribes to `strata.workflow.process.completed.v1`, using `pkg/mqx.WrapIdempotent` + `repo.Idempotent` (`sys_idempotent.idem_key = <topic>:<event_id>`);
 - `event_id` comes from the message header first, then the key; if both are empty it returns 40001 without committing the offset (so bad data is not swallowed);
 - The event becomes an INBOX notification with `template_code=wf_process_finished`, `send_status=1`, plus a send_log row;
 - When `KAFKA_BROKERS` is unset the log states "event consumption disabled" without affecting startup.
@@ -157,7 +157,7 @@ The object key is built after the `file_id` exists, so one object is never share
 
 ## 5. Test Results (all through gateway 8080)
 
-Sign-in: `POST /api/v1/iam/auth/login` (tenant_code=platform, admin/Admin@2026) → `code=0`, access_token obtained.
+Sign-in: `POST /api/v1/iam/auth/login` (tenant_code=strata, admin/Admin@2026) → `code=0`, access_token obtained.
 
 ### 5.1 file Flow
 
@@ -165,7 +165,7 @@ Sign-in: `POST /api/v1/iam/auth/login` (tenant_code=platform, admin/Admin@2026) 
 | --- | --- | --- |
 | Upload image | POST /api/v1/file/files (sample.png, 105832B) | HTTP 200, code=0, dedup=false, id=261500320851431424, object_key=2026/12/23/261500320851431424-sample.png, content_type=image/png, sha256=6ebbf98716eba956d7358cae565db2df9ca9c6f91aac1fd1a3a720fd2705fb4a |
 | Upload PDF | POST /api/v1/file/files (sample.pdf, 605B) | HTTP 200, code=0, dedup=false, id=261500320926928896, object_key=2026/12/23/261500320926928896-sample.pdf, content_type=application/pdf, sha256=bc141333cb920a2e6fac264e2e42d2bb5d483764f3f3f03a17cb3090ce59f180 |
-| Metadata + presign | GET /api/v1/file/files/261500320851431424 | HTTP 200, presigned URL returned (http://127.0.0.1:9005/platform-file/...?X-Amz-Expires=900), valid 15 minutes |
+| Metadata + presign | GET /api/v1/file/files/261500320851431424 | HTTP 200, presigned URL returned (http://127.0.0.1:9005/strata-file/...?X-Amz-Expires=900), valid 15 minutes |
 | Dedup hit | Upload the same image again | HTTP 200, `dedup=true`, `id=261500320851431424` (existing record reused) |
 | Streaming download | GET /api/v1/file/files/261500320926928896/download | HTTP 200, Content-Type: application/pdf, Content-Length: 605, Content-Disposition: attachment; filename="sample.pdf"; filename*=UTF-8''sample.pdf; downloaded file byte-identical (`cmp`) |
 | Chinese name download | GET /files/261501062505041920/download | HTTP 200, `filename*=UTF-8''%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A-%E4%B8%AD%E6%96%87%E5%90%8D.txt` (RFC 5987 correct) |
@@ -197,11 +197,11 @@ Sign-in: `POST /api/v1/iam/auth/login` (tenant_code=platform, admin/Admin@2026) 
 
 ### 5.3 Event Consumption (real Kafka)
 
-The host can connect to `127.0.0.1:9092`, but the broker's `KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092` means the host cannot resolve `kafka`. Real consumption was therefore verified inside the container network (`platform_platform-net`, one-off `--rm` container; no existing container restarted or rebuilt; removed after verification):
+The host can connect to `127.0.0.1:9092`, but the broker's `KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092` means the host cannot resolve `kafka`. Real consumption was therefore verified inside the container network (`strata_strata-net`, one-off `--rm` container; no existing container restarted or rebuilt; removed after verification):
 
 | Step | Result |
 | --- | --- |
-| Start consumer | Log "event consumption started brokers=kafka:9092 group=platform-notify-e2e topic=platform.workflow.process.completed.v1" |
+| Start consumer | Log "event consumption started brokers=kafka:9092 group=strata-notify-e2e topic=strata.workflow.process.completed.v1" |
 | Deliver event (key=evt-e2e-1798037033) | Log "process event converted to notification event_id=evt-e2e-1798037033 process_instance=770001 result=approved tenant_id=1" |
 | Re-deliver the same event_id | No new consumption log, no second message produced |
 | Database check | `notify_message` has exactly 1 row for that biz_id (id=261504240826978304, receiver_id=1, send_status=1), `sys_idempotent` 1 idempotency key, `notify_send_log` 1 row |
@@ -231,5 +231,5 @@ Runtime status: file 8085, notify 8086 and gateway 8080 all healthy (notify and 
 1. **Kafka access from the host**: the broker's advertised address is `kafka:9092`, unresolvable from the host. Add a host-resolvable advertised listener in compose (e.g. `PLAINTEXT_HOST://127.0.0.1:9092`), otherwise a notify consumer on the host keeps reconnecting (service startup and other APIs are unaffected). compose was not changed and no container restarted this round.
 2. **External channels not connected**: EMAIL/SMS/WEBHOOK only create pending rows plus send_log placeholders, with no real delivery or retry job (`retry_count` column reserved).
 3. **Cleanup of incomplete direct uploads**: `GET /files/pending` and the 24-hour rule are provided; the scheduled reaper is a TODO and automatic deletion is not implemented.
-4. **Archive bucket `platform-archive`** is created and checked at startup, but no archive-writing business exists in this batch (left for later OA/archive scenarios).
+4. **Archive bucket `strata-archive`** is created and checked at startup, but no archive-writing business exists in this batch (left for later OA/archive scenarios).
 5. notify filters recipients only by `Claims.UserID`; cross-tenant/cross-organization visibility rules will be refined with business requirements later.

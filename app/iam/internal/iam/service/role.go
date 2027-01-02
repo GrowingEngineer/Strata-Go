@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strings"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/app/iam/internal/iam/repo"
-	"platform/pkg/errcode"
+	"strata/app/iam/internal/iam/model"
+	"strata/app/iam/internal/iam/repo"
+	"strata/pkg/errcode"
 )
 
 // 允许的数据权限取值。 | Allowed data permission values.
@@ -25,7 +25,7 @@ var allowedScopeTypes = map[string]bool{
 func (s *Service) ListRoles(ctx context.Context, tenantID int64) ([]model.Role, error) {
 	roles, err := s.repo.ListRoles(ctx, nil, tenantID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询角色失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query roles: %v", err)
 	}
 	return roles, nil
 }
@@ -43,7 +43,7 @@ type CreateRoleInput struct {
 // CreateRole 创建角色并按需绑定权限。 | CreateRole creates a role and binds permissions as needed.
 func (s *Service) CreateRole(ctx context.Context, in CreateRoleInput) (*model.Role, error) {
 	if strings.TrimSpace(in.Code) == "" || strings.TrimSpace(in.Name) == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "角色编码与名称不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "role code and name cannot be empty")
 	}
 	role := &model.Role{
 		TenantID:  in.TenantID,
@@ -57,13 +57,13 @@ func (s *Service) CreateRole(ctx context.Context, in CreateRoleInput) (*model.Ro
 	}
 	if err := s.repo.CreateRole(ctx, nil, role); err != nil {
 		if errors.Is(err, repo.ErrDuplicate) {
-			return nil, errcode.New(errcode.CodeConflict, "角色编码已存在")
+			return nil, errcode.New(errcode.CodeConflict, "role code already exists")
 		}
-		return nil, errcode.Newf(errcode.CodeInternal, "创建角色失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to create role: %v", err)
 	}
 	if len(in.PermissionIDs) > 0 {
 		if err := s.repo.ReplaceRolePermissions(ctx, nil, role.ID, in.PermissionIDs); err != nil {
-			return nil, errcode.Newf(errcode.CodeInternal, "绑定权限失败: %v", err)
+			return nil, errcode.Newf(errcode.CodeInternal, "failed to bind permissions: %v", err)
 		}
 	}
 	return role, nil
@@ -83,9 +83,9 @@ func (s *Service) UpdateRole(ctx context.Context, in UpdateRoleInput) (*model.Ro
 	role, err := s.repo.GetRole(ctx, nil, in.TenantID, in.RoleID)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.New(errcode.CodeNotFound, "角色不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "role does not exist")
 		}
-		return nil, errcode.Newf(errcode.CodeInternal, "查询角色失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query roles: %v", err)
 	}
 	if in.Name != nil {
 		role.Name = *in.Name
@@ -97,7 +97,7 @@ func (s *Service) UpdateRole(ctx context.Context, in UpdateRoleInput) (*model.Ro
 		role.Remark = in.Remark
 	}
 	if err := s.repo.UpdateRole(ctx, nil, role); err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "更新角色失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to update role: %v", err)
 	}
 	return role, nil
 }
@@ -106,9 +106,9 @@ func (s *Service) UpdateRole(ctx context.Context, in UpdateRoleInput) (*model.Ro
 func (s *Service) DeleteRole(ctx context.Context, tenantID, roleID int64) error {
 	if err := s.repo.SoftDeleteRole(ctx, nil, tenantID, roleID); err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return errcode.New(errcode.CodeNotFound, "角色不存在")
+			return errcode.New(errcode.CodeNotFound, "role does not exist")
 		}
-		return errcode.Newf(errcode.CodeInternal, "删除角色失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to delete role: %v", err)
 	}
 	return nil
 }
@@ -117,12 +117,12 @@ func (s *Service) DeleteRole(ctx context.Context, tenantID, roleID int64) error 
 func (s *Service) BindPermissions(ctx context.Context, tenantID, roleID int64, permissionIDs []int64) error {
 	if _, err := s.repo.GetRole(ctx, nil, tenantID, roleID); err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return errcode.New(errcode.CodeNotFound, "角色不存在")
+			return errcode.New(errcode.CodeNotFound, "role does not exist")
 		}
-		return errcode.Newf(errcode.CodeInternal, "查询角色失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to query roles: %v", err)
 	}
 	if err := s.repo.ReplaceRolePermissions(ctx, nil, roleID, permissionIDs); err != nil {
-		return errcode.Newf(errcode.CodeInternal, "绑定权限失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to bind permissions: %v", err)
 	}
 	return nil
 }
@@ -131,7 +131,7 @@ func (s *Service) BindPermissions(ctx context.Context, tenantID, roleID int64, p
 func (s *Service) RolePermissions(ctx context.Context, roleID int64) ([]int64, error) {
 	ids, err := s.repo.ListPermissionIDsByRole(ctx, nil, roleID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询角色权限失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query role permissions: %v", err)
 	}
 	return ids, nil
 }
@@ -140,7 +140,7 @@ func (s *Service) RolePermissions(ctx context.Context, roleID int64) ([]int64, e
 func (s *Service) ListPermissions(ctx context.Context, tenantID int64) ([]model.Permission, error) {
 	items, err := s.repo.ListPermissions(ctx, nil, tenantID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询权限点失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query permission points: %v", err)
 	}
 	return items, nil
 }
@@ -149,19 +149,19 @@ func (s *Service) ListPermissions(ctx context.Context, tenantID int64) ([]model.
 func (s *Service) SetDataScope(ctx context.Context, tenantID, roleID int64, scopeType string, orgIDs []int64) error {
 	scopeType = strings.ToUpper(strings.TrimSpace(scopeType))
 	if !allowedScopeTypes[scopeType] {
-		return errcode.Newf(errcode.CodeInvalidArgument, "不支持的数据权限类型: %s", scopeType)
+		return errcode.Newf(errcode.CodeInvalidArgument, "unsupported data scope type: %s", scopeType)
 	}
 	if scopeType == "CUSTOM" && len(orgIDs) == 0 {
-		return errcode.New(errcode.CodeInvalidArgument, "CUSTOM 类型必须指定组织范围")
+		return errcode.New(errcode.CodeInvalidArgument, "CUSTOM type requires an organization scope")
 	}
 	if _, err := s.repo.GetRole(ctx, nil, tenantID, roleID); err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return errcode.New(errcode.CodeNotFound, "角色不存在")
+			return errcode.New(errcode.CodeNotFound, "role does not exist")
 		}
-		return errcode.Newf(errcode.CodeInternal, "查询角色失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to query roles: %v", err)
 	}
 	if err := s.repo.UpsertDataScope(ctx, nil, tenantID, roleID, scopeType, orgIDs); err != nil {
-		return errcode.Newf(errcode.CodeInternal, "配置数据权限失败: %v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to configure data scope: %v", err)
 	}
 	return nil
 }

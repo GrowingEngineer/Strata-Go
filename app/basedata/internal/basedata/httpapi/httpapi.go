@@ -11,10 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/basedata/internal/basedata/service"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/service"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 const (
@@ -60,7 +61,7 @@ func (h *Handler) Routes() http.Handler {
 	protected.HandleFunc("GET "+apiPrefix+"/api-logs/{id}", h.getAPILog)
 
 	public.Handle(apiPrefix+"/", h.svc.Authenticator().Middleware(protected))
-	return public
+	return i18n.Middleware(public)
 }
 
 // healthz 是探活接口，附带数据库连通性检查结果。 | healthz is a health check endpoint, including database connectivity check results.
@@ -96,11 +97,11 @@ func writeOK(w http.ResponseWriter, data any) {
 func writeErr(w http.ResponseWriter, err error) {
 	var e *errcode.Error
 	if errors.As(err, &e) {
-		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.Message()})
+		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.MessageFor(i18n.LocaleOfWriter(w))})
 		return
 	}
 	slog.Error("未预期的错误", "err", err)
-	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: "服务内部错误"})
+	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: i18n.T(i18n.LocaleOfWriter(w), "Internal service error")})
 }
 
 // decodeBody 解析 JSON 请求体，限制大小并拒绝未知字段。 | decodeBody parses the JSON request body, limits its size, and rejects unknown fields.
@@ -111,7 +112,7 @@ func decodeBody(r *http.Request, dst any) error {
 		if errors.Is(err, io.EOF) {
 			return err
 		}
-		return errcode.New(errcode.CodeInvalidArgument, "请求体格式错误: "+err.Error())
+		return errcode.Newf(errcode.CodeInvalidArgument, "invalid request body format: %v", err.Error())
 	}
 	return nil
 }
@@ -128,7 +129,7 @@ func decodeOptionalBody(r *http.Request, dst any) error {
 func claims(r *http.Request) (*authx.Claims, error) {
 	c, ok := authx.ClaimsFromContext(r.Context())
 	if !ok || c == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少访问令牌")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing access token")
 	}
 	return c, nil
 }
@@ -138,7 +139,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 	raw := r.PathValue(name)
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errcode.New(errcode.CodeInvalidArgument, "路径参数 "+name+" 不合法")
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "invalid path parameter %v", name)
 	}
 	return id, nil
 }
@@ -177,7 +178,7 @@ func queryInt64(r *http.Request, name string) (*int64, error) {
 	}
 	v, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "查询参数 "+name+" 必须是整数")
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "query parameter %v must be an integer", name)
 	}
 	return &v, nil
 }
@@ -198,5 +199,5 @@ func queryTime(r *http.Request, name string) (*time.Time, error) {
 	if t, err := time.ParseInLocation("2006-01-02 15:04:05", raw, time.Local); err == nil {
 		return &t, nil
 	}
-	return nil, errcode.New(errcode.CodeInvalidArgument, "查询参数 "+name+" 需要是 Unix 毫秒或 RFC3339 时间")
+	return nil, errcode.Newf(errcode.CodeInvalidArgument, "query parameter %v must be Unix milliseconds or RFC3339 time", name)
 }

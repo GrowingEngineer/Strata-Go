@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/authx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/authx"
 )
 
 // fakeSubtree 模拟闭包表子树展开：含自身与直接下级。 | fakeSubtree simulates the closure table subtree expansion: includes itself and direct subordinates.

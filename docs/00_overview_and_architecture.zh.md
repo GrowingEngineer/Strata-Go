@@ -3,7 +3,7 @@
 # 企业一体化平台 · 总览与架构
 
 > 版本口径：本文所有端口、库表数、接口数、代码行数均以 2026-12-25 本机实测与代码扫描结果为准，不采用设计阶段预估。
-> 项目根目录：`/Users/chenghong/GolandProjects/platform`
+> 项目根目录：`/Users/chenghong/GolandProjects/strata`
 
 ## 1. 平台定位
 
@@ -13,7 +13,7 @@
 
 | 类别 | 选型 |
 | --- | --- |
-| 语言/运行时 | Go 1.26.5，单 module `platform` |
+| 语言/运行时 | Go 1.26.5，单 module `strata` |
 | HTTP | 标准库 `net/http`（Go 1.22+ 增强路由）+ 自建 `httpapi` 分层骨架 |
 | 关系库 | MySQL 8.0，`go-sql-driver/mysql` v1.10.1 |
 | 缓存/会话 | Redis，`redis/go-redis/v9` v9.22.0 |
@@ -31,33 +31,33 @@
 
 | 服务 | 目录 | 端口 | 库 | 职责 |
 | --- | --- | --- | --- | --- |
-| gateway | `app/gateway` | 8080 | `platform_base`（接口调用日志） | 统一入口、路由转发、JWT 验签、Redis 会话校验、限流、trace 透传、接口调用日志采集（`sys_api_log`） |
-| iam | `app/iam` | 8081 | `platform_iam` | 登录、会话、组织树、用户、角色、权限、数据权限 |
-| workflow | `app/workflow` | 8082 | `platform_wf` | 流程定义/发布、实例、待办、审批、驳回、加签、转办、抄送、表单、条件分支 |
+| gateway | `app/gateway` | 8080 | `strata_base`（接口调用日志） | 统一入口、路由转发、JWT 验签、Redis 会话校验、限流、trace 透传、接口调用日志采集（`sys_api_log`） |
+| iam | `app/iam` | 8081 | `strata_iam` | 登录、会话、组织树、用户、角色、权限、数据权限 |
+| workflow | `app/workflow` | 8082 | `strata_wf` | 流程定义/发布、实例、待办、审批、驳回、加签、转办、抄送、表单、条件分支 |
 | oa | `app/oa` | 8083 | `biz_oa` | 公文、请假，审批结果回写 |
 | finance | `app/finance` | 8084 | `biz_finance` | 科目、期间、凭证、报销、发票、付款、预算 |
-| file | `app/file` | 8085 | `platform_file` | 上传下载、SHA256 去重、预签名直传、逻辑删除 |
-| notify | `app/notify` | 8086 | `platform_notify` | 模板、站内消息、未读数、事件触发通知 |
+| file | `app/file` | 8085 | `strata_file` | 上传下载、SHA256 去重、预签名直传、逻辑删除 |
+| notify | `app/notify` | 8086 | `strata_notify` | 模板、站内消息、未读数、事件触发通知 |
 | operation | `app/operation` | 8087 | `biz_operation` | 项目、合同、目标、经营数据、回款 |
 | bi | `app/bi` | 8088 | `biz_bi` + ClickHouse `bi` | 指标定义、查询、序列/对比/明细、看板渲染、总览 |
 | etl | `app/etl` | 8089 | `biz_bi` + ClickHouse `bi` | 内置抽取任务、水位、运行日志、定时调度 |
-| basedata | `app/basedata` | 8090 | `platform_base` | 字典、统一取号、审计日志、接口调用日志查询与统计 |
+| basedata | `app/basedata` | 8090 | `strata_base` | 字典、统一取号、审计日志、接口调用日志查询与统计 |
 | outbox | `app/outbox` | — | 各业务库 `sys_outbox` | 轮询 outbox 表投递 Kafka（`OUTBOX_MODE=kafka`） |
 
 基础设施容器（`deploy/docker-compose.yml`，均绑定 `127.0.0.1`）：
 
 | 组件 | 端口 | 容器名 | 说明 |
 | --- | --- | --- | --- |
-| MySQL | 3306 | platform-mysql | 9 个业务库 |
-| Redis | 6379 | platform-redis | 会话、幂等键 |
-| etcd | 2379 | platform-etcd | 配置发现 |
-| Kafka | 9092 | platform-kafka | 双 listener：INTERNAL `kafka:9092`（容器内）/ HOST `127.0.0.1:9092`（宿主机） |
-| ClickHouse | 8123(HTTP)/9000(native) | platform-clickhouse | `bi` 库 4 表 |
-| MinIO | 9005 | platform-minio | `platform-file`、`platform-archive` |
-| Prometheus | 9090 | platform-prometheus | 指标 |
-| Grafana | 3000 | platform-grafana | 看板 |
-| Loki | 3100 | platform-loki | 日志 |
-| Tempo | 4317/3200 | platform-tempo | 链路 |
+| MySQL | 3306 | strata-mysql | 9 个业务库 |
+| Redis | 6379 | strata-redis | 会话、幂等键 |
+| etcd | 2379 | strata-etcd | 配置发现 |
+| Kafka | 9092 | strata-kafka | 双 listener：INTERNAL `kafka:9092`（容器内）/ HOST `127.0.0.1:9092`（宿主机） |
+| ClickHouse | 8123(HTTP)/9000(native) | strata-clickhouse | `bi` 库 4 表 |
+| MinIO | 9005 | strata-minio | `strata-file`、`strata-archive` |
+| Prometheus | 9090 | strata-prometheus | 指标 |
+| Grafana | 3000 | strata-grafana | 看板 |
+| Loki | 3100 | strata-loki | 日志 |
+| Tempo | 4317/3200 | strata-tempo | 链路 |
 
 ## 3. 代码结构
 
@@ -113,11 +113,11 @@ MySQL 9 库共 66 张表（实测 `information_schema`）：
 
 | 库 | 表数 | 主要表 |
 | --- | --- | --- |
-| `platform_iam` | 13 | `iam_tenant`、`iam_org`、`iam_org_closure`、`iam_user`、`iam_user_org`、`iam_role`、`iam_user_role`、`iam_permission`、`iam_role_permission`、`iam_data_scope`、`iam_sso_client`、`sys_outbox`、`sys_idempotent` |
-| `platform_base` | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log`、`sys_outbox`、`sys_idempotent` |
-| `platform_wf` | 11 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc`、`sys_outbox`、`sys_idempotent` |
-| `platform_file` | 3 | `sys_file`、`sys_outbox`、`sys_idempotent` |
-| `platform_notify` | 5 | `notify_template`、`notify_message`、`notify_send_log`、`sys_outbox`、`sys_idempotent` |
+| `strata_iam` | 13 | `iam_tenant`、`iam_org`、`iam_org_closure`、`iam_user`、`iam_user_org`、`iam_role`、`iam_user_role`、`iam_permission`、`iam_role_permission`、`iam_data_scope`、`iam_sso_client`、`sys_outbox`、`sys_idempotent` |
+| `strata_base` | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log`、`sys_outbox`、`sys_idempotent` |
+| `strata_wf` | 11 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc`、`sys_outbox`、`sys_idempotent` |
+| `strata_file` | 3 | `sys_file`、`sys_outbox`、`sys_idempotent` |
+| `strata_notify` | 5 | `notify_template`、`notify_message`、`notify_send_log`、`sys_outbox`、`sys_idempotent` |
 | `biz_oa` | 4 | `oa_leave`、`oa_document`、`sys_outbox`、`sys_idempotent` |
 | `biz_finance` | 12 | `fin_account`、`fin_period`、`fin_budget`、`fin_budget_exec`、`fin_invoice`、`fin_expense`、`fin_expense_item`、`fin_payment`、`fin_voucher`、`fin_voucher_entry`、`sys_outbox`、`sys_idempotent` |
 | `biz_operation` | 6 | `op_contract`、`op_project`、`op_target`、`op_biz_data`、`sys_outbox`、`sys_idempotent` |
@@ -147,7 +147,7 @@ ClickHouse `bi` 库 4 表：`bi_detail`（明细）、`bi_agg`（预聚合）、
 业务服务（oa/finance/operation）
   1. 建单（取号 basedata）→ 2. submit：调 workflow 建实例，写 process_inst_id
   3. 审批人在 workflow 待办 approve/reject（按 inst_id 匹配）
-  4. 终态写 sys_outbox → outbox 投递 platform.workflow.process.completed.v1
+  4. 终态写 sys_outbox → outbox 投递 strata.workflow.process.completed.v1
   5. 业务服务消费该 topic（sys_idempotent 按 event_id 去重）回写业务状态
      兜底：Kafka 不可用时，每 60s 轮询 workflow 实例状态回写（OA/FINANCE/OPERATION_POLL_INTERVAL_SECONDS）
 ```

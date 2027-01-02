@@ -5,12 +5,12 @@ import (
 	"errors"
 	"strings"
 
-	"platform/app/notify/internal/notify/model"
-	"platform/app/notify/internal/notify/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/notify/internal/notify/model"
+	"strata/app/notify/internal/notify/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // TemplateInput 是模板创建/更新入参。 | TemplateInput is the input parameter for creating/updating a template.
@@ -26,14 +26,14 @@ type TemplateInput struct {
 // CreateTemplate 创建通知模板。 | CreateTemplate creates a notification template.
 func (s *Service) CreateTemplate(ctx context.Context, c *authx.Claims, in *TemplateInput) (*model.Template, error) {
 	if c == nil || c.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant information")
 	}
 	if in == nil {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "请求体不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
 	}
 	code := strings.TrimSpace(in.TemplateCode)
 	if code == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "template_code 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "template_code cannot be empty")
 	}
 	name := strings.TrimSpace(in.TemplateName)
 	if name == "" {
@@ -41,14 +41,14 @@ func (s *Service) CreateTemplate(ctx context.Context, c *authx.Claims, in *Templ
 	}
 	channel := normalizeChannel(in.Channel)
 	if !model.IsValidChannel(channel) {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "channel 非法：%s，可选 INBOX/EMAIL/SMS/WEBHOOK", in.Channel)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "invalid channel: %s; allowed values are INBOX/EMAIL/SMS/WEBHOOK", in.Channel)
 	}
 	if strings.TrimSpace(in.TitleTpl) == "" && strings.TrimSpace(in.ContentTpl) == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "title_tpl 与 content_tpl 至少填写一个")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "at least one of title_tpl and content_tpl is required")
 	}
 	id, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "生成模板主键失败：%v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to generate template primary key: %v", err)
 	}
 	now := s.now()
 	enabled := true
@@ -76,13 +76,13 @@ func (s *Service) CreateTemplate(ctx context.Context, c *authx.Claims, in *Templ
 // UpdateTemplate 更新模板的名称、模板内容与启用状态。 | UpdateTemplate updates the template's name, content, and enabled status.
 func (s *Service) UpdateTemplate(ctx context.Context, c *authx.Claims, id int64, in *TemplateInput) (*model.Template, error) {
 	if c == nil || c.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant information")
 	}
 	if id <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "模板 ID 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid template ID")
 	}
 	if in == nil {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "请求体不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
 	}
 	cur, err := s.repo.GetTemplate(ctx, c.CompanyID, id)
 	if err != nil {
@@ -110,10 +110,10 @@ func (s *Service) UpdateTemplate(ctx context.Context, c *authx.Claims, id int64,
 // DeleteTemplate 删除模板。 | DeleteTemplate Deletes the template.
 func (s *Service) DeleteTemplate(ctx context.Context, c *authx.Claims, id int64) error {
 	if c == nil || c.CompanyID <= 0 {
-		return errcode.New(errcode.CodeUnauthenticated, "缺少租户信息")
+		return errcode.New(errcode.CodeUnauthenticated, "missing tenant information")
 	}
 	if id <= 0 {
-		return errcode.New(errcode.CodeInvalidArgument, "模板 ID 非法")
+		return errcode.New(errcode.CodeInvalidArgument, "invalid template ID")
 	}
 	return translate(s.repo.DeleteTemplate(ctx, c.CompanyID, id))
 }
@@ -121,7 +121,7 @@ func (s *Service) DeleteTemplate(ctx context.Context, c *authx.Claims, id int64)
 // GetTemplate 读取单个模板。 | GetTemplate reads a single template.
 func (s *Service) GetTemplate(ctx context.Context, c *authx.Claims, id int64) (*model.Template, error) {
 	if c == nil || c.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant information")
 	}
 	t, err := s.repo.GetTemplate(ctx, c.CompanyID, id)
 	if err != nil {
@@ -133,10 +133,10 @@ func (s *Service) GetTemplate(ctx context.Context, c *authx.Claims, id int64) (*
 // ListTemplates 分页查询模板。 | ListTemplates queries templates with pagination.
 func (s *Service) ListTemplates(ctx context.Context, c *authx.Claims, f repo.Filter, page dbx.PageReq) (*dbx.PageResp[*model.Template], error) {
 	if c == nil || c.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant information")
 	}
 	if f.Channel != "" && !model.IsValidChannel(f.Channel) {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "channel 非法：%s", f.Channel)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "invalid channel: %s", f.Channel)
 	}
 	list, total, err := s.repo.ListTemplates(ctx, c.CompanyID, f, page)
 	if err != nil {
@@ -161,9 +161,9 @@ func translate(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, repo.ErrNotFound):
-		return errcode.New(errcode.CodeNotFound, "记录不存在")
+		return errcode.New(errcode.CodeNotFound, "record does not exist")
 	case errors.Is(err, repo.ErrDuplicate):
-		return errcode.New(errcode.CodeConflict, "同租户下 template_code + channel 已存在")
+		return errcode.New(errcode.CodeConflict, "template_code + channel already exists under the same tenant")
 	default:
 		var e *errcode.Error
 		if errors.As(err, &e) {

@@ -3,7 +3,7 @@ package channel
 import (
 	"time"
 
-	"platform/pkg/config"
+	"strata/pkg/config"
 )
 
 // 邮件通道环境变量。 | Mail channel environment variables.

@@ -1,4 +1,4 @@
-// Package errcode 提供平台统一的业务错误码，以及到 HTTP 状态码、 | The package errcode provides platform-unified business error codes, as well as mapping to HTTP status codes,
+// Package errcode 提供平台统一的业务错误码，以及到 HTTP 状态码、 | The package errcode provides strata-unified business error codes, as well as mapping to HTTP status codes,
 // gRPC 状态码的稳定映射。业务层只返回 *Error，由 gateway 统一转成响应。 | Stable mapping of gRPC status codes. The business layer only returns *Error, which is uniformly converted into a response by the gateway.
 package errcode
 
@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+
+	"strata/pkg/i18n"
 )
 
-// Code 是平台统一错误码。前三位对齐 HTTP 语义，末两位为业务细分。 | Code is the unified error code for the platform. The first three digits align with HTTP semantics, the last two for business subdivisions.
+// Code 是平台统一错误码。前三位对齐 HTTP 语义，末两位为业务细分。 | Code is the unified error code for the strata. The first three digits align with HTTP semantics, the last two for business subdivisions.
 type Code int32
 
-// 平台通用错误码，业务错误码在此基础上按模块分段扩展。 | Platform general error codes, business error codes are extended based on this according to modules.
+// 平台通用错误码，业务错误码在此基础上按模块分段扩展。 | Strata general error codes, business error codes are extended based on this according to modules.
 const (
 	CodeOK                 Code = 0
 	CodeInvalidArgument    Code = 40001
@@ -46,38 +48,44 @@ const (
 	grpcUnauthenticated    int32 = 16
 )
 
-// Message 返回错误码的中文默认描述。 | Message returns the default Chinese description of the error code.
+// Message 返回错误码的英文默认描述（源码规范文案）。 | Message returns the default English description of the error code (canonical source message).
+// 需要按用户语言切换时使用 MessageFor（或 Error.MessageFor）。 | Use MessageFor (or Error.MessageFor) when switching by user locale.
 func (c Code) Message() string {
 	switch c {
 	case CodeOK:
-		return "成功"
+		return "Success"
 	case CodeInvalidArgument:
-		return "参数不合法"
+		return "Invalid argument"
 	case CodeUnauthenticated:
-		return "未认证"
+		return "Unauthenticated"
 	case CodeTokenExpired:
-		return "登录已过期"
+		return "Session expired"
 	case CodePermissionDenied:
-		return "无访问权限"
+		return "Permission denied"
 	case CodeNotFound:
-		return "资源不存在"
+		return "Resource not found"
 	case CodeConflict:
-		return "资源冲突"
+		return "Resource conflict"
 	case CodeFailedPrecondition:
-		return "前置条件不满足"
+		return "Precondition failed"
 	case CodeResourceExhausted:
-		return "请求过于频繁"
+		return "Too many requests"
 	case CodeInternal:
-		return "服务内部错误"
+		return "Internal service error"
 	case CodeNotImplemented:
-		return "功能尚未实现"
+		return "Not implemented"
 	case CodeUnavailable:
-		return "服务暂不可用"
+		return "Service unavailable"
 	case CodeDeadlineExceeded:
-		return "请求超时"
+		return "Request timed out"
 	default:
-		return "未知错误"
+		return "Unknown error"
 	}
+}
+
+// MessageFor 按语言返回错误码默认描述。 | MessageFor returns the default error code description by locale.
+func (c Code) MessageFor(locale i18n.Locale) string {
+	return i18n.T(locale, c.Message())
 }
 
 // HTTPStatus 返回错误码对应的 HTTP 状态码。 | HTTPStatus returns the HTTP status code corresponding to the error code.
@@ -144,11 +152,14 @@ func (c Code) GRPCCode() int32 {
 	}
 }
 
-// Error 是平台统一业务错误。 | Error is a platform-wide business error.
+// Error 是平台统一业务错误。 | Error is a strata-wide business error.
 type Error struct {
 	code  Code
 	msg   string
 	cause error
+	// format/args 保留 Newf 的原始模板与参数，便于按语言重新格式化。 | format/args keep the original template and arguments from Newf so messages can be reformatted per locale.
+	format string
+	args   []any
 }
 
 // New 构造一个业务错误。 | New constructs a business error.
@@ -161,14 +172,66 @@ func New(code Code, msg string) *Error {
 
 // Newf 构造带格式化描述的业务错误。 | Newf constructs business errors with formatted descriptions.
 func Newf(code Code, format string, args ...any) *Error {
-	return New(code, fmt.Sprintf(format, args...))
+	return &Error{code: code, msg: fmt.Sprintf(format, args...), format: format, args: args}
 }
 
 // Code 返回错误码。 | Code returns an error code.
 func (e *Error) Code() Code { return e.code }
 
-// Message 返回错误描述。 | Message returns error description.
+// Message 返回错误描述（英文规范文案）。 | Message returns the error description (canonical English text).
 func (e *Error) Message() string { return e.msg }
+
+// MessageFor 按语言返回错误描述；Newf 构造的错误会先按语言翻译模板再代入参数。 | MessageFor returns the error description by locale; errors built by Newf translate the template for the locale before applying arguments.
+func (e *Error) MessageFor(locale i18n.Locale) string {
+	if locale == i18n.LocaleZH {
+		if e.format != "" {
+			if tpl, ok := i18n.Lookup(e.format); ok {
+				args := make([]any, len(e.args))
+				for i, arg := range e.args {
+					args[i] = localizeArg(locale, arg)
+				}
+				return fmt.Sprintf(tpl, args...)
+			}
+		}
+		return i18n.T(locale, e.msg)
+	}
+	if e.format != "" {
+		args := make([]any, len(e.args))
+		for i, arg := range e.args {
+			args[i] = localizeArg(locale, arg)
+		}
+		return fmt.Sprintf(e.format, args...)
+	}
+	return e.msg
+}
+
+// localizeArg 对参数中的消息文本按词典翻译，数据值未收录时保持原样。 | localizeArg translates message text among arguments via the dictionary and leaves data values unchanged when not found.
+func localizeArg(locale i18n.Locale, arg any) any {
+	switch v := arg.(type) {
+	case string:
+		return i18n.T(locale, v)
+	case error:
+		var e *Error
+		if errors.As(v, &e) {
+			return e.MessageFor(locale)
+		}
+		return i18n.T(locale, v.Error())
+	default:
+		return arg
+	}
+}
+
+// Localize 按语言返回任意错误的展示文本，保留非业务错误的原始信息。 | Localize returns the display text of any error by locale, preserving raw details for non-business errors.
+func Localize(err error, locale i18n.Locale) string {
+	if err == nil {
+		return ""
+	}
+	var e *Error
+	if errors.As(err, &e) {
+		return e.MessageFor(locale)
+	}
+	return i18n.T(locale, err.Error())
+}
 
 // Error 实现 error 接口，输出形如 `40001: 参数不合法`。 | Error implements the error interface, outputting in the form `40001: invalid parameter`.
 func (e *Error) Error() string {
@@ -213,7 +276,7 @@ func From(err error) *Error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return New(CodeDeadlineExceeded, "").WithCause(err)
 	case errors.Is(err, context.Canceled):
-		return New(CodeInvalidArgument, "请求已取消").WithCause(err)
+		return New(CodeInvalidArgument, "request was canceled").WithCause(err)
 	}
 	return New(CodeInternal, "").WithCause(err)
 }

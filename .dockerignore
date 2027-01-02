@@ -1,7 +1,7 @@
 # .dockerignore —— 构建上下文裁剪 | .dockerignore — Build Context Trimming
 #
 # 镜像里只需要 go/bin/ 下的静态二进制（见 go/Dockerfile）， | The image only needs the static binaries in go/bin/ (see go/Dockerfile),
-# 其余全部排除，尤其 platform-data/（约 483MB 中间件数据）与 web/node_modules/。 | and everything else should be excluded, especially platform-data/ (about 483MB of middleware data) and web/node_modules/.
+# 其余全部排除，尤其 strata-data/（约 483MB 中间件数据）与 web/node_modules/。 | and everything else should be excluded, especially strata-data/ (about 483MB of middleware data) and web/node_modules/.
 # 不裁剪会让每次 docker build 都打包近 1GB 上下文。 | Failing to trim would package nearly 1GB of context for each docker build.
 
 # 源码与前端（已在宿主机编译，镜像不含源码） | Source code and frontend (already compiled on the host, not included in the image)
@@ -16,7 +16,7 @@
 /deploy/
 
 # 中间件数据与运行态（体积最大，必须排除） | Middleware data and runtime state (largest in size, must be excluded)
-/platform-data/
+/strata-data/
 /temp/
 
 # Go 构建缓存与产物以外的文件 | Files other than Go build cache and artifacts

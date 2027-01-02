@@ -8,11 +8,11 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/app/iam/internal/iam/repo"
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
-	"platform/pkg/session"
+	"strata/app/iam/internal/iam/model"
+	"strata/app/iam/internal/iam/repo"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
+	"strata/pkg/session"
 )
 
 // LoginInput 是登录入参。 | LoginInput is the login input parameter.
@@ -100,7 +100,7 @@ type OrgScopeView struct {
 func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error) {
 	username := strings.TrimSpace(in.Username)
 	if username == "" || in.Password == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "用户名与密码不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "username and password cannot be empty")
 	}
 	tenantCode := strings.TrimSpace(in.TenantCode)
 	if tenantCode == "" {
@@ -109,28 +109,28 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 	tenant, err := s.repo.GetTenantByCode(ctx, nil, tenantCode)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.Newf(errcode.CodeUnauthenticated, "租户 %s 不存在", tenantCode)
+			return nil, errcode.Newf(errcode.CodeUnauthenticated, "tenant %s does not exist", tenantCode)
 		}
-		return nil, errcode.Newf(errcode.CodeInternal, "查询租户失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query tenant: %v", err)
 	}
 
 	user, err := s.repo.GetUserByUsername(ctx, nil, tenant.ID, username)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.New(errcode.CodeUnauthenticated, "用户名或密码错误")
+			return nil, errcode.New(errcode.CodeUnauthenticated, "invalid username or password")
 		}
-		return nil, errcode.Newf(errcode.CodeInternal, "查询用户失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query user: %v", err)
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(in.Password)); err != nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "用户名或密码错误")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "invalid username or password")
 	}
 	if !user.Enabled() {
-		return nil, errcode.New(errcode.CodePermissionDenied, "账号已停用，请联系管理员")
+		return nil, errcode.New(errcode.CodePermissionDenied, "account is disabled; please contact an administrator")
 	}
 
 	roles, err := s.repo.ListRoleCodesByUser(ctx, nil, tenant.ID, user.ID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询用户角色失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query user roles: %v", err)
 	}
 	orgs, err := s.buildOrgInfo(ctx, tenant.ID, user)
 	if err != nil {
@@ -159,7 +159,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 	}
 	token, err := s.auth.Sign(claims)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "签发访问令牌失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to issue access token: %v", err)
 	}
 
 	if s.sess != nil {
@@ -171,11 +171,11 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 			LoginAt:      now,
 		}
 		if err := s.sess.Save(ctx, record); err != nil {
-			return nil, errcode.Newf(errcode.CodeInternal, "写入登录会话失败: %v", err)
+			return nil, errcode.Newf(errcode.CodeInternal, "failed to write login session: %v", err)
 		}
 	}
 	if err := s.repo.TouchLastLogin(ctx, nil, tenant.ID, user.ID, now); err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "更新登录时间失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to update login time: %v", err)
 	}
 	lastLogin := now
 	user.LastLoginTime = &lastLogin
@@ -195,18 +195,18 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 // Logout 使当前会话失效：递增令牌版本并删除旧会话键。 | Logout invalidates the current session: increment the token version and delete the old session key.
 func (s *Service) Logout(ctx context.Context, claims *authx.Claims) (int, error) {
 	if claims == nil {
-		return 0, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return 0, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	version, err := s.repo.IncrementTokenVersion(ctx, nil, claims.CompanyID, claims.UserID)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return 0, errcode.New(errcode.CodeUnauthenticated, "用户不存在")
+			return 0, errcode.New(errcode.CodeUnauthenticated, "user does not exist")
 		}
-		return 0, errcode.Newf(errcode.CodeInternal, "登出失败: %v", err)
+		return 0, errcode.Newf(errcode.CodeInternal, "logout failed: %v", err)
 	}
 	if s.sess != nil {
 		if err := s.sess.Delete(ctx, claims.UserID, claims.TokenVersion); err != nil {
-			return version, errcode.Newf(errcode.CodeInternal, "清理会话失败: %v", err)
+			return version, errcode.Newf(errcode.CodeInternal, "failed to clear session: %v", err)
 		}
 	}
 	return version, nil
@@ -215,22 +215,22 @@ func (s *Service) Logout(ctx context.Context, claims *authx.Claims) (int, error)
 // Me 返回当前登录用户、组织、角色与权限码。 | Me returns the currently logged-in user, organization, role, and permission codes.
 func (s *Service) Me(ctx context.Context, claims *authx.Claims) (*MeResult, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	user, err := s.repo.GetUserByID(ctx, nil, claims.CompanyID, claims.UserID)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.New(errcode.CodeNotFound, "用户不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "user does not exist")
 		}
-		return nil, errcode.Newf(errcode.CodeInternal, "查询用户失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query user: %v", err)
 	}
 	roles, err := s.repo.ListRoleCodesByUser(ctx, nil, claims.CompanyID, user.ID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询角色失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query roles: %v", err)
 	}
 	permissions, err := s.repo.ListPermissionCodesByUser(ctx, nil, claims.CompanyID, user.ID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询权限失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query permissions: %v", err)
 	}
 	orgs, err := s.buildOrgInfo(ctx, claims.CompanyID, user)
 	if err != nil {
@@ -257,7 +257,7 @@ func (s *Service) Me(ctx context.Context, claims *authx.Claims) (*MeResult, erro
 func (s *Service) buildOrgInfo(ctx context.Context, tenantID int64, user *model.User) ([]OrgInfo, error) {
 	links, err := s.repo.ListUserOrgs(ctx, nil, tenantID, user.ID)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "查询用户组织失败: %v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query user organizations: %v", err)
 	}
 	seen := make(map[int64]bool, len(links)+1)
 	orgs := make([]OrgInfo, 0, len(links)+1)

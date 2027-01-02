@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // accountColumns 是 fin_account 的查询列，顺序与 scanAccount 保持一致。 | accountColumns Columns to query in fin_account, order consistent with scanAccount.
@@ -62,38 +62,38 @@ func isDuplicate(err error) bool {
 	return strings.Contains(err.Error(), "Duplicate entry")
 }
 
-// mapRepoErr 把仓储错误统一映射为平台错误码。 | mapRepoErr Map repository errors to platform error codes uniformly.
+// mapRepoErr 把仓储错误统一映射为平台错误码。 | mapRepoErr Map repository errors to strata error codes uniformly.
 func mapRepoErr(err error, notFoundMsg string, conflictMsg string) error {
 	if err == nil {
 		return nil
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		if notFoundMsg == "" {
-			notFoundMsg = "记录不存在"
+			notFoundMsg = "record does not exist"
 		}
 		return errcode.New(errcode.CodeNotFound, notFoundMsg)
 	}
 	if isDuplicate(err) {
 		if conflictMsg == "" {
-			conflictMsg = "记录已存在"
+			conflictMsg = "record already exists"
 		}
 		return errcode.New(errcode.CodeConflict, conflictMsg).WithCause(err)
 	}
-	return errcode.New(errcode.CodeInternal, "数据库操作失败").WithCause(err)
+	return errcode.New(errcode.CodeInternal, "database operation failed").WithCause(err)
 }
 
 // QueryOrgPath 从 iam 组织表读取组织路径，用于新单据写入 org_path。 | QueryOrgPath Read organization path from IAM organization table, used for writing org_path in new documents.
 func (r *Repo) QueryOrgPath(ctx context.Context, orgID int64) (string, error) {
 	if orgID <= 0 {
-		return "", errcode.New(errcode.CodeInvalidArgument, "组织不能为空")
+		return "", errcode.New(errcode.CodeInvalidArgument, "organization cannot be empty")
 	}
 	var path sql.NullString
-	err := r.db.QueryRowContext(ctx, "SELECT path FROM platform_iam.iam_org WHERE id = ? LIMIT 1", orgID).Scan(&path)
+	err := r.db.QueryRowContext(ctx, "SELECT path FROM strata_iam.iam_org WHERE id = ? LIMIT 1", orgID).Scan(&path)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", errcode.New(errcode.CodeNotFound, "组织不存在")
+			return "", errcode.New(errcode.CodeNotFound, "organization does not exist")
 		}
-		return "", errcode.New(errcode.CodeInternal, "查询组织失败").WithCause(err)
+		return "", errcode.New(errcode.CodeInternal, "failed to query organization").WithCause(err)
 	}
 	if !path.Valid {
 		return "", nil
@@ -131,7 +131,7 @@ func (r *Repo) GetAccount(ctx context.Context, tenantID, id int64) (*model.Accou
 		"SELECT "+accountColumns+" FROM fin_account WHERE tenant_id = ? AND id = ?", tenantID, id)
 	acc, err := scanAccount(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "科目不存在", "")
+		return nil, mapRepoErr(err, "subject does not exist", "")
 	}
 	return &acc, nil
 }
@@ -142,7 +142,7 @@ func (r *Repo) GetAccountByCode(ctx context.Context, tenantID int64, code string
 		"SELECT "+accountColumns+" FROM fin_account WHERE tenant_id = ? AND code = ?", tenantID, code)
 	acc, err := scanAccount(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "科目不存在: "+code, "")
+		return nil, mapRepoErr(err, "Subject does not exist: "+code, "")
 	}
 	return &acc, nil
 }
@@ -187,7 +187,7 @@ func (r *Repo) CreateAccount(ctx context.Context, acc *model.Account) error {
 		"INSERT INTO fin_account (id, tenant_id, code, name, parent_id, `level`, direction, is_leaf, status) "+
 			"VALUES (?,?,?,?,?,?,?,?,?)",
 		acc.ID, acc.TenantID, acc.Code, acc.Name, acc.ParentID, acc.Level, acc.Direction, acc.IsLeaf, acc.Status)
-	return mapRepoErr(err, "", "科目编码已存在: "+acc.Code)
+	return mapRepoErr(err, "", "Subject code already exists: "+acc.Code)
 }
 
 // UpdateAccount 更新科目基础信息。 | UpdateAccount Update basic account information.
@@ -200,7 +200,7 @@ func (r *Repo) UpdateAccount(ctx context.Context, acc *model.Account) error {
 		return mapRepoErr(err, "", "")
 	}
 	if affected, err := res.RowsAffected(); err == nil && affected == 0 {
-		return errcode.New(errcode.CodeNotFound, "科目不存在或无需变更")
+		return errcode.New(errcode.CodeNotFound, "subject does not exist or no change is required")
 	}
 	return nil
 }
@@ -283,7 +283,7 @@ func (r *Repo) GetPeriod(ctx context.Context, q dbx.Querier, tenantID int64, yea
 		tenantID, year, month)
 	p, err := scanPeriod(row)
 	if err != nil {
-		return nil, mapRepoErr(err, fmt.Sprintf("期间 %04d-%02d 未初始化", year, month), "")
+		return nil, mapRepoErr(err, fmt.Sprintf("Period %04d-%02d is not initialized", year, month), "")
 	}
 	return &p, nil
 }

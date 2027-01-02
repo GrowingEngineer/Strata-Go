@@ -11,10 +11,10 @@ AIGC:
 
 > **English** | [中文](./02_deployment_and_startup.zh.md)
 
-# Enterprise Integrated Platform · Deployment and Startup Guide
+# Enterprise Integrated Strata · Deployment and Startup Guide
 
 > Target environment: macOS (Apple Silicon / Intel), local development and integration. Production deployment only needs different data sources and secrets; processes start the same way.
-> Project root: `/Users/chenghong/GolandProjects/platform`
+> Project root: `/Users/chenghong/GolandProjects/strata`
 
 ## 1. Prerequisites
 
@@ -33,11 +33,11 @@ AIGC:
 
 | Variable | Current value | Notes |
 | --- | --- | --- |
-| `ENV` / `PLATFORM_ENV` | dev | Runtime environment identifier |
+| `ENV` / `STRATA_ENV` | dev | Runtime environment identifier |
 | `LOG_LEVEL` | info | Log level |
-| `DATA_ROOT` | `/Users/chenghong/GolandProjects/platform/platform-data` | Root directory for container data |
-| `JWT_SECRET` | `dev-jwt-secret-please-change-0123456789` | **One secret for the whole platform**: issued by iam and verified by gateway and every service; a mismatch causes 401 |
-| `JWT_ISSUER` | platform | Token issuer |
+| `DATA_ROOT` | `/Users/chenghong/GolandProjects/strata/strata-data` | Root directory for container data |
+| `JWT_SECRET` | `dev-jwt-secret-please-change-0123456789` | **One secret for the whole strata**: issued by iam and verified by gateway and every service; a mismatch causes 401 |
+| `JWT_ISSUER` | strata | Token issuer |
 | `JWT_ACCESS_TTL` | 2h | Access token lifetime |
 | `IDGEN_NODE_ID` | — | Snowflake node ID, must be unique per instance |
 
@@ -47,16 +47,16 @@ AIGC:
 
 `DB_DSN_IAM`, `DB_DSN_WORKFLOW`, `DB_DSN_OA`, `DB_DSN_FINANCE`, `DB_DSN_OPERATION`, `DB_DSN_BASEDATA`, `DB_DSN_FILE`, `DB_DSN_NOTIFY`, `DB_DSN_BI`, `DB_DSN_ETL`
 
-Format: `platform:Platform@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
+Format: `strata:Strata@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
 
 Also `CLICKHOUSE_DSN=clickhouse://default:@127.0.0.1:9000/bi`, `REDIS_ADDR`/`REDIS_PASSWORD`/`REDIS_DB`, `KAFKA_BROKERS=127.0.0.1:9092` (for host processes).
 
-The gateway additionally reads an optional `DB_DSN` pointing at `platform_base`; when set and reachable, it persists API call logs into `sys_api_log` asynchronously in batches, otherwise it only emits structured access logs (compose injects this variable for the gateway).
+The gateway additionally reads an optional `DB_DSN` pointing at `strata_base`; when set and reachable, it persists API call logs into `sys_api_log` asynchronously in batches, otherwise it only emits structured access logs (compose injects this variable for the gateway).
 `MYSQL_ROOT_PASSWORD`/`MYSQL_USER`/`MYSQL_PASSWORD` are used by compose initialization.
 
 ### 2.3 Object Storage
 
-`MINIO_ENDPOINT=127.0.0.1:9005`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_USE_SSL=false`, `MINIO_BUCKET_FILE=platform-file`, `MINIO_BUCKET_ARCHIVE=platform-archive`.
+`MINIO_ENDPOINT=127.0.0.1:9005`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_USE_SSL=false`, `MINIO_BUCKET_FILE=strata-file`, `MINIO_BUCKET_ARCHIVE=strata-archive`.
 
 ### 2.4 Ports
 
@@ -123,7 +123,7 @@ Reaper semantics: `upload_status=0` and expired → check whether the MinIO obje
 ## 3. Starting Middleware
 
 ```bash
-cd /Users/chenghong/GolandProjects/platform/deploy
+cd /Users/chenghong/GolandProjects/strata/deploy
 docker compose --env-file .env up -d
 docker ps            # expect 10 containers Up: mysql redis etcd kafka clickhouse minio prometheus grafana loki tempo
 ```
@@ -133,12 +133,12 @@ On first start MySQL automatically runs `deploy/mysql/init/`:
 | File | Purpose |
 | --- | --- |
 | `01_schema.sql` (1119 lines) | Full DDL for 9 databases / 63 tables (same SHA1 as `schema/mysql_schema.sql`) |
-| `02_grants.sql` (18 lines) | Grants the `platform` account access to all 9 databases (with `_` escaped) |
+| `02_grants.sql` (18 lines) | Grants the `strata` account access to all 9 databases (with `_` escaped) |
 | `03_notify.sql` (64 lines) | Incremental notify tables (66 tables together with 01) |
 
 ClickHouse runs `deploy/clickhouse/init/01_bi.sql` on first start (86 lines, creates database `bi` and 4 tables).
 
-> ⚠️ **Data directory status**: `DATA_ROOT` in `deploy/.env` already points to the new directory `platform-data`, but running containers are still mounted on the old path `/Users/chenghong/workSpace/platform-data` (check with `docker inspect platform-mysql`). Switching requires `docker compose down` and recreating containers with the new `DATA_ROOT`; this is a data migration, so back up `platform-data/mysql` first.
+> ⚠️ **Data directory status**: `DATA_ROOT` in `deploy/.env` already points to the new directory `strata-data`, but running containers are still mounted on the old path `/Users/chenghong/workSpace/strata-data` (check with `docker inspect strata-mysql`). Switching requires `docker compose down` and recreating containers with the new `DATA_ROOT`; this is a data migration, so back up `strata-data/mysql` first.
 
 All incremental scripts under `schema/` have been merged into the baseline `schema/mysql_schema.sql` (`sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_cc.idx_inst`, `sys_outbox.idx_topic`, `wf_process_node` coordinate columns, `biz_bi.etl_job`): a new database only needs `init/01_schema.sql` + `03_notify.sql` to get the full 66 tables, and existing databases can rerun the baseline to add missing columns/indexes (all use `IF NOT EXISTS`).
 
@@ -155,11 +155,11 @@ schema/05_bi_mysql.sql                # biz_bi metadata tables (including etl_jo
 
 ## 4. Starting Services (containerized, current default)
 
-All Go services are packaged into one image `platform-go:local` and orchestrated by compose together with the middleware,
+All Go services are packaged into one image `strata-go:local` and orchestrated by compose together with the middleware,
 **21 containers** in total: 6 middleware + 11 HTTP services + 4 outboxd dispatchers.
 
 ```bash
-cd /Users/chenghong/GolandProjects/platform
+cd /Users/chenghong/GolandProjects/strata
 
 # 1. Cross-compile 12 linux/arm64 static binaries into go/bin/ (a few seconds)
 bash go/build.sh
@@ -185,7 +185,7 @@ Each service's startup parameters are injected by the compose `environment` sect
 | `CLICKHOUSE_DSN` | Must be the full DSN `clickhouse://default:@clickhouse:9000/bi` |
 | `MINIO_ENDPOINT` | `minio:9000` inside containers (mapped to 9005 on the host) |
 | `outboxd` | One container per database, each pointed at its own database via `OUTBOX_DB_DSN` |
-| `gateway` — `DB_DSN` | Points at `platform_base` so the gateway can persist API call logs into `sys_api_log`; optional (leave unset to keep access logs only) |
+| `gateway` — `DB_DSN` | Points at `strata_base` so the gateway can persist API call logs into `sys_api_log`; optional (leave unset to keep access logs only) |
 
 Port mapping: `gateway` is exposed as `8080:8080`; all other services use `127.0.0.1:<port>:<port>`, for host debugging only.
 
@@ -239,5 +239,5 @@ Tempo now exposes `127.0.0.1:3200` (`/status` returns the version).
 | Posting a voucher returns 404 | An expense ID was passed while the voucher ID lives in `expense.voucher_id` | Call `/api/v1/finance/vouchers/{id}/post` with `voucher_id` |
 | Contract process code mismatch after submit | `WF_PROCESS_CODE_CONTRACT` differs from the published definition code | Fixed to `op_contract`; keep env in sync when the definition changes |
 | `make health` reports Tempo 3200 | Tempo does not expose a health endpoint | Ignore, or probe the OTLP port 4317 |
-| MySQL connection refused | `platform` account not granted or wrong DSN password | Rerun `deploy/mysql/init/02_grants.sql` |
+| MySQL connection refused | `strata` account not granted or wrong DSN password | Rerun `deploy/mysql/init/02_grants.sql` |
 *Content generated by AI, for reference only.*

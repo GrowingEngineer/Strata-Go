@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
 )
 
 // newClaims 构造测试用登录信息。 | newClaims constructs test login information.

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# start-all.sh 按依赖顺序编译并后台启动平台全部 Go 服务，日志与 pid 落在 temp/ 下。 | start-all.sh compiles and starts all Go services of the platform in the background in dependency order, logs and pids under temp/.
+# start-all.sh 按依赖顺序编译并后台启动平台全部 Go 服务，日志与 pid 落在 temp/ 下。 | start-all.sh compiles and starts all Go services of the strata in the background in dependency order, logs and pids under temp/.
 # 用法：scripts/start-all.sh [服务名...]      # 不传服务名则启动全部 | Usage: scripts/start-all.sh [service name...]      # If no service name is passed, start all
-# 环境变量：PLATFORM_RUN_DIR 覆盖运行目录（默认 <项目根>/temp） | Environment variable: PLATFORM_RUN_DIR overrides the running directory (default <project_root>/temp)
+# 环境变量：STRATA_RUN_DIR 覆盖运行目录（默认 <项目根>/temp） | Environment variable: STRATA_RUN_DIR overrides the running directory (default <project_root>/temp)
 set -uo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_DIR="${PLATFORM_RUN_DIR:-$PROJECT_DIR/temp}"
+RUN_DIR="${STRATA_RUN_DIR:-$PROJECT_DIR/temp}"
 BIN_DIR="$RUN_DIR/bin"
 LOG_DIR="$RUN_DIR/logs"
 PID_DIR="$RUN_DIR/run"
@@ -74,13 +74,13 @@ start_one() {
 
   (
     cd "$PROJECT_DIR" || exit 1
-    export PLATFORM_ENV="${PLATFORM_ENV:-dev}"
+    export STRATA_ENV="${STRATA_ENV:-dev}"
     export JWT_SECRET JWT_ISSUER JWT_ACCESS_TTL
     export DB_DRIVER DB_MAX_OPEN_CONNS DB_MAX_IDLE_CONNS DB_CONN_MAX_LIFETIME DB_DSN="$dsn"
     # 宿主机直跑必须用 127.0.0.1:9092；容器内 kafka:9092 在宿主机不可解析 | Running directly on host must use 127.0.0.1:9092; inside container kafka:9092 cannot be resolved on host.
     export KAFKA_BROKERS="${KAFKA_BROKERS:-127.0.0.1:9092}"
-    export KAFKA_CLIENT_ID="${KAFKA_CLIENT_ID:-platform}"
-    export KAFKA_GROUP_ID="${KAFKA_GROUP_ID:-platform-dev}"
+    export KAFKA_CLIENT_ID="${KAFKA_CLIENT_ID:-strata}"
+    export KAFKA_GROUP_ID="${KAFKA_GROUP_ID:-strata-dev}"
     export GATEWAY_BASE_URL WORKFLOW_DIRECT_URL
     export IDGEN_NODE_ID
     export REDIS_ADDR REDIS_PASSWORD REDIS_DB

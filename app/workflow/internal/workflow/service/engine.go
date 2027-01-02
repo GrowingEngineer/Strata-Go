@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/app/workflow/internal/workflow/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/app/workflow/internal/workflow/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // maxFlowSteps 限制单次推进的最大节点数，用于发现定义中的环。 | maxFlowSteps limits the maximum number of nodes advanced in a single step, used to detect cycles in the definition.
@@ -50,11 +50,11 @@ type flowGraph struct {
 func (s *Service) loadGraph(ctx context.Context, q dbx.Querier, defID int64) (*flowGraph, error) {
 	nodes, err := s.repo.ListNodesByDefID(ctx, q, defID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询流程节点失败")
+		return nil, translateRepoErr(err, "failed to query process nodes")
 	}
 	edges, err := s.repo.ListEdgesByDefID(ctx, q, defID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询流程连线失败")
+		return nil, translateRepoErr(err, "failed to query process edges")
 	}
 
 	g := &flowGraph{
@@ -86,7 +86,7 @@ func (s *Service) loadGraph(ctx context.Context, q dbx.Querier, defID int64) (*f
 		g.outEdges[key] = items
 	}
 	if len(nodes) == 0 {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "流程定义缺少节点")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "process definition is missing nodes")
 	}
 	return g, nil
 }
@@ -124,12 +124,12 @@ func (s *Service) next(ctx context.Context, g *flowGraph, fromKey string, env ma
 		matched, err := EvalCondition(ctx, expr, env)
 		if err != nil {
 			return "", errcode.Newf(errcode.CodeFailedPrecondition,
-				"节点 %s 的条件分支求值失败（表达式 %q）：%v", fromKey, expr, err)
+				"failed to evaluate condition branch of node %s (expression %q): %v", fromKey, expr, err)
 		}
 		if matched {
 			if _, ok := g.byKey[edge.TargetKey]; !ok {
 				return "", errcode.Newf(errcode.CodeFailedPrecondition,
-					"条件分支指向的节点 %s 不存在", edge.TargetKey)
+					"condition branch target node %s does not exist", edge.TargetKey)
 			}
 			return edge.TargetKey, nil
 		}
@@ -138,7 +138,7 @@ func (s *Service) next(ctx context.Context, g *flowGraph, fromKey string, env ma
 		return "", nil
 	}
 	if _, ok := g.byKey[defaultKey]; !ok {
-		return "", errcode.Newf(errcode.CodeFailedPrecondition, "默认分支指向的节点 %s 不存在", defaultKey)
+		return "", errcode.Newf(errcode.CodeFailedPrecondition, "default branch target node %s does not exist", defaultKey)
 	}
 	return defaultKey, nil
 }
@@ -243,28 +243,28 @@ func decodeAny(raw json.RawMessage) any {
 // StartInstance 发起流程实例：按连线图推进，遇到审批节点生成待办。 | StartInstance: Initiate process example: proceed according to the wiring diagram, generate a to-do when encountering approval nodes.
 func (s *Service) StartInstance(ctx context.Context, claims *authx.Claims, in StartInstInput) (*InstanceDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	procKey := strings.TrimSpace(in.ProcKey)
 	if procKey == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "proc_key 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "proc_key cannot be empty")
 	}
 	bizType := strings.TrimSpace(in.BizType)
 	if bizType == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "biz_type 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "biz_type cannot be empty")
 	}
 	businessKey := strings.TrimSpace(in.BusinessKey)
 	if businessKey == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "business_key 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "business_key cannot be empty")
 	}
 
 	tenantID := claims.CompanyID
 	def, err := s.repo.GetPublishedDef(ctx, nil, tenantID, procKey)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.Newf(errcode.CodeFailedPrecondition, "流程 %s 没有已发布的版本", procKey)
+			return nil, errcode.Newf(errcode.CodeFailedPrecondition, "process %s has no published version", procKey)
 		}
-		return nil, translateRepoErr(err, "查询流程定义失败")
+		return nil, translateRepoErr(err, "failed to query process definitions")
 	}
 
 	schema, _, err := s.resolveFormSchema(ctx, nil, tenantID, def.FormCode)
@@ -305,7 +305,7 @@ func (s *Service) launch(ctx context.Context, claims *authx.Claims, inst *model.
 		return err
 	}
 	if !g.hasApprovalNode() {
-		return errcode.New(errcode.CodeFailedPrecondition, "流程定义缺少审批节点")
+		return errcode.New(errcode.CodeFailedPrecondition, "process definition is missing an approval node")
 	}
 
 	err = s.repo.WithTx(ctx, func(ctx context.Context, tx dbx.Querier) error {
@@ -328,7 +328,7 @@ func (s *Service) launch(ctx context.Context, claims *authx.Claims, inst *model.
 		return s.advanceFrom(ctx, tx, inst, g, g.startKey, mergedVars)
 	})
 	if err != nil {
-		return translateRepoErr(err, "发起流程失败")
+		return translateRepoErr(err, "failed to start process")
 	}
 	return nil
 }
@@ -361,14 +361,14 @@ func (s *Service) advanceFrom(ctx context.Context, q dbx.Querier, inst *model.Pr
 	key := fromKey
 	for step := 0; ; step++ {
 		if step > maxFlowSteps {
-			return errcode.New(errcode.CodeFailedPrecondition, "流程推进步数超限，请检查流程定义是否存在环")
+			return errcode.New(errcode.CodeFailedPrecondition, "process exceeded the maximum number of transitions; check the process definition for cycles")
 		}
 		if key == "" {
 			return s.finishInst(ctx, q, inst, g, model.InstStatusApproved)
 		}
 		node, ok := g.byKey[key]
 		if !ok {
-			return errcode.Newf(errcode.CodeFailedPrecondition, "节点 %s 未在流程定义中定义", key)
+			return errcode.Newf(errcode.CodeFailedPrecondition, "node %s is not defined in the process definition", key)
 		}
 
 		switch node.NodeType {
@@ -390,7 +390,7 @@ func (s *Service) advanceFrom(ctx context.Context, q dbx.Querier, inst *model.Pr
 				return err
 			}
 		default:
-			return errcode.Newf(errcode.CodeFailedPrecondition, "不支持的节点类型 %s", node.NodeType)
+			return errcode.Newf(errcode.CodeFailedPrecondition, "unsupported node type %s", node.NodeType)
 		}
 
 		nextKey, err := s.next(ctx, g, key, env)
@@ -409,7 +409,7 @@ func (s *Service) enterApprovalNode(ctx context.Context, q dbx.Querier, inst *mo
 		return err
 	}
 	if len(assignees) == 0 {
-		return errcode.Newf(errcode.CodeFailedPrecondition, "节点 %s 未解析到审批人", node.NodeKey)
+		return errcode.Newf(errcode.CodeFailedPrecondition, "no assignee resolved for node %s", node.NodeKey)
 	}
 
 	multiMode := model.MultiModeAny
@@ -463,7 +463,7 @@ func (s *Service) enterCCNode(ctx context.Context, q dbx.Querier, inst *model.Pr
 		userIDs = append(userIDs, a.UserID)
 	}
 	if err := s.repo.CreateCCs(ctx, q, inst.TenantID, inst.ID, userIDs); err != nil {
-		return translateRepoErr(err, "写入抄送记录失败")
+		return translateRepoErr(err, "failed to write CC record")
 	}
 	opinion := fmt.Sprintf("抄送 %d 人", len(userIDs))
 	return s.writeRecord(ctx, q, inst, node.NodeKey, node.NodeName, nil,
@@ -507,7 +507,7 @@ func (s *Service) emitFinishedEvent(ctx context.Context, q dbx.Querier, inst *mo
 		"tenantId":          inst.TenantID,
 	})
 	if err != nil {
-		return errcode.Newf(errcode.CodeInternal, "序列化终态事件失败：%v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to serialize terminal event: %v", err)
 	}
 	rec := repo.OutboxRecord{
 		EventID:   fmt.Sprintf("wf-finished-%d", inst.ID),
@@ -515,7 +515,7 @@ func (s *Service) emitFinishedEvent(ctx context.Context, q dbx.Querier, inst *mo
 		EventType: model.EventTypeProcessFinished,
 		Payload:   payload,
 	}
-	return translateRepoErr(s.repo.InsertOutbox(ctx, q, inst.TenantID, rec), "写入终态事件失败")
+	return translateRepoErr(s.repo.InsertOutbox(ctx, q, inst.TenantID, rec), "failed to write terminal event")
 }
 
 // emitTaskCreatedEvent 在业务事务内写入待办创建事件（每个审批人一条）， | emitTaskCreatedEvent writes a task creation event within a business transaction (one per approver).
@@ -553,7 +553,7 @@ func (s *Service) emitTaskCreatedEvent(ctx context.Context, q dbx.Querier, inst 
 		"createTime":        createTime.Format(time.RFC3339),
 	})
 	if err != nil {
-		return errcode.Newf(errcode.CodeInternal, "序列化待办事件失败：%v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to serialize to-do event: %v", err)
 	}
 	rec := repo.OutboxRecord{
 		EventID:   fmt.Sprintf("wf-task-created-%d-%d", task.ID, task.AssigneeID),
@@ -561,7 +561,7 @@ func (s *Service) emitTaskCreatedEvent(ctx context.Context, q dbx.Querier, inst 
 		EventType: model.EventTypeTaskCreated,
 		Payload:   payload,
 	}
-	return translateRepoErr(s.repo.InsertOutbox(ctx, q, inst.TenantID, rec), "写入待办事件失败")
+	return translateRepoErr(s.repo.InsertOutbox(ctx, q, inst.TenantID, rec), "failed to write to-do event")
 }
 
 // writeRecord 写入一条审批记录。 | writeRecord writes an approval record.
@@ -591,7 +591,7 @@ func (s *Service) resolveAssignees(ctx context.Context, q dbx.Querier, tenantID 
 	}
 	spec, err := parseAssigneeValue(node.AssigneeValue)
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "节点 %s 的 assignee_value 非法: %v", node.NodeKey, err)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "invalid assignee_value for node %s: %v", node.NodeKey, err)
 	}
 
 	result := make([]assignee, 0, len(spec.UserIDs)+len(spec.OrgIDs))
@@ -616,7 +616,7 @@ func (s *Service) resolveAssignees(ctx context.Context, q dbx.Querier, tenantID 
 		for _, orgID := range spec.OrgIDs {
 			users, err := s.repo.ListUserIDsByOrg(ctx, q, tenantID, orgID)
 			if err != nil {
-				return nil, translateRepoErr(err, "查询组织成员失败")
+				return nil, translateRepoErr(err, "failed to query organization members")
 			}
 			for _, uid := range users {
 				push(uid, orgID)
@@ -628,11 +628,11 @@ func (s *Service) resolveAssignees(ctx context.Context, q dbx.Querier, tenantID 
 			role = strconv.FormatInt(spec.UserIDs[0], 10)
 		}
 		if role == "" {
-			return nil, errcode.Newf(errcode.CodeInvalidArgument, "节点 %s 未配置角色", node.NodeKey)
+			return nil, errcode.Newf(errcode.CodeInvalidArgument, "node %s has no roles configured", node.NodeKey)
 		}
 		users, err := s.repo.ListUserIDsByRole(ctx, q, tenantID, role)
 		if err != nil {
-			return nil, translateRepoErr(err, "查询角色成员失败")
+			return nil, translateRepoErr(err, "failed to query role members")
 		}
 		for _, uid := range users {
 			push(uid, 0)
@@ -640,7 +640,7 @@ func (s *Service) resolveAssignees(ctx context.Context, q dbx.Querier, tenantID 
 	case "INITIATOR":
 		push(initiatorID, 0)
 	default:
-		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "节点 %s 的指派类型 %q 暂不支持", node.NodeKey, assigneeType)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "node %s: assignee type %q is not supported yet", node.NodeKey, assigneeType)
 	}
 	return result, nil
 }
@@ -688,7 +688,7 @@ func parseAssigneeValue(raw json.RawMessage) (assigneeSpec, error) {
 			case string:
 				appendScalar(&spec, item)
 			default:
-				return spec, errcode.New(errcode.CodeInvalidArgument, "数组元素必须是数字或字符串")
+				return spec, errcode.New(errcode.CodeInvalidArgument, "array elements must be numbers or strings")
 			}
 		}
 	case map[string]any:
@@ -696,7 +696,7 @@ func parseAssigneeValue(raw json.RawMessage) (assigneeSpec, error) {
 			return spec, err
 		}
 	default:
-		return spec, errcode.New(errcode.CodeInvalidArgument, "不支持的类型")
+		return spec, errcode.New(errcode.CodeInvalidArgument, "unsupported type")
 	}
 	return spec, nil
 }
@@ -766,7 +766,7 @@ func appendIDs(item any, target *[]int64) error {
 			}
 		}
 	default:
-		return errcode.New(errcode.CodeInvalidArgument, "ID 必须是数字或字符串")
+		return errcode.New(errcode.CodeInvalidArgument, "ID must be a number or string")
 	}
 	return nil
 }

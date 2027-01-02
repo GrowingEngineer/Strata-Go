@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/oa/internal/oa/model"
-	"platform/app/oa/internal/oa/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/oa/internal/oa/model"
+	"strata/app/oa/internal/oa/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // 请假天数计算口径（写死在代码与文档中，便于前后端对齐）： | Leave days calculation standard (written in code and documentation for easy front-end and back-end alignment):
@@ -35,7 +35,7 @@ const (
 // CalculateDays 按上述口径计算请假天数。 | CalculateDays calculates leave days according to the above standard.
 func CalculateDays(start, end time.Time) (float64, error) {
 	if !end.After(start) {
-		return 0, errcode.New(errcode.CodeInvalidArgument, "结束时间必须晚于开始时间")
+		return 0, errcode.New(errcode.CodeInvalidArgument, "End time must be later than start time")
 	}
 	s := start.In(time.Local)
 	e := end.In(time.Local)
@@ -66,7 +66,7 @@ func CalculateDays(start, end time.Time) (float64, error) {
 	}
 	days = math.Round(days*100) / 100
 	if days > MaxLeaveDays {
-		return 0, errcode.New(errcode.CodeInvalidArgument, "请假天数超出上限 366 天")
+		return 0, errcode.New(errcode.CodeInvalidArgument, "leave days exceed the limit of 366 days")
 	}
 	return days, nil
 }
@@ -106,11 +106,11 @@ func (s *Service) CreateLeave(
 	in CreateLeaveInput,
 ) (*model.Leave, error) {
 	if claims == nil || claims.UserID <= 0 || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	leaveType := strings.TrimSpace(in.LeaveType)
 	if leaveType == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "请假类型不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "leave type cannot be empty")
 	}
 	if err := s.validateLeaveType(ctx, token, leaveType); err != nil {
 		return nil, err
@@ -120,15 +120,15 @@ func (s *Service) CreateLeave(
 		return nil, err
 	}
 	if len([]rune(in.Reason)) > 500 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "请假事由不能超过 500 字")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "leave reason must not exceed 500 characters")
 	}
 	serial, err := s.bd.nextSerial(ctx, token, model.SerialBizLeave)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeUnavailable, "请假单取号失败: "+err.Error()).WithCause(err)
+		return nil, errcode.Newf(errcode.CodeUnavailable, "failed to allocate leave request number: %v", err.Error()).WithCause(err)
 	}
 	id, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "生成请假单 ID 失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to generate leave request ID: %v", err.Error())
 	}
 	orgPath := claims.OrgPath
 	if orgPath == "" {
@@ -171,7 +171,7 @@ func (s *Service) validateLeaveType(ctx context.Context, token, leaveType string
 			return nil
 		}
 	}
-	return errcode.New(errcode.CodeInvalidArgument, "请假类型不在字典 leave_type 中: "+leaveType)
+	return errcode.Newf(errcode.CodeInvalidArgument, "leave type is not in dictionary leave_type: %v", leaveType)
 }
 
 // SubmitLeave 提交请假审批。 | SubmitLeave submits leave approval.
@@ -203,7 +203,7 @@ func (s *Service) SubmitLeave(
 		Vars:        in.Vars,
 	})
 	if err != nil {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "发起请假审批失败: "+err.Error()).WithCause(err)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "failed to initiate leave approval: %v", err.Error()).WithCause(err)
 	}
 	instID := detail.Inst.ID
 	ok, err := s.repo.UpdateLeaveStatus(ctx, leave.TenantID, leave.ID, model.EditableStatuses(), model.StatusRunning, &instID, nil)
@@ -214,7 +214,7 @@ func (s *Service) SubmitLeave(
 		if cerr := s.wf.cancelInstance(ctx, token, instID); cerr != nil {
 			slog.WarnContext(ctx, "oa: 撤销孤儿流程实例失败", "inst_id", instID, "error", cerr)
 		}
-		return nil, errcode.New(errcode.CodeConflict, "请假单状态已变更，无法提交审批")
+		return nil, errcode.New(errcode.CodeConflict, "leave request status has changed; cannot submit for approval")
 	}
 	leave.Status = model.StatusRunning
 	leave.ProcessInstID = instID
@@ -230,14 +230,14 @@ func (s *Service) CancelLeave(ctx context.Context, token string, claims *authx.C
 	switch leave.Status {
 	case model.StatusRunning, model.StatusDraft:
 	default:
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅 DRAFT/RUNNING 状态可撤销，当前: "+leave.Status)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "only DRAFT/RUNNING documents can be revoked; current status: %v", leave.Status)
 	}
 	if leave.CreatedBy != claims.UserID && leave.ApplicantID != claims.UserID {
-		return nil, errcode.New(errcode.CodePermissionDenied, "仅申请人可撤销")
+		return nil, errcode.New(errcode.CodePermissionDenied, "only the applicant can revoke")
 	}
 	if leave.ProcessInstID > 0 {
 		if err := s.wf.cancelInstance(ctx, token, leave.ProcessInstID); err != nil {
-			return nil, errcode.New(errcode.CodeFailedPrecondition, "撤销流程实例失败: "+err.Error()).WithCause(err)
+			return nil, errcode.Newf(errcode.CodeFailedPrecondition, "failed to revoke process instance: %v", err.Error()).WithCause(err)
 		}
 	}
 	from := []string{model.StatusRunning, model.StatusDraft}
@@ -246,7 +246,7 @@ func (s *Service) CancelLeave(ctx context.Context, token string, claims *authx.C
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeConflict, "请假单状态已变更，撤销失败")
+		return nil, errcode.New(errcode.CodeConflict, "leave request status has changed; revocation failed")
 	}
 	leave.Status = model.StatusCanceled
 	return leave, nil
@@ -329,14 +329,14 @@ func (s *Service) loadLeave(ctx context.Context, claims *authx.Claims, id int64)
 		return nil, err
 	}
 	if id <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "请假单 ID 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid leave request ID")
 	}
 	leave, err := s.repo.GetLeave(ctx, claims.CompanyID, id)
 	if err != nil {
 		return nil, err
 	}
 	if !VisibleFor(scope, claims.UserID, leave.OrgID, leave.CreatedBy) {
-		return nil, errcode.New(errcode.CodePermissionDenied, "无权访问该请假单")
+		return nil, errcode.New(errcode.CodePermissionDenied, "not authorized to access this leave request")
 	}
 	return leave, nil
 }
@@ -352,10 +352,10 @@ func (s *Service) loadOwnedEditableLeave(
 		return nil, err
 	}
 	if leave.ApplicantID != claims.UserID {
-		return nil, errcode.New(errcode.CodePermissionDenied, "仅申请人可提交该请假单")
+		return nil, errcode.New(errcode.CodePermissionDenied, "only the applicant can submit this leave request")
 	}
 	if !model.IsEditable(leave.Status) {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅 DRAFT/REJECTED 状态可提交，当前: "+leave.Status)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "only DRAFT/REJECTED documents can be submitted; current status: %v", leave.Status)
 	}
 	return leave, nil
 }

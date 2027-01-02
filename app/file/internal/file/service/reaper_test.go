@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"platform/app/file/internal/file/model"
+	"strata/app/file/internal/file/model"
 )
 
 // fakeStorage 是对象存储替身，按需返回预设结果并记录删除动作。 | fakeStorage is an object storage substitute that returns preset results on demand and records deletion actions.
@@ -107,7 +107,7 @@ func newTestReaper(t *testing.T, store ReapStore, storage Storage, opts ReaperOp
 	if opts.Now == nil {
 		opts.Now = fixedReapNow
 	}
-	r, err := NewReaper(store, storage, "platform-file", opts)
+	r, err := NewReaper(store, storage, "strata-file", opts)
 	if err != nil {
 		t.Fatalf("创建回收任务失败: %v", err)
 	}

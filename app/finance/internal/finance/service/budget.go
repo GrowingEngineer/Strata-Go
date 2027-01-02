@@ -5,11 +5,11 @@ import (
 	"database/sql"
 	"strings"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
 )
 
 // 预算流水的业务类型沿用单据业务类型常量。 | The business type of budget transactions follows the constant of the document business type.
@@ -70,15 +70,15 @@ func (s *Service) CreateBudget(ctx context.Context, id *Identity, in CreateBudge
 		return nil, err
 	}
 	if !isValidPeriod(in.Year, 1) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "预算年度不合法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid budget year")
 	}
 	subject := strings.TrimSpace(in.SubjectCode)
 	if subject == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "预算科目编码不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "budget subject code cannot be empty")
 	}
 	total := model.NormalizeAmount(in.TotalAmount)
 	if total.IsZero() || total.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "预算总额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "budget total must be greater than 0")
 	}
 	orgID := in.OrgID
 	if orgID <= 0 {
@@ -121,12 +121,12 @@ func (s *Service) UpdateBudget(ctx context.Context, id *Identity, budgetID int64
 		total = model.NormalizeAmount(*in.TotalAmount)
 	}
 	if total.IsZero() || total.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "预算总额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "budget total must be greater than 0")
 	}
 	committed := current.UsedAmount.Add(current.FrozenAmount)
 	if total.Cmp(committed) < 0 {
 		return nil, errcode.Newf(errcode.CodeInvalidArgument,
-			"预算总额不能小于已用+冻结金额（%s）", committed.StringFixed(2))
+			"budget total cannot be less than used + frozen amount (%s)", committed.StringFixed(2))
 	}
 	version := in.Version
 	if version <= 0 {
@@ -138,7 +138,7 @@ func (s *Service) UpdateBudget(ctx context.Context, id *Identity, budgetID int64
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeConflict, "预算已被其他人修改，请刷新后重试")
+		return nil, errcode.New(errcode.CodeConflict, "budget has been modified by another user; please refresh and retry")
 	}
 	return s.repo.GetBudget(ctx, id.TenantID, budgetID)
 }
@@ -165,7 +165,7 @@ func (s *Service) ReleaseBudget(ctx context.Context, id *Identity, budgetID int6
 	}
 	amount := model.NormalizeAmount(in.Amount)
 	if amount.IsZero() || amount.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "释放金额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "release amount must be greater than 0")
 	}
 	bizType := strings.TrimSpace(in.BizType)
 	if bizType == "" {
@@ -189,7 +189,7 @@ func (s *Service) ConsumeBudget(ctx context.Context, id *Identity, budgetID int6
 	}
 	amount := model.NormalizeAmount(in.Amount)
 	if amount.IsZero() || amount.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "转已用金额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "amount transferred to used must be greater than 0")
 	}
 	bizType := strings.TrimSpace(in.BizType)
 	if bizType == "" {

@@ -5,13 +5,13 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/oa/internal/oa/model"
-	"platform/app/oa/internal/oa/repo"
-	"platform/pkg/authx"
-	"platform/pkg/datascope"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/remote"
+	"strata/app/oa/internal/oa/model"
+	"strata/app/oa/internal/oa/repo"
+	"strata/pkg/authx"
+	"strata/pkg/datascope"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/remote"
 )
 
 // 默认配置值。 | Default configuration values.
@@ -67,7 +67,7 @@ type Service struct {
 // New 装配 OA 服务。 | New assembly OA service.
 func New(store *repo.Repo, conn dbx.Querier, opts Options) (*Service, error) {
 	if store == nil {
-		return nil, errcode.New(errcode.CodeInternal, "oa: 缺少仓储实现")
+		return nil, errcode.New(errcode.CodeInternal, "oa: missing repository implementation")
 	}
 	if opts.GatewayBaseURL == "" {
 		opts.GatewayBaseURL = DefaultGatewayBaseURL
@@ -105,7 +105,7 @@ func New(store *repo.Repo, conn dbx.Querier, opts Options) (*Service, error) {
 	if opts.TokenSecret != "" {
 		auth, err := authx.NewAuthenticator(opts.TokenSecret, opts.TokenIssuer)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInternal, "oa: 初始化令牌签发器失败: "+err.Error())
+			return nil, errcode.Newf(errcode.CodeInternal, "oa: failed to initialize token signer: %v", err.Error())
 		}
 		svc.auth = auth
 	}
@@ -129,7 +129,7 @@ func (s *Service) Options() Options { return s.opts }
 // resolveScope 是业务侧统一入口：先校验登录态，再解析数据权限。 | resolveScope is the unified entry on the business side: first verify login status, then parse data permissions.
 func (s *Service) resolveScope(ctx context.Context, claims *authx.Claims) (authx.OrgFilter, error) {
 	if claims == nil || claims.UserID <= 0 || claims.CompanyID <= 0 {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	return s.scope.Resolve(ctx, claims)
 }
@@ -138,7 +138,7 @@ func (s *Service) resolveScope(ctx context.Context, claims *authx.Claims) (authx
 // 该令牌只用于读取流程实例状态，不修改任何数据。 | This token is only used to read workflow instance state, not to modify any data.
 func (s *Service) pollerToken(tenantID int64) (string, error) {
 	if s.auth == nil {
-		return "", errcode.New(errcode.CodeInternal, "oa: 未配置 JWT 密钥，无法签发轮询令牌")
+		return "", errcode.New(errcode.CodeInternal, "oa: JWT secret is not configured; cannot issue polling token")
 	}
 	claims := authx.Claims{
 		UserID:    s.opts.PollerUserID,
@@ -146,7 +146,7 @@ func (s *Service) pollerToken(tenantID int64) (string, error) {
 	}
 	token, err := s.auth.Sign(claims)
 	if err != nil {
-		return "", errcode.New(errcode.CodeInternal, "oa: 签发轮询令牌失败: "+err.Error())
+		return "", errcode.Newf(errcode.CodeInternal, "oa: failed to issue polling token: %v", err.Error())
 	}
 	return token, nil
 }

@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"platform/app/basedata/internal/basedata/service"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/service"
+	"strata/pkg/errcode"
 )
 
 // parseAPILogFilter 解析接口调用日志列表与统计共用的查询参数。 | parseAPILogFilter parses the query parameters shared by the API call log list and statistics endpoints.
@@ -51,7 +51,7 @@ func queryTriBool(r *http.Request, name string) (*bool, error) {
 		v := false
 		return &v, nil
 	default:
-		return nil, errcode.New(errcode.CodeInvalidArgument, "查询参数 "+name+" 必须是 true 或 false")
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "query parameter %v must be true or false", name)
 	}
 }
 

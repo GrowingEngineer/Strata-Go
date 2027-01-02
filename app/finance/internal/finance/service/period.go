@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/errcode"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/errcode"
 )
 
 // ListPeriods 列出某年的会计期间；year=0 时使用当前年份。 | ListPeriods lists accounting periods of a year; when year=0, current year is used.
@@ -19,7 +19,7 @@ func (s *Service) ListPeriods(ctx context.Context, id *Identity, year int) ([]mo
 		year = time.Now().Year()
 	}
 	if !isValidPeriod(year, 1) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年份不合法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid year")
 	}
 	return s.repo.ListPeriods(ctx, id.TenantID, year)
 }
@@ -33,7 +33,7 @@ func (s *Service) InitPeriods(ctx context.Context, id *Identity, year int) ([]mo
 		year = time.Now().Year()
 	}
 	if !isValidPeriod(year, 1) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年份不合法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid year")
 	}
 	if _, err := s.repo.EnsurePeriods(ctx, id.TenantID, year); err != nil {
 		return nil, err
@@ -47,21 +47,21 @@ func (s *Service) ClosePeriod(ctx context.Context, id *Identity, year, month int
 		return nil, err
 	}
 	if !isValidPeriod(year, month) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年月不合法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid year/month")
 	}
 	period, err := s.repo.GetPeriod(ctx, s.repo.DB(), id.TenantID, year, month)
 	if err != nil {
 		return nil, err
 	}
 	if period.Status == model.PeriodClosed {
-		return nil, errcode.New(errcode.CodeConflict, "该期间已关账，无需重复关账")
+		return nil, errcode.New(errcode.CodeConflict, "this period is already closed; no need to close again")
 	}
 	ok, err := s.repo.ClosePeriod(ctx, id.TenantID, year, month, id.UserID)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeConflict, "该期间已关账，无需重复关账")
+		return nil, errcode.New(errcode.CodeConflict, "this period is already closed; no need to close again")
 	}
 	if err := s.repo.WriteAudit(ctx, id.TenantID, id.OrgID, id.UserID, "finance", "period.close", "fin_period",
 		periodKey(year, month), map[string]any{"year": year, "month": month}); err != nil {
@@ -70,31 +70,31 @@ func (s *Service) ClosePeriod(ctx context.Context, id *Identity, year, month int
 	return s.repo.GetPeriod(ctx, s.repo.DB(), id.TenantID, year, month)
 }
 
-// ReopenPeriod 反关账：必须给出原因，并写入平台审计日志。 | ReopenPeriod reverses the closing: a reason must be provided and logged in the platform audit log.
+// ReopenPeriod 反关账：必须给出原因，并写入平台审计日志。 | ReopenPeriod reverses the closing: a reason must be provided and logged in the strata audit log.
 func (s *Service) ReopenPeriod(ctx context.Context, id *Identity, year, month int, reason string) (*model.Period, error) {
 	if err := requireTenant(id); err != nil {
 		return nil, err
 	}
 	if !isValidPeriod(year, month) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "年月不合法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid year/month")
 	}
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "反关账必须填写原因 reason")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "reason is required when reversing period close")
 	}
 	period, err := s.repo.GetPeriod(ctx, s.repo.DB(), id.TenantID, year, month)
 	if err != nil {
 		return nil, err
 	}
 	if period.Status == model.PeriodOpen {
-		return nil, errcode.New(errcode.CodeConflict, "该期间未关账，无需反关账")
+		return nil, errcode.New(errcode.CodeConflict, "this period is not closed; no need to reopen")
 	}
 	ok, err := s.repo.ReopenPeriod(ctx, id.TenantID, year, month)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeConflict, "该期间未关账，无需反关账")
+		return nil, errcode.New(errcode.CodeConflict, "this period is not closed; no need to reopen")
 	}
 	if err := s.repo.WriteAudit(ctx, id.TenantID, id.OrgID, id.UserID, "finance", "period.reopen", "fin_period",
 		periodKey(year, month), map[string]any{"year": year, "month": month, "reason": reason}); err != nil {
@@ -111,14 +111,14 @@ func periodKey(year, month int) string {
 // ensurePeriodOpen 校验期间存在且未关账，供凭证写入使用。 | ensurePeriodOpen Checks that the period exists and is not closed, for use in voucher entry.
 func (s *Service) ensurePeriodOpen(ctx context.Context, tenantID int64, year, month int) error {
 	if !isValidPeriod(year, month) {
-		return errcode.New(errcode.CodeInvalidArgument, "会计年月不合法")
+		return errcode.New(errcode.CodeInvalidArgument, "invalid accounting year/month")
 	}
 	period, err := s.repo.GetPeriod(ctx, s.repo.DB(), tenantID, year, month)
 	if err != nil {
 		return err
 	}
 	if period.Status == model.PeriodClosed {
-		return errcode.New(errcode.CodeConflict, "会计期间已关账，禁止新增或修改凭证")
+		return errcode.New(errcode.CodeConflict, "accounting period is closed; adding or modifying vouchers is not allowed")
 	}
 	return nil
 }

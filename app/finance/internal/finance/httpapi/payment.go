@@ -3,9 +3,9 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/finance/internal/finance/service"
-	"platform/pkg/decimals"
-	"platform/pkg/jsonx"
+	"strata/app/finance/internal/finance/service"
+	"strata/pkg/decimals"
+	"strata/pkg/jsonx"
 )
 
 // paymentReq 是新建付款单的请求体。 | paymentReq is the request body for creating a payment.

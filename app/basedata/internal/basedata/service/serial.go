@@ -6,9 +6,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
 )
 
 // 单号相关常量。 | Order-related constants.
@@ -79,10 +79,10 @@ func (s *Service) NextSerial(ctx context.Context, c *authx.Claims, bizType strin
 // NextSerialBatch 取连续 count 个单号，返回首尾单号与数值区间。 | NextSerialBatch retrieves a consecutive count of serial numbers and returns the first and last serial numbers along with the numeric range.
 func (s *Service) NextSerialBatch(ctx context.Context, c *authx.Claims, bizType string, in NextSerialBatchInput) (*SerialBatch, error) {
 	if in.Count <= 0 {
-		return nil, invalid("count 必须大于 0")
+		return nil, invalid("count must be greater than 0")
 	}
 	if in.Count > MaxSerialBatch {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "count 不能大于 %d", MaxSerialBatch)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "count cannot exceed %d", MaxSerialBatch)
 	}
 	bizType, datePart, prefix, endValue, err := s.allocate(ctx, c, bizType, in.Prefix, in.Count)
 	if err != nil {
@@ -109,11 +109,11 @@ func (s *Service) allocate(ctx context.Context, c *authx.Claims, bizType, prefix
 	}
 	bizType = strings.TrimSpace(bizType)
 	if bizType == "" || utf8.RuneCountInString(bizType) > maxBizTypeLen {
-		return "", "", "", 0, invalid("biz_type 不能为空且长度不超过 32")
+		return "", "", "", 0, invalid("biz_type is required and must not exceed 32 characters")
 	}
 	override := strings.TrimSpace(prefixInput)
 	if override != "" && (utf8.RuneCountInString(override) > maxPrefixLen || !validPrefix(override)) {
-		return "", "", "", 0, invalid("prefix 只能包含字母、数字、- 或 _，且长度不超过 16")
+		return "", "", "", 0, invalid("prefix may only contain letters, digits, - or _, and must not exceed 16 characters")
 	}
 
 	datePart := s.now().In(s.loc).Format(serialDateLayout)
@@ -143,7 +143,7 @@ func (s *Service) allocate(ctx context.Context, c *authx.Claims, bizType, prefix
 	// 3) 单事务内 UPDATE 加锁 + 回读，保证多进程并发不重号、不断号。 | 3) UPDATE locking within a single transaction for read-back, ensuring that multiple processes do not generate duplicate or missing numbers concurrently.
 	endValue, err := s.repo.AllocateSerial(ctx, tenantID, bizType, datePart, n)
 	if err != nil {
-		return "", "", "", 0, mapRepoErr(err, "单号序列不存在", "")
+		return "", "", "", 0, mapRepoErr(err, "serial sequence does not exist", "")
 	}
 	return bizType, datePart, prefix, endValue, nil
 }
@@ -187,12 +187,12 @@ func (s *Service) GetSerial(ctx context.Context, c *authx.Claims, bizType string
 	}
 	bizType = strings.TrimSpace(bizType)
 	if bizType == "" {
-		return nil, invalid("biz_type 不能为空")
+		return nil, invalid("biz_type cannot be empty")
 	}
 	datePart := s.now().In(s.loc).Format(serialDateLayout)
 	serial, err := s.repo.GetSerial(ctx, nil, tenantID, bizType, datePart)
 	if err != nil {
-		return nil, mapRepoErr(err, "单号序列不存在", "")
+		return nil, mapRepoErr(err, "serial sequence does not exist", "")
 	}
 	return serial, nil
 }

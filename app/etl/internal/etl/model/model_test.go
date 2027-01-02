@@ -17,7 +17,7 @@ func TestIsAllowedTable(t *testing.T) {
 	denied := []string{
 		"mysql.user",
 		"biz_finance.fin_expense; DROP TABLE x",
-		"platform_iam.iam_user",
+		"strata_iam.iam_user",
 		"",
 		"biz_finance.fin_expense ",
 	}

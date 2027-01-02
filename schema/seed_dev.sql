@@ -1,13 +1,13 @@
 -- ------------------------------------------------------------
--- 开发环境种子数据（platform_iam） | Development environment seed data (platform_iam)
+-- 开发环境种子数据（strata_iam） | Development environment seed data (strata_iam)
 -- 幂等：全部使用 INSERT ... ON DUPLICATE KEY UPDATE | Idempotent: All use INSERT ... ON DUPLICATE KEY UPDATE
 -- 账号：admin / Admin@2026（bcrypt cost=10） | Account: admin / Admin@2026 (bcrypt cost=10)
 -- ------------------------------------------------------------
-USE platform_iam;
+USE strata_iam;
 
 -- 1) 租户 | 1) Tenant
 INSERT INTO iam_tenant (id, code, name, status, create_time, update_time)
-VALUES (1, 'platform', '一体化平台', 1, NOW(3), NOW(3))
+VALUES (1, 'strata', '一体化平台', 1, NOW(3), NOW(3))
 ON DUPLICATE KEY UPDATE name = VALUES(name), status = VALUES(status), update_time = NOW(3);
 
 -- 2) 组织（根组织 path 为 '/'，子组织 path 为父级 path + 父级 ID，level 自 1 起） | 2) Organization (root organization path is '/', sub-organization path is parent path + parent ID, level starts from 1)

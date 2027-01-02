@@ -1,6 +1,6 @@
 > **中文** | [English](./README.md)
 
-# platform · 企业一体化管理平台
+# strata · 企业一体化管理平台
 
 面向约 500 人规模企业（峰值约 2000 单据/日）的 Go 后端一体化管理平台：统一登录、统一审批、OA/财务/经营业务闭环与只读经营大屏，单租户集团内多组织模型，Docker Compose 编排部署。
 
@@ -12,7 +12,7 @@
 
 | 决策 | 结论 |
 |---|---|
-| 开发语言 | Go（`go.mod` 要求 Go 1.26.5，单模块 `platform`） |
+| 开发语言 | Go（`go.mod` 要求 Go 1.26.5，单模块 `strata`） |
 | 主库 | MySQL 8.0，一服务一独立库，共 9 库 66 表（`schema/mysql_schema.sql` 63 表 + `schema/03_notify.sql` 增量 3 表） |
 | 组织模型 | 单租户、集团内多组织（组织树闭包表 + 数据权限隔离） |
 | 部署方式 | Docker Compose（数据落宿主独立数据盘） |
@@ -48,9 +48,9 @@
 
 | 对象 | 规则 |
 |---|---|
-| MySQL | `platform_iam`、`platform_wf`、`platform_base`、`platform_file`、`platform_notify`、`biz_oa`、`biz_finance`、`biz_operation`、`biz_bi`；每库各一份 `sys_outbox`、`sys_idempotent` |
-| Kafka Topic | `platform.<域>.<事件>.v1`，`<域>` 与 `app/` 目录同名；代码由 `pkg/mqx.TopicFor` 按 `KAFKA_TOPIC_PREFIX`（默认 `platform`）拼装，当前为 `platform.workflow.process.completed.v1` 与 `platform.workflow.task.created.v1` |
-| MinIO Bucket | `platform-file`（附件）、`platform-archive`（归档与导出） |
+| MySQL | `strata_iam`、`strata_wf`、`strata_base`、`strata_file`、`strata_notify`、`biz_oa`、`biz_finance`、`biz_operation`、`biz_bi`；每库各一份 `sys_outbox`、`sys_idempotent` |
+| Kafka Topic | `strata.<域>.<事件>.v1`，`<域>` 与 `app/` 目录同名；代码由 `pkg/mqx.TopicFor` 按 `KAFKA_TOPIC_PREFIX`（默认 `strata`）拼装，当前为 `strata.workflow.process.completed.v1` 与 `strata.workflow.task.created.v1` |
+| MinIO Bucket | `strata-file`（附件）、`strata-archive`（归档与导出） |
 | ClickHouse | 库 `bi`，表 `bi_detail`（明细）、`bi_agg`（聚合） |
 
 工程约定：金额统一 `DECIMAL(18,2)` + Go `shopspring/decimal`（禁 float64）；主键雪花 ID `BIGINT UNSIGNED`；业务数据逻辑删除，凭证只红冲不删除。时间目前由各服务按容器本地时区（compose 设置 `TZ=Asia/Shanghai`、MySQL `--default-time-zone=+08:00`）用 `time.Now()` 写入 `datetime(3)`，接口输出 RFC3339；架构设计文档要求的「UTC 存储、展示层转 Asia/Shanghai」尚未统一落地。
@@ -77,7 +77,7 @@
 
 | 服务 | HTTP 框架 | 主要公共库与第三方依赖 | 外部组件 |
 |---|---|---|---|
-| `gateway` | `net/http` + `ReverseProxy` | `authx`、`config`、`dbx`、`errcode`、`otelx`、`session` | Redis、MySQL（`platform_base`）、`JWT_SECRET`（HS256，代码未使用 `deploy/certs`） |
+| `gateway` | `net/http` + `ReverseProxy` | `authx`、`config`、`dbx`、`errcode`、`otelx`、`session` | Redis、MySQL（`strata_base`）、`JWT_SECRET`（HS256，代码未使用 `deploy/certs`） |
 | `iam` | `net/http` | `authx`、`config`、`dbx`、`errcode`、`idgen`、`otelx`、`session`、`bcrypt` | MySQL、Redis |
 | `workflow` | `net/http` | `authx`、`config`、`datascope`、`dbx`、`errcode`、`idgen`、`otelx`、`expr` | MySQL |
 | `oa` | `net/http` | `authx`、`config`、`datascope`、`dbx`、`errcode`、`idgen`、`mqx`、`otelx`、`remote` | MySQL、Kafka、workflow/gateway HTTP 同步调用 |
@@ -98,14 +98,14 @@
 
 | 服务 | 独立库 | 默认端口 | 状态 | 已实现内容 |
 |---|---|---|---|---|
-| `gateway` | `platform_base`（接口调用日志） | 8080 | 已实现 | 前缀反向代理、JWT + Redis 会话校验、IP 令牌桶限流、结构化访问日志、接口调用日志采集并写入 `sys_api_log`（参数/响应脱敏后异步批量落库）、`GET /gateway/routes` |
-| `iam` | `platform_iam` | 8081 | 已实现 | 登录/登出/`me`、组织闭包树维护、用户/角色/权限/数据范围管理 |
-| `workflow` | `platform_wf` | 8082 | 已实现 | 流程定义与表单、发布/下线、实例状态机、待办/已办/抄送、通过/驳回/加签/转办/重提、`expr` 条件、outbox 事件 |
+| `gateway` | `strata_base`（接口调用日志） | 8080 | 已实现 | 前缀反向代理、JWT + Redis 会话校验、IP 令牌桶限流、结构化访问日志、接口调用日志采集并写入 `sys_api_log`（参数/响应脱敏后异步批量落库）、`GET /gateway/routes` |
+| `iam` | `strata_iam` | 8081 | 已实现 | 登录/登出/`me`、组织闭包树维护、用户/角色/权限/数据范围管理 |
+| `workflow` | `strata_wf` | 8082 | 已实现 | 流程定义与表单、发布/下线、实例状态机、待办/已办/抄送、通过/驳回/加签/转办/重提、`expr` 条件、outbox 事件 |
 | `oa` | `biz_oa` | 8083 | 已实现 | 公文与请假单据 CRUD/提交/撤回/归档、审批结果事件消费与幂等回写 |
 | `finance` | `biz_finance` | 8084 | 已实现 | 科目树、会计期间开闭、凭证录入/过账/红冲、报销、付款、发票、预算占用与释放、试算平衡表、事件消费 |
-| `basedata` | `platform_base` | 8090 | 已实现 | 数据字典与字典项、统一单号生成（含批量与并发控制）、审计日志、接口调用日志查询与统计（按功能 / 按用户） |
-| `file` | `platform_file` | 8085 | 已实现 | 附件上传/预签名/下载/删除/上传完成，MinIO 双桶 |
-| `notify` | `platform_notify` | 8086 | 已实现 | 消息模板、站内信发送/查询/已读、流程事件消费（SMTP 邮件配置留空待接） |
+| `basedata` | `strata_base` | 8090 | 已实现 | 数据字典与字典项、统一单号生成（含批量与并发控制）、审计日志、接口调用日志查询与统计（按功能 / 按用户） |
+| `file` | `strata_file` | 8085 | 已实现 | 附件上传/预签名/下载/删除/上传完成，MinIO 双桶 |
+| `notify` | `strata_notify` | 8086 | 已实现 | 消息模板、站内信发送/查询/已读、流程事件消费（SMTP 邮件配置留空待接） |
 | `outbox` | 无 | — | 已实现 | 独立事务消息投递器（与 `pkg/outbox` 配合，按库扫描待发事件、重试） |
 | `operation` | `biz_operation` | 8085 | 已实现 | 合同管理与收款、项目与成本、经营目标与达成率、业务量台账与聚合、经营总览（`/overview`）与状态汇总（`/summary`）、与财务双向事件 |
 | `bi` | `biz_bi` | 8086 | 已实现 | 指标口径定义、看板定义与渲染、指标取数/趋势/对比/明细、首页总览（ClickHouse + MySQL） |
@@ -116,7 +116,7 @@
 ## 五、目录结构
 
 ```
-platform/
+strata/
 ├── Makefile                 # build / test / fmt / vet / tidy / run SVC=xxx / gen-proto / list / clean
 ├── go.mod / go.work         # Go 1.26.5 单模块工作区
 ├── api/                     # buf 管理的 protobuf 契约（iam/workflow/oa/finance/operation/bi 各 v1）
@@ -129,7 +129,7 @@ platform/
 ├── docs/                    # 架构说明书、阶段计划、命名口径、prototype 静态原型
 ├── backup/                  # 业务数据备份快照（说明见 backup/README.zh.md）
 ├── web/                     # 前端工程（独立文档见 web/README.zh.md）
-└── platform-data/           # 本机 Docker 中间件数据目录（属运行时数据，勿提交）
+└── strata-data/           # 本机 Docker 中间件数据目录（属运行时数据，勿提交）
 ```
 
 ## 六、安装与启动
@@ -138,7 +138,7 @@ platform/
 
 1. 配置环境变量：编辑 `deploy/.env`。以下为必填项，缺失时 compose 或服务启动会直接报错（代码内无默认密钥）：
    `JWT_SECRET`、`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`REDIS_PASSWORD`、`MINIO_PASSWORD`；
-   `DATA_ROOT` 指向宿主独立数据盘（本地默认在仓库 `platform-data/`），生产环境必须替换全部开发密码。
+   `DATA_ROOT` 指向宿主独立数据盘（本地默认在仓库 `strata-data/`），生产环境必须替换全部开发密码。
 2. 启动中间件与应用服务：
 
    ```bash
@@ -146,7 +146,7 @@ platform/
    docker compose --env-file .env up -d --build
    ```
 
-   首次启动 MySQL 会按序执行 `deploy/mysql/init/` 下的脚本：`01_schema.sql`（与 `schema/mysql_schema.sql` 同 SHA1，建 9 库 63 表）、`02_grants.sql`（为 `platform` 账号补授其余 8 个库的权限，避免 ERROR 1142）、`03_notify.sql`（与 `schema/03_notify.sql` 同 SHA1，增量补建 `platform_notify` 的 3 张业务表，合计 66 表）。
+   首次启动 MySQL 会按序执行 `deploy/mysql/init/` 下的脚本：`01_schema.sql`（与 `schema/mysql_schema.sql` 同 SHA1，建 9 库 63 表）、`02_grants.sql`（为 `strata` 账号补授其余 8 个库的权限，避免 ERROR 1142）、`03_notify.sql`（与 `schema/03_notify.sql` 同 SHA1，增量补建 `strata_notify` 的 3 张业务表，合计 66 表）。
 3. 可选启动可观测组件（Prometheus / Grafana / Loki / Tempo）：
 
    ```bash
@@ -177,13 +177,13 @@ platform/
 1. **JWT 签名算法与证书目录**：`pkg/authx` 使用 HS256 对称密钥（`JWT_SECRET`）在网关与各业务服务本地验签，非架构说明书规划的 RS256 公钥验签；`deploy/certs` 为空目录，compose 虽挂载但代码未读取（架构说明书 §5 与 §10 已注明实际实现）。
 2. **时间存储口径**：各服务按容器本地时区（`Asia/Shanghai`）写入 `datetime(3)`，未按架构说明书要求的「UTC 存储、展示层转换」统一落地。
 
-> 数据库连接串变量已统一：`deploy/docker-compose.yml` 在保留 `MYSQL_DSN`/`DB_NAME` 的同时，为所有使用数据库的服务显式注入 `DB_DSN`（含 gateway，用于将接口调用日志写入 `platform_base`），与 `pkg/config` 及各服务代码读取口径一致。修改 Topic 或库名时按 `docs/naming_and_conventions.zh.md` 第 4 章同步清单逐项更新。
+> 数据库连接串变量已统一：`deploy/docker-compose.yml` 在保留 `MYSQL_DSN`/`DB_NAME` 的同时，为所有使用数据库的服务显式注入 `DB_DSN`（含 gateway，用于将接口调用日志写入 `strata_base`），与 `pkg/config` 及各服务代码读取口径一致。修改 Topic 或库名时按 `docs/naming_and_conventions.zh.md` 第 4 章同步清单逐项更新。
 
 ## 七、使用说明（典型链路）
 
 所有业务请求经网关 `http://localhost:8080` 转发，路径为 `/api/v1/<域>/...`。除登录与健康检查外，需携带 `Authorization: Bearer <access_token>`。
 
-1. **统一登录**：`POST /api/v1/iam/auth/login`，请求体 `{"tenant_code":"platform","username":"admin","password":"..."}`；随后 `GET /api/v1/iam/me` 查看身份与权限，`POST /api/v1/iam/auth/logout` 登出并使会话失效。
+1. **统一登录**：`POST /api/v1/iam/auth/login`，请求体 `{"tenant_code":"strata","username":"admin","password":"..."}`；随后 `GET /api/v1/iam/me` 查看身份与权限，`POST /api/v1/iam/auth/logout` 登出并使会话失效。
 2. **组织与权限**：`GET /api/v1/iam/orgs/tree` 查看组织闭包树；管理员通过 `/api/v1/iam/users`、`/api/v1/iam/roles` 配置角色、权限点与数据范围。
 3. **发起审批**：在 `workflow` 定义并发布流程与表单后，OA 请假 `POST /api/v1/oa/leaves` → `POST /api/v1/oa/leaves/{id}/submit`；审批人在 `GET /api/v1/workflow/tasks/todo` 领取待办，调用 `POST /api/v1/workflow/tasks/{id}/approve` 或 `/reject`。审批完成事件经 outbox → Kafka 回写 OA 单据状态，并触发站内信通知。
 4. **财务闭环**：`POST /api/v1/finance/expenses` 创建报销单并提交审批 → 预算占用 → `POST /api/v1/finance/expenses/{id}/voucher` 生成借贷平衡凭证 → `POST /api/v1/finance/vouchers/{id}/post` 过账 → `POST /api/v1/finance/periods/{year}/{month}/close` 期间结账锁定；`GET /api/v1/finance/reports/trial-balance` 查看试算平衡表。

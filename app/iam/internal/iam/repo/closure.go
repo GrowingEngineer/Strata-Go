@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 // ListAncestors 查询指定组织的全部祖先（含自身，depth=0），depth 升序。 | ListAncestors queries all ancestors of the specified organization (including itself, depth=0), with depth in ascending order.

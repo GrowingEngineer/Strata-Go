@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"platform/pkg/dbx"
+	"strata/pkg/dbx"
 )
 
 func TestResolveAPI(t *testing.T) {

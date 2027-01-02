@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
+	"strata/app/operation/internal/operation/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
 )
 
 // ContractFilter 是合同列表筛选条件。 | ContractFilter Contract list filter conditions.
@@ -30,7 +30,7 @@ func (r *Repo) CreateContract(ctx context.Context, q dbx.Querier, c *model.Contr
 	if _, err := q.ExecContext(ctx, query, id, c.TenantID, c.OrgID, c.OrgPath, c.ContractNo, c.Name,
 		c.ContractType, c.PartyName, c.Amount, c.SignDate, nullableInt64(c.OwnerID), c.Status,
 		nullableInt64(c.ProcessInstID), c.ReceivedAmount, c.FinanceSyncFlag); err != nil {
-		return mapRepoErr(err, "", "合同编号已存在")
+		return mapRepoErr(err, "", "contract number already exists")
 	}
 	c.ID = id
 	return nil
@@ -70,7 +70,7 @@ func (r *Repo) GetContract(ctx context.Context, q dbx.Querier, tenantID, id int6
 	const query = "SELECT " + contractColumns + " FROM op_contract WHERE tenant_id = ? AND id = ? AND deleted = 0"
 	c, err := scanContract(q.QueryRowContext(ctx, query, tenantID, id))
 	if err != nil {
-		return nil, mapRepoErr(err, "合同不存在", "")
+		return nil, mapRepoErr(err, "contract does not exist", "")
 	}
 	return c, nil
 }
@@ -80,7 +80,7 @@ func (r *Repo) LockContract(ctx context.Context, q dbx.Querier, tenantID, id int
 	const query = "SELECT " + contractColumns + " FROM op_contract WHERE tenant_id = ? AND id = ? AND deleted = 0 FOR UPDATE"
 	c, err := scanContract(q.QueryRowContext(ctx, query, tenantID, id))
 	if err != nil {
-		return nil, mapRepoErr(err, "合同不存在", "")
+		return nil, mapRepoErr(err, "contract does not exist", "")
 	}
 	return c, nil
 }
@@ -90,7 +90,7 @@ func (r *Repo) GetContractByNo(ctx context.Context, q dbx.Querier, tenantID int6
 	const query = "SELECT " + contractColumns + " FROM op_contract WHERE tenant_id = ? AND contract_no = ? AND deleted = 0"
 	c, err := scanContract(q.QueryRowContext(ctx, query, tenantID, contractNo))
 	if err != nil {
-		return nil, mapRepoErr(err, "合同不存在", "")
+		return nil, mapRepoErr(err, "contract does not exist", "")
 	}
 	return c, nil
 }

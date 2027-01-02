@@ -174,10 +174,10 @@ func (a *EmailAdapter) buildMessage(env *Envelope, to string) ([]byte, error) {
 	b.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
 	b.WriteString("Content-Transfer-Encoding: base64\r\n")
 	if env.MessageID > 0 {
-		b.WriteString("X-Platform-Message-Id: " + formatInt(env.MessageID) + "\r\n")
+		b.WriteString("X-Strata-Message-Id: " + formatInt(env.MessageID) + "\r\n")
 	}
 	if strings.TrimSpace(env.BizType) != "" {
-		b.WriteString("X-Platform-Biz-Type: " + strings.TrimSpace(env.BizType) + "\r\n")
+		b.WriteString("X-Strata-Biz-Type: " + strings.TrimSpace(env.BizType) + "\r\n")
 	}
 	b.WriteString("\r\n")
 	b.WriteString(base64.StdEncoding.EncodeToString([]byte(body)))

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"platform/pkg/decimals"
+	"strata/pkg/decimals"
 )
 
 // MySQLSummary 承担"尚未进入 ClickHouse 的指标"的只读汇总。 | MySQLSummary undertakes a read-only summary of indicators that have not yet entered ClickHouse.

@@ -1,4 +1,4 @@
-module platform
+module strata
 
 go 1.26.5
 

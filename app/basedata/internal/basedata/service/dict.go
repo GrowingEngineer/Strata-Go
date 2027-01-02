@@ -5,11 +5,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/app/basedata/internal/basedata/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/app/basedata/internal/basedata/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // 字典相关长度与批量上限。 | Dictionary-related length and batch limits.
@@ -62,10 +62,10 @@ func (s *Service) CreateDict(ctx context.Context, c *authx.Claims, in CreateDict
 	code := strings.TrimSpace(in.DictCode)
 	name := strings.TrimSpace(in.DictName)
 	if code == "" || utf8.RuneCountInString(code) > maxDictCodeLen {
-		return nil, invalid("字典编码不能为空且长度不超过 64")
+		return nil, invalid("dictionary code is required and must not exceed 64 characters")
 	}
 	if name == "" || utf8.RuneCountInString(name) > maxDictNameLen {
-		return nil, invalid("字典名称不能为空且长度不超过 64")
+		return nil, invalid("dictionary name is required and must not exceed 64 characters")
 	}
 
 	d := &model.Dict{
@@ -75,7 +75,7 @@ func (s *Service) CreateDict(ctx context.Context, c *authx.Claims, in CreateDict
 		CreateTime: s.now(),
 	}
 	if err := s.repo.CreateDict(ctx, nil, d); err != nil {
-		return nil, mapRepoErr(err, "", "字典编码 "+code+" 已存在")
+		return nil, mapRepoErr(err, "", "Dictionary code "+code+" already exists")
 	}
 	return d, nil
 }
@@ -108,18 +108,18 @@ func (s *Service) UpdateDict(ctx context.Context, c *authx.Claims, id int64, in 
 		return nil, err
 	}
 	if id <= 0 {
-		return nil, invalid("字典 ID 不合法")
+		return nil, invalid("invalid dictionary ID")
 	}
 	name := strings.TrimSpace(in.DictName)
 	if name == "" || utf8.RuneCountInString(name) > maxDictNameLen {
-		return nil, invalid("字典名称不能为空且长度不超过 64")
+		return nil, invalid("dictionary name is required and must not exceed 64 characters")
 	}
 	if err := s.repo.UpdateDictName(ctx, nil, tenantID, id, name); err != nil {
-		return nil, mapRepoErr(err, "字典不存在", "")
+		return nil, mapRepoErr(err, "dictionary does not exist", "")
 	}
 	dict, err := s.repo.GetDictByID(ctx, nil, tenantID, id)
 	if err != nil {
-		return nil, mapRepoErr(err, "字典不存在", "")
+		return nil, mapRepoErr(err, "dictionary does not exist", "")
 	}
 	return dict, nil
 }
@@ -131,7 +131,7 @@ func (s *Service) DeleteDict(ctx context.Context, c *authx.Claims, id int64) err
 		return err
 	}
 	if id <= 0 {
-		return invalid("字典 ID 不合法")
+		return invalid("invalid dictionary ID")
 	}
 	txErr := s.repo.WithTx(ctx, func(ctx context.Context, q dbx.Querier) error {
 		dict, err := s.repo.GetDictByID(ctx, q, tenantID, id)
@@ -144,7 +144,7 @@ func (s *Service) DeleteDict(ctx context.Context, c *authx.Claims, id int64) err
 		return s.repo.DeleteDict(ctx, q, tenantID, id)
 	})
 	if txErr != nil {
-		return mapRepoErr(txErr, "字典不存在", "")
+		return mapRepoErr(txErr, "dictionary does not exist", "")
 	}
 	return nil
 }
@@ -157,10 +157,10 @@ func (s *Service) ListDictItems(ctx context.Context, c *authx.Claims, code strin
 	}
 	code = strings.TrimSpace(code)
 	if code == "" {
-		return nil, invalid("字典编码不能为空")
+		return nil, invalid("dictionary code cannot be empty")
 	}
 	if _, err := s.repo.GetDictByCode(ctx, nil, tenantID, code); err != nil {
-		return nil, mapRepoErr(err, "字典 "+code+" 不存在", "")
+		return nil, mapRepoErr(err, "Dictionary "+code+" does not exist", "")
 	}
 	list, err := s.repo.ListItems(ctx, nil, repo.ItemFilter{
 		TenantID:        tenantID,
@@ -194,10 +194,10 @@ func (s *Service) BatchDictItems(ctx context.Context, c *authx.Claims, codes []s
 		normalized = append(normalized, code)
 	}
 	if len(normalized) == 0 {
-		return nil, invalid("codes 不能为空")
+		return nil, invalid("codes cannot be empty")
 	}
 	if len(normalized) > maxBatchCodes {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "codes 最多支持 %d 个字典编码", maxBatchCodes)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "codes supports at most %d dictionary codes", maxBatchCodes)
 	}
 
 	grouped, err := s.repo.ListItemsByCodes(ctx, nil, tenantID, normalized, includeDisabled)
@@ -223,28 +223,28 @@ func (s *Service) CreateDictItem(ctx context.Context, c *authx.Claims, code stri
 	}
 	code = strings.TrimSpace(code)
 	if code == "" {
-		return nil, invalid("字典编码不能为空")
+		return nil, invalid("dictionary code cannot be empty")
 	}
 	value := strings.TrimSpace(in.ItemValue)
 	label := strings.TrimSpace(in.ItemLabel)
 	if value == "" || utf8.RuneCountInString(value) > maxItemValueLen {
-		return nil, invalid("条目值不能为空且长度不超过 64")
+		return nil, invalid("item value is required and must not exceed 64 characters")
 	}
 	if label == "" || utf8.RuneCountInString(label) > maxItemLabelLen {
-		return nil, invalid("条目名称不能为空且长度不超过 128")
+		return nil, invalid("item name is required and must not exceed 128 characters")
 	}
 	if in.SortNo < 0 {
-		return nil, invalid("排序号不能为负数")
+		return nil, invalid("sort order cannot be negative")
 	}
 	status := model.ItemStatusEnabled
 	if in.Status != nil {
 		if *in.Status != model.ItemStatusEnabled && *in.Status != model.ItemStatusDisabled {
-			return nil, invalid("状态只能是 0(停用) 或 1(启用)")
+			return nil, invalid("status can only be 0 (disabled) or 1 (enabled)")
 		}
 		status = *in.Status
 	}
 	if _, err := s.repo.GetDictByCode(ctx, nil, tenantID, code); err != nil {
-		return nil, mapRepoErr(err, "字典 "+code+" 不存在", "")
+		return nil, mapRepoErr(err, "Dictionary "+code+" does not exist", "")
 	}
 
 	item := &model.DictItem{
@@ -256,7 +256,7 @@ func (s *Service) CreateDictItem(ctx context.Context, c *authx.Claims, code stri
 		Status:    status,
 	}
 	if err := s.repo.CreateItem(ctx, nil, item); err != nil {
-		return nil, mapRepoErr(err, "", "条目值 "+value+" 在同一字典下已存在")
+		return nil, mapRepoErr(err, "", "Item value "+value+" already exists in the same dictionary")
 	}
 	return item, nil
 }
@@ -268,33 +268,33 @@ func (s *Service) UpdateDictItem(ctx context.Context, c *authx.Claims, id int64,
 		return nil, err
 	}
 	if id <= 0 {
-		return nil, invalid("条目 ID 不合法")
+		return nil, invalid("invalid dictionary item ID")
 	}
 	item, err := s.repo.GetItemByID(ctx, nil, tenantID, id)
 	if err != nil {
-		return nil, mapRepoErr(err, "条目不存在", "")
+		return nil, mapRepoErr(err, "dictionary item does not exist", "")
 	}
 	if in.ItemLabel != nil {
 		label := strings.TrimSpace(*in.ItemLabel)
 		if label == "" || utf8.RuneCountInString(label) > maxItemLabelLen {
-			return nil, invalid("条目名称不能为空且长度不超过 128")
+			return nil, invalid("item name is required and must not exceed 128 characters")
 		}
 		item.ItemLabel = label
 	}
 	if in.SortNo != nil {
 		if *in.SortNo < 0 {
-			return nil, invalid("排序号不能为负数")
+			return nil, invalid("sort order cannot be negative")
 		}
 		item.SortNo = *in.SortNo
 	}
 	if in.Status != nil {
 		if *in.Status != model.ItemStatusEnabled && *in.Status != model.ItemStatusDisabled {
-			return nil, invalid("状态只能是 0(停用) 或 1(启用)")
+			return nil, invalid("status can only be 0 (disabled) or 1 (enabled)")
 		}
 		item.Status = *in.Status
 	}
 	if err := s.repo.UpdateItem(ctx, nil, item); err != nil {
-		return nil, mapRepoErr(err, "条目不存在", "")
+		return nil, mapRepoErr(err, "dictionary item does not exist", "")
 	}
 	return item, nil
 }
@@ -306,7 +306,7 @@ func (s *Service) DeleteDictItem(ctx context.Context, c *authx.Claims, id int64)
 		return err
 	}
 	if id <= 0 {
-		return invalid("条目 ID 不合法")
+		return invalid("invalid dictionary item ID")
 	}
-	return mapRepoErr(s.repo.DeleteItem(ctx, nil, tenantID, id), "条目不存在", "")
+	return mapRepoErr(s.repo.DeleteItem(ctx, nil, tenantID, id), "dictionary item does not exist", "")
 }

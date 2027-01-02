@@ -1,19 +1,19 @@
 -- ============================================================
--- 企业一体化管理平台 MySQL 8.0 核心表结构 | Enterprise Integrated Management Platform MySQL 8.0 core table structure
+-- 企业一体化管理平台 MySQL 8.0 核心表结构 | Enterprise Integrated Management Strata MySQL 8.0 core table structure
 -- 字符集：utf8mb4 / utf8mb4_0900_ai_ci | Character set: utf8mb4 / utf8mb4_0900_ai_ci
 -- 主键：雪花 ID BIGINT UNSIGNED | Primary key: Snowflake ID BIGINT UNSIGNED
 -- 通用字段：tenant_id / created_by / updated_by / create_time / update_time / deleted | Common fields: tenant_id / created_by / updated_by / create_time / update_time / deleted
 -- ============================================================
--- 库划分口径：一服务一库，共 9 库，取消 platform_common 共享库 | Database partitioning standards: one service, one database, totaling 9 databases, cancel platform_common shared database
---   1) platform_iam     11 表  （+2 事务消息/幂等 = 13） | 1) platform_iam 11 tables (+2 transactional messages/idempotent = 13)
---   2) platform_wf       9 表  （+2 = 11） | 2) platform_wf 9 tables (+2 = 11)
+-- 库划分口径：一服务一库，共 9 库，取消 strata_common 共享库 | Database partitioning standards: one service, one database, totaling 9 databases, cancel strata_common shared database
+--   1) strata_iam     11 表  （+2 事务消息/幂等 = 13） | 1) strata_iam 11 tables (+2 transactional messages/idempotent = 13)
+--   2) strata_wf       9 表  （+2 = 11） | 2) strata_wf 9 tables (+2 = 11)
 --   3) biz_oa            2 表  （+2 = 4） | 3) biz_oa 2 table (+2 = 4)
 --   4) biz_finance      10 表  （+2 = 12） | 4) biz_finance 10 tables (+2 = 12)
 --   5) biz_operation     4 表  （+2 = 6） | 5) biz_operation 4 tables (+2 = 6)
 --   6) biz_bi            3 表  （+2 = 5） | 6) biz_bi 3 tables (+2 = 5)
---   7) platform_base     5 表  （sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log，+2 = 7） | 7) platform_base 5 tables (sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log, +2 = 7)
---   8) platform_file     1 表  （sys_file，+2 = 3） | 8) platform_file 1 table (sys_file, +2 = 3)
---   9) platform_notify   0 表  （通知服务专用库，表结构待 P5 补充，+2 = 2） | 9) platform_notify 0 tables (notification service dedicated database, table structure to be added in P5, +2 = 2)
+--   7) strata_base     5 表  （sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log，+2 = 7） | 7) strata_base 5 tables (sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log, +2 = 7)
+--   8) strata_file     1 表  （sys_file，+2 = 3） | 8) strata_file 1 table (sys_file, +2 = 3)
+--   9) strata_notify   0 表  （通知服务专用库，表结构待 P5 补充，+2 = 2） | 9) strata_notify 0 tables (notification service dedicated database, table structure to be added in P5, +2 = 2)
 -- 表总数：63（业务与基础表 45 + 事务消息 sys_outbox / 幂等 sys_idempotent 各 9 份 = 18） | Total tables: 63 (45 business and basic tables + transaction messages sys_outbox / idempotent sys_idempotent 9 copies each = 18)
 -- 另有通知服务 3 张业务表见 schema/03_notify.sql（部署时由 init/03_notify.sql 增量创建，合计 66 表） | Additionally, three business tables for notification services are shown in schema/03_notify.sql (created incrementally by init/03_notify.sql at deployment, totaling 66 tables)
 --
@@ -27,10 +27,10 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 
 -- ============================================================
--- 一、平台库 platform_iam（认证与组织：租户、组织、用户、角色、权限、SSO） | 1. Platform Library platform_iam (Authentication and Organization: Tenants, Organizations, Users, Roles, Permissions, SSO)
+-- 一、平台库 strata_iam（认证与组织：租户、组织、用户、角色、权限、SSO） | 1. Strata Library strata_iam (Authentication and Organization: Tenants, Organizations, Users, Roles, Permissions, SSO)
 -- ============================================================
-CREATE DATABASE IF NOT EXISTS `platform_iam` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE `platform_iam`;
+CREATE DATABASE IF NOT EXISTS `strata_iam` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE `strata_iam`;
 
 CREATE TABLE IF NOT EXISTS `iam_tenant` (
   `id`            BIGINT UNSIGNED NOT NULL COMMENT '租户ID',
@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS `iam_role` (
   `tenant_id`   BIGINT UNSIGNED NOT NULL,
   `code`        VARCHAR(64)     NOT NULL,
   `name`        VARCHAR(64)     NOT NULL,
-  `role_scope`  VARCHAR(16)     NOT NULL DEFAULT 'ORG' COMMENT 'PLATFORM全局/ORG组织级',
+  `role_scope`  VARCHAR(16)     NOT NULL DEFAULT 'ORG' COMMENT 'STRATA全局/ORG组织级',
   `remark`      VARCHAR(255)             DEFAULT NULL,
   `create_time` DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `update_time` DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
@@ -181,7 +181,7 @@ CREATE TABLE IF NOT EXISTS `iam_sso_client` (
   UNIQUE KEY `uk_client` (`client_id`)
 ) ENGINE=InnoDB COMMENT='OIDC 客户端（各子系统）';
 
--- 本库事务消息发件箱与消费幂等表（与 platform_iam 本地事务同库，结构与其他库一致） | This library's transaction message outbox and consumption idempotent table (same as platform_iam local transaction database, structure consistent with other databases)
+-- 本库事务消息发件箱与消费幂等表（与 strata_iam 本地事务同库，结构与其他库一致） | This library's transaction message outbox and consumption idempotent table (same as strata_iam local transaction database, structure consistent with other databases)
 CREATE TABLE IF NOT EXISTS `sys_outbox` (
   `id`              BIGINT UNSIGNED NOT NULL,
   `tenant_id`       BIGINT UNSIGNED NOT NULL,
@@ -211,10 +211,10 @@ CREATE TABLE IF NOT EXISTS `sys_idempotent` (
 
 
 -- ============================================================
--- 二、流程库 platform_wf（表单、定义、节点、连线、实例、任务、记录、抄送） | 2. Process Library platform_wf (Forms, Definitions, Nodes, Connections, Instances, Tasks, Records, CC)
+-- 二、流程库 strata_wf（表单、定义、节点、连线、实例、任务、记录、抄送） | 2. Process Library strata_wf (Forms, Definitions, Nodes, Connections, Instances, Tasks, Records, CC)
 -- ============================================================
-CREATE DATABASE IF NOT EXISTS `platform_wf` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE `platform_wf`;
+CREATE DATABASE IF NOT EXISTS `strata_wf` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE `strata_wf`;
 
 CREATE TABLE IF NOT EXISTS `wf_form_def` (
   `id`          BIGINT UNSIGNED NOT NULL,
@@ -369,7 +369,7 @@ CREATE TABLE IF NOT EXISTS `wf_process_cc` (
   KEY `idx_inst` (`inst_id`)
 ) ENGINE=InnoDB COMMENT='抄送';
 
--- 本库事务消息发件箱与消费幂等表（与 platform_wf 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as platform_wf local transactions, structure consistent with other databases)
+-- 本库事务消息发件箱与消费幂等表（与 strata_wf 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as strata_wf local transactions, structure consistent with other databases)
 CREATE TABLE IF NOT EXISTS `sys_outbox` (
   `id`              BIGINT UNSIGNED NOT NULL,
   `tenant_id`       BIGINT UNSIGNED NOT NULL,
@@ -898,10 +898,10 @@ CREATE TABLE IF NOT EXISTS `sys_idempotent` (
 
 
 -- ============================================================
--- 七、基础数据库 platform_base（字典、字典项、单号序列、审计日志、接口调用日志） | 7. Basic database platform_base (dictionary, dictionary items, serial numbers, audit logs, API call logs)
+-- 七、基础数据库 strata_base（字典、字典项、单号序列、审计日志、接口调用日志） | 7. Basic database strata_base (dictionary, dictionary items, serial numbers, audit logs, API call logs)
 -- ============================================================
-CREATE DATABASE IF NOT EXISTS `platform_base` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE `platform_base`;
+CREATE DATABASE IF NOT EXISTS `strata_base` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE `strata_base`;
 
 CREATE TABLE IF NOT EXISTS `sys_dict` (
   `id`          BIGINT UNSIGNED NOT NULL,
@@ -994,7 +994,7 @@ PARTITION BY RANGE (TO_DAYS(`create_time`)) (
   PARTITION pmax    VALUES LESS THAN MAXVALUE
 );
 
--- 本库事务消息发件箱与消费幂等表（与 platform_base 本地事务同库，结构与其他库一致） | This library's transaction message outbox and consumption idempotent table (same as platform_base local transactions, same structure as other databases)
+-- 本库事务消息发件箱与消费幂等表（与 strata_base 本地事务同库，结构与其他库一致） | This library's transaction message outbox and consumption idempotent table (same as strata_base local transactions, same structure as other databases)
 CREATE TABLE IF NOT EXISTS `sys_outbox` (
   `id`              BIGINT UNSIGNED NOT NULL,
   `tenant_id`       BIGINT UNSIGNED NOT NULL,
@@ -1024,10 +1024,10 @@ CREATE TABLE IF NOT EXISTS `sys_idempotent` (
 
 
 -- ============================================================
--- 八、文件服务库 platform_file（文件元数据） | VIII. File Service Database platform_file (file metadata)
+-- 八、文件服务库 strata_file（文件元数据） | VIII. File Service Database strata_file (file metadata)
 -- ============================================================
-CREATE DATABASE IF NOT EXISTS `platform_file` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE `platform_file`;
+CREATE DATABASE IF NOT EXISTS `strata_file` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE `strata_file`;
 
 CREATE TABLE IF NOT EXISTS `sys_file` (
   `id`            BIGINT UNSIGNED NOT NULL,
@@ -1051,7 +1051,7 @@ CREATE TABLE IF NOT EXISTS `sys_file` (
   KEY `idx_tenant_time` (`tenant_id`, `create_time`)
 ) ENGINE=InnoDB COMMENT='文件元数据';
 
--- 本库事务消息发件箱与消费幂等表（与 platform_file 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as platform_file local transactions, structure consistent with other databases)
+-- 本库事务消息发件箱与消费幂等表（与 strata_file 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as strata_file local transactions, structure consistent with other databases)
 CREATE TABLE IF NOT EXISTS `sys_outbox` (
   `id`              BIGINT UNSIGNED NOT NULL,
   `tenant_id`       BIGINT UNSIGNED NOT NULL,
@@ -1081,14 +1081,14 @@ CREATE TABLE IF NOT EXISTS `sys_idempotent` (
 
 
 -- ============================================================
--- 九、通知服务库 platform_notify（P5 前无业务表，仅事务消息与幂等表） | 9. Notification Service Library platform_notify (no business table before P5, only transaction messages and idempotence table)
+-- 九、通知服务库 strata_notify（P5 前无业务表，仅事务消息与幂等表） | 9. Notification Service Library strata_notify (no business table before P5, only transaction messages and idempotence table)
 -- ============================================================
 -- 通知服务专用库，表结构待 P5 补充 | Notify the service-dedicated library; table structure to be supplemented by P5
 -- 注：MySQL 8.0 的 CREATE DATABASE 不支持库级 COMMENT，故以本注释作为库说明 | Note: MySQL 8.0 CREATE DATABASE does not support database-level COMMENT, so this note serves as database description
-CREATE DATABASE IF NOT EXISTS `platform_notify` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE `platform_notify`;
+CREATE DATABASE IF NOT EXISTS `strata_notify` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE `strata_notify`;
 
--- 本库事务消息发件箱与消费幂等表（与 platform_notify 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as platform_notify local transactions, structure consistent with other databases)
+-- 本库事务消息发件箱与消费幂等表（与 strata_notify 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as strata_notify local transactions, structure consistent with other databases)
 CREATE TABLE IF NOT EXISTS `sys_outbox` (
   `id`              BIGINT UNSIGNED NOT NULL,
   `tenant_id`       BIGINT UNSIGNED NOT NULL,

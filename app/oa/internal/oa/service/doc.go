@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/oa/internal/oa/model"
-	"platform/app/oa/internal/oa/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/oa/internal/oa/model"
+	"strata/app/oa/internal/oa/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // CreateDocInput 是新建公文入参。 | CreateDocInput creates a new document as a reference.
@@ -55,18 +55,18 @@ type DocDetail struct {
 // CreateDoc 新建公文草稿：先取号，再校验附件，最后落库。 | CreateDoc to create a draft official document: first get the number, then verify attachments, and finally deposit into the archive.
 func (s *Service) CreateDoc(ctx context.Context, token string, claims *authx.Claims, in CreateDocInput) (*model.Document, error) {
 	if claims == nil || claims.UserID <= 0 || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "公文标题不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "document title cannot be empty")
 	}
 	if len([]rune(title)) > 200 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "公文标题不能超过 200 字")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "document title must not exceed 200 characters")
 	}
 	docType := model.NormalizeDocType(in.DocType)
 	if !model.IsValidDocType(docType) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "公文类型非法，仅支持 IN/OUT/REPORT/OTHER")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid document type; only IN/OUT/REPORT/OTHER are supported")
 	}
 	urgency := strings.ToUpper(strings.TrimSpace(in.Urgency))
 	if urgency == "" {
@@ -78,7 +78,7 @@ func (s *Service) CreateDoc(ctx context.Context, token string, claims *authx.Cla
 	// 取号失败直接报错，不落库。 | If number acquisition fails, it directly throws an error and does not store in the database.
 	serial, err := s.bd.nextSerial(ctx, token, model.SerialBizDoc)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeUnavailable, "公文取号失败: "+err.Error()).WithCause(err)
+		return nil, errcode.Newf(errcode.CodeUnavailable, "failed to allocate document number: %v", err.Error()).WithCause(err)
 	}
 	content := model.EncodeContent(in.Content, in.Attachments)
 	orgPath := claims.OrgPath
@@ -87,7 +87,7 @@ func (s *Service) CreateDoc(ctx context.Context, token string, claims *authx.Cla
 	}
 	id, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "生成公文 ID 失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to generate document ID: %v", err.Error())
 	}
 	doc := &model.Document{
 		ID:        id,
@@ -125,13 +125,13 @@ func (s *Service) UpdateDoc(
 		title = doc.Title
 	}
 	if len([]rune(title)) > 200 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "公文标题不能超过 200 字")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "document title must not exceed 200 characters")
 	}
 	docType := doc.DocType
 	if strings.TrimSpace(in.DocType) != "" {
 		docType = model.NormalizeDocType(in.DocType)
 		if !model.IsValidDocType(docType) {
-			return nil, errcode.New(errcode.CodeInvalidArgument, "公文类型非法，仅支持 IN/OUT/REPORT/OTHER")
+			return nil, errcode.New(errcode.CodeInvalidArgument, "invalid document type; only IN/OUT/REPORT/OTHER are supported")
 		}
 	}
 	if err := s.fl.validateAttachments(ctx, token, in.Attachments); err != nil {
@@ -181,7 +181,7 @@ func (s *Service) SubmitDoc(
 		Vars:        in.Vars,
 	})
 	if err != nil {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "发起公文审批失败: "+err.Error()).WithCause(err)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "failed to initiate document approval: %v", err.Error()).WithCause(err)
 	}
 	instID := detail.Inst.ID
 	ok, err := s.repo.UpdateDocumentStatus(ctx, doc.TenantID, doc.ID, model.EditableStatuses(), model.StatusRunning, &instID)
@@ -193,7 +193,7 @@ func (s *Service) SubmitDoc(
 		if cerr := s.wf.cancelInstance(ctx, token, instID); cerr != nil {
 			slog.WarnContext(ctx, "oa: 撤销孤儿流程实例失败", "inst_id", instID, "error", cerr)
 		}
-		return nil, errcode.New(errcode.CodeConflict, "公文状态已变更，无法提交审批")
+		return nil, errcode.New(errcode.CodeConflict, "document status has changed; cannot submit for approval")
 	}
 	doc.Status = model.StatusRunning
 	doc.ProcessInstID = instID
@@ -207,14 +207,14 @@ func (s *Service) CancelDoc(ctx context.Context, token string, claims *authx.Cla
 		return nil, err
 	}
 	if doc.Status != model.StatusRunning {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅 RUNNING 状态可撤回，当前: "+doc.Status)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "only RUNNING documents can be withdrawn; current status: %v", doc.Status)
 	}
 	if doc.CreatedBy != claims.UserID {
-		return nil, errcode.New(errcode.CodePermissionDenied, "仅发起人可撤回")
+		return nil, errcode.New(errcode.CodePermissionDenied, "only the initiator can withdraw")
 	}
 	if doc.ProcessInstID > 0 {
 		if err := s.wf.cancelInstance(ctx, token, doc.ProcessInstID); err != nil {
-			return nil, errcode.New(errcode.CodeFailedPrecondition, "撤回流程实例失败: "+err.Error()).WithCause(err)
+			return nil, errcode.Newf(errcode.CodeFailedPrecondition, "failed to withdraw process instance: %v", err.Error()).WithCause(err)
 		}
 	}
 	ok, err := s.repo.UpdateDocumentStatus(ctx, doc.TenantID, doc.ID, []string{model.StatusRunning}, model.StatusCanceled, nil)
@@ -222,7 +222,7 @@ func (s *Service) CancelDoc(ctx context.Context, token string, claims *authx.Cla
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeConflict, "公文状态已变更，撤回失败")
+		return nil, errcode.New(errcode.CodeConflict, "document status has changed; withdrawal failed")
 	}
 	doc.Status = model.StatusCanceled
 	return doc, nil
@@ -239,7 +239,7 @@ func (s *Service) ArchiveDoc(ctx context.Context, claims *authx.Claims, id int64
 		return nil, err
 	}
 	if !ok {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅 APPROVED 状态可归档，当前: "+doc.Status)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "only APPROVED documents can be archived; current status: %v", doc.Status)
 	}
 	doc.Status = model.StatusArchived
 	return doc, nil
@@ -303,14 +303,14 @@ func (s *Service) loadDoc(ctx context.Context, claims *authx.Claims, id int64) (
 		return nil, err
 	}
 	if id <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "公文 ID 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid document ID")
 	}
 	doc, err := s.repo.GetDocument(ctx, claims.CompanyID, id)
 	if err != nil {
 		return nil, err
 	}
 	if !VisibleFor(scope, claims.UserID, doc.OrgID, doc.CreatedBy) {
-		return nil, errcode.New(errcode.CodePermissionDenied, "无权访问该公文")
+		return nil, errcode.New(errcode.CodePermissionDenied, "not authorized to access this document")
 	}
 	return doc, nil
 }
@@ -326,10 +326,10 @@ func (s *Service) loadOwnedEditableDoc(
 		return nil, err
 	}
 	if doc.CreatedBy != claims.UserID {
-		return nil, errcode.New(errcode.CodePermissionDenied, "仅创建人可修改该公文")
+		return nil, errcode.New(errcode.CodePermissionDenied, "only the creator can modify this document")
 	}
 	if !model.IsEditable(doc.Status) {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅 DRAFT/REJECTED 状态可修改，当前: "+doc.Status)
+		return nil, errcode.Newf(errcode.CodeFailedPrecondition, "only DRAFT/REJECTED documents can be modified; current status: %v", doc.Status)
 	}
 	return doc, nil
 }

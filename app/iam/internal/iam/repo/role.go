@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"strings"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 const roleColumns = "id, tenant_id, code, name, role_scope, remark, create_time, update_time, deleted"

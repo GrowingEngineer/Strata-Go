@@ -11,11 +11,11 @@ AIGC:
 
 > **English** | [中文](./README.zh.md)
 
-# Enterprise Integrated Platform · Documentation Index
+# Enterprise Integrated Strata · Documentation Index
 
-This directory is the single documentation entry point for the `platform` project. Project root: `/Users/chenghong/GolandProjects/platform`.
+This directory is the single documentation entry point for the `strata` project. Project root: `/Users/chenghong/GolandProjects/strata`.
 
-The platform serves group-level internal management and covers identity and permissions, process approval, master data, files, notifications, collaborative office, finance, operations, metric analytics and data integration. It comprises 11 runnable services (ports 8080–8090, gateway 8080), and every service exposes a `GET /healthz` health check. The authoritative reference for service topology, API scale and the data model is [00_overview_and_architecture.md](./00_overview_and_architecture.md).
+The strata serves group-level internal management and covers identity and permissions, process approval, master data, files, notifications, collaborative office, finance, operations, metric analytics and data integration. It comprises 11 runnable services (ports 8080–8090, gateway 8080), and every service exposes a `GET /healthz` health check. The authoritative reference for service topology, API scale and the data model is [00_overview_and_architecture.md](./00_overview_and_architecture.md).
 
 ---
 
@@ -23,7 +23,7 @@ The platform serves group-level internal management and covers identity and perm
 
 | Category | Document | Purpose | When to read |
 |---|---|---|---|
-| Main document | [00_overview_and_architecture.md](./00_overview_and_architecture.md) | Platform positioning, service topology, code structure, data model overview, key flows, shared conventions | First time on the project — start here |
+| Main document | [00_overview_and_architecture.md](./00_overview_and_architecture.md) | Strata positioning, service topology, code structure, data model overview, key flows, shared conventions | First time on the project — start here |
 | Main document | [01_api_inventory.md](./01_api_inventory.md) | Complete HTTP API inventory grouped by service (method / path / description) | Integration, front-end work, writing test cases |
 | Main document | [02_deployment_and_startup.md](./02_deployment_and_startup.md) | Prerequisites, `deploy/.env` settings, starting/stopping middleware and services, health checks, Makefile targets, troubleshooting | Bringing up an environment, moving machines, debugging startup failures |
 | Main document | [03_integration_acceptance_record.md](./03_integration_acceptance_record.md) | Acceptance environment, static checks, end-to-end test table, per-domain acceptance summary, security and negative-case verification, fixes and open items | Confirming "what actually works" |
@@ -48,7 +48,7 @@ The platform serves group-level internal management and covers identity and perm
 
 ### 00_overview_and_architecture.md
 
-Platform positioning and technology stack, service topology (port / API count / route prefix), code directory structure, data model overview, key flows (sign-in, approval, cross-domain calls), shared conventions (response envelope, error codes, auth headers, pagination, time and amount types). It is the index document for the whole repository.
+Strata positioning and technology stack, service topology (port / API count / route prefix), code directory structure, data model overview, key flows (sign-in, approval, cross-domain calls), shared conventions (response envelope, error codes, auth headers, pagination, time and amount types). It is the index document for the whole repository.
 
 ### 01_api_inventory.md
 

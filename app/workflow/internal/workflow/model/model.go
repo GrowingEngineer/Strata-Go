@@ -1,11 +1,11 @@
-// Package model 定义流程中心的领域模型，字段与 platform_wf 库表一一对应。 | Package model defines the domain model of the workflow center, fields correspond one-to-one with platform_wf database tables.
+// Package model 定义流程中心的领域模型，字段与 strata_wf 库表一一对应。 | Package model defines the domain model of the workflow center, fields correspond one-to-one with strata_wf database tables.
 package model
 
 import (
 	"encoding/json"
 	"time"
 
-	"platform/pkg/mqx"
+	"strata/pkg/mqx"
 )
 
 // 流程节点类型（wf_process_node.node_type）。 | Process node type (wf_process_node.node_type).

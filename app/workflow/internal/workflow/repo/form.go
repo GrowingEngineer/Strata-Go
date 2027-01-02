@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/dbx"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/dbx"
 )
 
 const formColumns = `id, tenant_id, code, name, schema_json, version, status, create_time`

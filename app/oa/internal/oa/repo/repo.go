@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/oa/internal/oa/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/oa/internal/oa/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // documentColumns 是 oa_document 的查询列，顺序与 scanDocument 保持一致。 | documentColumns are query columns for oa_document, with the order consistent with scanDocument.
@@ -106,9 +106,9 @@ func (r *Repo) CreateDocument(ctx context.Context, doc *model.Document) error {
 		doc.DocType, doc.Title, doc.Content, doc.Urgency, doc.Status, doc.CreatedBy, doc.CreateTime, doc.UpdateTime)
 	if err != nil {
 		if isDuplicate(err) {
-			return errcode.New(errcode.CodeConflict, "公文编号已存在: "+doc.DocNo)
+			return errcode.Newf(errcode.CodeConflict, "document number already exists: %v", doc.DocNo)
 		}
-		return errcode.New(errcode.CodeInternal, "写入公文失败: "+err.Error())
+		return errcode.Newf(errcode.CodeInternal, "failed to write document: %v", err.Error())
 	}
 	return nil
 }
@@ -120,14 +120,14 @@ func (r *Repo) UpdateDocument(ctx context.Context, doc *model.Document) error {
 	res, err := r.db.ExecContext(ctx, query, doc.DocType, doc.Title, doc.Content, doc.Urgency, time.Now(),
 		doc.ID, doc.TenantID)
 	if err != nil {
-		return errcode.New(errcode.CodeInternal, "更新公文失败: "+err.Error())
+		return errcode.Newf(errcode.CodeInternal, "failed to update document: %v", err.Error())
 	}
 	affected, err := res.RowsAffected()
 	if err != nil {
-		return errcode.New(errcode.CodeInternal, "更新公文失败: "+err.Error())
+		return errcode.Newf(errcode.CodeInternal, "failed to update document: %v", err.Error())
 	}
 	if affected == 0 {
-		return errcode.New(errcode.CodeNotFound, "公文不存在或已删除")
+		return errcode.New(errcode.CodeNotFound, "document does not exist or has been deleted")
 	}
 	doc.UpdateTime = time.Now()
 	return nil
@@ -139,9 +139,9 @@ func (r *Repo) GetDocument(ctx context.Context, tenantID, id int64) (*model.Docu
 	doc, err := scanDocument(r.db.QueryRowContext(ctx, query, id, tenantID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, errcode.New(errcode.CodeNotFound, "公文不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "document does not exist")
 		}
-		return nil, errcode.New(errcode.CodeInternal, "查询公文失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query document: %v", err.Error())
 	}
 	return doc, nil
 }
@@ -188,7 +188,7 @@ func (r *Repo) ListDocuments(ctx context.Context, f DocFilter) ([]model.Document
 	countQuery := "SELECT COUNT(*) FROM oa_document" + where
 	var total int64
 	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
-		return nil, 0, errcode.New(errcode.CodeInternal, "统计公文数量失败: "+err.Error())
+		return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to count documents: %v", err.Error())
 	}
 	if total == 0 {
 		return []model.Document{}, 0, nil
@@ -198,7 +198,7 @@ func (r *Repo) ListDocuments(ctx context.Context, f DocFilter) ([]model.Document
 	listArgs := append(append([]any{}, args...), f.Page.Limit(), f.Page.Offset())
 	rows, err := r.db.QueryContext(ctx, listQuery, listArgs...)
 	if err != nil {
-		return nil, 0, errcode.New(errcode.CodeInternal, "查询公文列表失败: "+err.Error())
+		return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to query document list: %v", err.Error())
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -206,12 +206,12 @@ func (r *Repo) ListDocuments(ctx context.Context, f DocFilter) ([]model.Document
 	for rows.Next() {
 		doc, err := scanDocument(rows)
 		if err != nil {
-			return nil, 0, errcode.New(errcode.CodeInternal, "解析公文记录失败: "+err.Error())
+			return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to parse document record: %v", err.Error())
 		}
 		items = append(items, *doc)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, errcode.New(errcode.CodeInternal, "遍历公文记录失败: "+err.Error())
+		return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to iterate document records: %v", err.Error())
 	}
 	return items, total, nil
 }
@@ -242,11 +242,11 @@ func (r *Repo) UpdateDocumentStatus(
 	}
 	res, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
-		return false, errcode.New(errcode.CodeInternal, "更新公文状态失败: "+err.Error())
+		return false, errcode.Newf(errcode.CodeInternal, "failed to update document status: %v", err.Error())
 	}
 	affected, err := res.RowsAffected()
 	if err != nil {
-		return false, errcode.New(errcode.CodeInternal, "更新公文状态失败: "+err.Error())
+		return false, errcode.Newf(errcode.CodeInternal, "failed to update document status: %v", err.Error())
 	}
 	return affected > 0, nil
 }
@@ -266,9 +266,9 @@ func (r *Repo) CreateLeave(ctx context.Context, leave *model.Leave) error {
 		leave.Status, leave.CreatedBy, leave.CreateTime, leave.UpdateTime)
 	if err != nil {
 		if isDuplicate(err) {
-			return errcode.New(errcode.CodeConflict, "请假单号已存在: "+leave.BillNo)
+			return errcode.Newf(errcode.CodeConflict, "leave request number already exists: %v", leave.BillNo)
 		}
-		return errcode.New(errcode.CodeInternal, "写入请假单失败: "+err.Error())
+		return errcode.Newf(errcode.CodeInternal, "failed to write leave request: %v", err.Error())
 	}
 	return nil
 }
@@ -280,14 +280,14 @@ func (r *Repo) UpdateLeave(ctx context.Context, leave *model.Leave) error {
 	res, err := r.db.ExecContext(ctx, query, leave.LeaveType, leave.StartTime, leave.EndTime, leave.Days,
 		leave.Reason, time.Now(), leave.ID, leave.TenantID)
 	if err != nil {
-		return errcode.New(errcode.CodeInternal, "更新请假单失败: "+err.Error())
+		return errcode.Newf(errcode.CodeInternal, "failed to update leave request: %v", err.Error())
 	}
 	affected, err := res.RowsAffected()
 	if err != nil {
-		return errcode.New(errcode.CodeInternal, "更新请假单失败: "+err.Error())
+		return errcode.Newf(errcode.CodeInternal, "failed to update leave request: %v", err.Error())
 	}
 	if affected == 0 {
-		return errcode.New(errcode.CodeNotFound, "请假单不存在或已删除")
+		return errcode.New(errcode.CodeNotFound, "leave request does not exist or has been deleted")
 	}
 	return nil
 }
@@ -298,9 +298,9 @@ func (r *Repo) GetLeave(ctx context.Context, tenantID, id int64) (*model.Leave, 
 	leave, err := scanLeave(r.db.QueryRowContext(ctx, query, id, tenantID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, errcode.New(errcode.CodeNotFound, "请假单不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "leave request does not exist")
 		}
-		return nil, errcode.New(errcode.CodeInternal, "查询请假单失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query leave request: %v", err.Error())
 	}
 	return leave, nil
 }
@@ -341,7 +341,7 @@ func (r *Repo) ListLeaves(ctx context.Context, f LeaveFilter) ([]model.Leave, in
 
 	var total int64
 	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM oa_leave"+where, args...).Scan(&total); err != nil {
-		return nil, 0, errcode.New(errcode.CodeInternal, "统计请假单数量失败: "+err.Error())
+		return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to count leave requests: %v", err.Error())
 	}
 	if total == 0 {
 		return []model.Leave{}, 0, nil
@@ -350,7 +350,7 @@ func (r *Repo) ListLeaves(ctx context.Context, f LeaveFilter) ([]model.Leave, in
 	listArgs := append(append([]any{}, args...), f.Page.Limit(), f.Page.Offset())
 	rows, err := r.db.QueryContext(ctx, listQuery, listArgs...)
 	if err != nil {
-		return nil, 0, errcode.New(errcode.CodeInternal, "查询请假单列表失败: "+err.Error())
+		return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to query leave request list: %v", err.Error())
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -358,12 +358,12 @@ func (r *Repo) ListLeaves(ctx context.Context, f LeaveFilter) ([]model.Leave, in
 	for rows.Next() {
 		leave, err := scanLeave(rows)
 		if err != nil {
-			return nil, 0, errcode.New(errcode.CodeInternal, "解析请假单记录失败: "+err.Error())
+			return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to parse leave request record: %v", err.Error())
 		}
 		items = append(items, *leave)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, errcode.New(errcode.CodeInternal, "遍历请假单记录失败: "+err.Error())
+		return nil, 0, errcode.Newf(errcode.CodeInternal, "failed to iterate leave request records: %v", err.Error())
 	}
 	return items, total, nil
 }
@@ -398,11 +398,11 @@ func (r *Repo) UpdateLeaveStatus(
 	}
 	res, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
-		return false, errcode.New(errcode.CodeInternal, "更新请假单状态失败: "+err.Error())
+		return false, errcode.Newf(errcode.CodeInternal, "failed to update leave request status: %v", err.Error())
 	}
 	affected, err := res.RowsAffected()
 	if err != nil {
-		return false, errcode.New(errcode.CodeInternal, "更新请假单状态失败: "+err.Error())
+		return false, errcode.Newf(errcode.CodeInternal, "failed to update leave request status: %v", err.Error())
 	}
 	return affected > 0, nil
 }
@@ -413,14 +413,14 @@ func (r *Repo) ListRunningDocuments(ctx context.Context, limit int) ([]model.Doc
 		"AND deleted = 0 ORDER BY update_time ASC LIMIT ?"
 	rows, err := r.db.QueryContext(ctx, query, model.StatusRunning, limit)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "查询审批中公文失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query documents under approval: %v", err.Error())
 	}
 	defer func() { _ = rows.Close() }()
 	items := make([]model.Document, 0, limit)
 	for rows.Next() {
 		doc, err := scanDocument(rows)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInternal, "解析公文记录失败: "+err.Error())
+			return nil, errcode.Newf(errcode.CodeInternal, "failed to parse document record: %v", err.Error())
 		}
 		items = append(items, *doc)
 	}
@@ -433,14 +433,14 @@ func (r *Repo) ListRunningLeaves(ctx context.Context, limit int) ([]model.Leave,
 		"AND deleted = 0 ORDER BY update_time ASC LIMIT ?"
 	rows, err := r.db.QueryContext(ctx, query, model.StatusRunning, limit)
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "查询审批中请假单失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query leave requests under approval: %v", err.Error())
 	}
 	defer func() { _ = rows.Close() }()
 	items := make([]model.Leave, 0, limit)
 	for rows.Next() {
 		leave, err := scanLeave(rows)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInternal, "解析请假单记录失败: "+err.Error())
+			return nil, errcode.Newf(errcode.CodeInternal, "failed to parse leave request record: %v", err.Error())
 		}
 		items = append(items, *leave)
 	}
@@ -480,19 +480,19 @@ func (r *Repo) LeaveStats(
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT status, COUNT(*), COALESCE(SUM(days),0) FROM oa_leave"+where+" GROUP BY status ORDER BY status", args...)
 	if err != nil {
-		return nil, nil, errcode.New(errcode.CodeInternal, "按状态统计请假失败: "+err.Error())
+		return nil, nil, errcode.Newf(errcode.CodeInternal, "failed to count leave requests by status: %v", err.Error())
 	}
 	for rows.Next() {
 		var item StatusStat
 		if err := rows.Scan(&item.Status, &item.Count, &item.Days); err != nil {
 			_ = rows.Close()
-			return nil, nil, errcode.New(errcode.CodeInternal, "解析状态统计失败: "+err.Error())
+			return nil, nil, errcode.Newf(errcode.CodeInternal, "failed to parse status statistics: %v", err.Error())
 		}
 		byStatus = append(byStatus, item)
 	}
 	_ = rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, nil, errcode.New(errcode.CodeInternal, "遍历状态统计失败: "+err.Error())
+		return nil, nil, errcode.Newf(errcode.CodeInternal, "failed to iterate status statistics: %v", err.Error())
 	}
 
 	byMonth := make([]MonthStat, 0, 12)
@@ -500,18 +500,18 @@ func (r *Repo) LeaveStats(
 		"SELECT DATE_FORMAT(start_time, '%Y-%m') AS m, COUNT(*), COALESCE(SUM(days),0) FROM oa_leave"+where+
 			" GROUP BY m ORDER BY m", args...)
 	if err != nil {
-		return nil, nil, errcode.New(errcode.CodeInternal, "按月统计请假失败: "+err.Error())
+		return nil, nil, errcode.Newf(errcode.CodeInternal, "failed to count leave requests by month: %v", err.Error())
 	}
 	defer func() { _ = monthRows.Close() }()
 	for monthRows.Next() {
 		var item MonthStat
 		if err := monthRows.Scan(&item.Month, &item.Count, &item.Days); err != nil {
-			return nil, nil, errcode.New(errcode.CodeInternal, "解析月度统计失败: "+err.Error())
+			return nil, nil, errcode.Newf(errcode.CodeInternal, "failed to parse monthly statistics: %v", err.Error())
 		}
 		byMonth = append(byMonth, item)
 	}
 	if err := monthRows.Err(); err != nil {
-		return nil, nil, errcode.New(errcode.CodeInternal, "遍历月度统计失败: "+err.Error())
+		return nil, nil, errcode.Newf(errcode.CodeInternal, "failed to iterate monthly statistics: %v", err.Error())
 	}
 	return byStatus, byMonth, nil
 }
@@ -556,13 +556,13 @@ func isDuplicate(err error) bool {
 
 // QueryOrgPath 只读查询 IAM 组织树中的组织路径（用于回填 org_path）。 | QueryOrgPath read-only queries the organizational path in the IAM organization tree (used to backfill org_path).
 func (r *Repo) QueryOrgPath(ctx context.Context, orgID int64) (string, error) {
-	const query = "SELECT path FROM platform_iam.iam_org WHERE id = ? LIMIT 1"
+	const query = "SELECT path FROM strata_iam.iam_org WHERE id = ? LIMIT 1"
 	var path string
 	if err := r.db.QueryRowContext(ctx, query, orgID).Scan(&path); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", errcode.New(errcode.CodeNotFound, "组织不存在")
+			return "", errcode.New(errcode.CodeNotFound, "organization does not exist")
 		}
-		return "", errcode.New(errcode.CodeInternal, "查询组织路径失败: "+err.Error())
+		return "", errcode.Newf(errcode.CodeInternal, "failed to query organization path: %v", err.Error())
 	}
 	return path, nil
 }
@@ -573,9 +573,9 @@ func (r *Repo) GetDocumentByNo(ctx context.Context, tenantID int64, docNo string
 	doc, err := scanDocument(r.db.QueryRowContext(ctx, query, docNo, tenantID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, errcode.New(errcode.CodeNotFound, "公文不存在: "+docNo)
+			return nil, errcode.Newf(errcode.CodeNotFound, "document does not exist: %v", docNo)
 		}
-		return nil, errcode.New(errcode.CodeInternal, "按编号查询公文失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query document by number: %v", err.Error())
 	}
 	return doc, nil
 }
@@ -586,9 +586,9 @@ func (r *Repo) GetLeaveByBillNo(ctx context.Context, tenantID int64, billNo stri
 	leave, err := scanLeave(r.db.QueryRowContext(ctx, query, billNo, tenantID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, errcode.New(errcode.CodeNotFound, "请假单不存在: "+billNo)
+			return nil, errcode.Newf(errcode.CodeNotFound, "leave request does not exist: %v", billNo)
 		}
-		return nil, errcode.New(errcode.CodeInternal, "按单号查询请假单失败: "+err.Error())
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to query leave request by number: %v", err.Error())
 	}
 	return leave, nil
 }

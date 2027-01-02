@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
 )
 
 // invoiceColumns 是 fin_invoice 的查询列，顺序与 scanInvoice 保持一致。 | invoiceColumns Columns to query in fin_invoice, order consistent with scanInvoice.
@@ -38,7 +38,7 @@ func (r *Repo) CreateInvoice(ctx context.Context, v *model.Invoice) error {
 			"tax_amount, issue_date, seller_name, file_id, verify_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
 		v.ID, v.TenantID, v.OrgID, v.InvoiceType, nullableString(v.InvoiceCode), v.InvoiceNo, v.Amount,
 		v.TaxAmount, v.IssueDate, nullableString(v.SellerName), v.FileID, v.VerifyStatus)
-	return mapRepoErr(err, "", "发票号已存在: "+v.InvoiceNo)
+	return mapRepoErr(err, "", "Invoice number already exists: "+v.InvoiceNo)
 }
 
 // GetInvoice 查询发票。 | GetInvoice Query invoice.
@@ -47,7 +47,7 @@ func (r *Repo) GetInvoice(ctx context.Context, tenantID, id int64) (*model.Invoi
 		"SELECT "+invoiceColumns+" FROM fin_invoice WHERE tenant_id = ? AND id = ?", tenantID, id)
 	v, err := scanInvoice(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "发票不存在", "")
+		return nil, mapRepoErr(err, "invoice does not exist", "")
 	}
 	return &v, nil
 }

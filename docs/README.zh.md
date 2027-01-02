@@ -13,7 +13,7 @@ AIGC:
 
 # 企业一体化平台 · 文档索引
 
-本目录是 `platform` 项目的唯一文档入口。项目根目录：`/Users/chenghong/GolandProjects/platform`。
+本目录是 `strata` 项目的唯一文档入口。项目根目录：`/Users/chenghong/GolandProjects/strata`。
 
 平台面向集团级内部管理，覆盖身份权限、流程审批、基础数据、文件、通知、协同办公、财务、经营、指标分析、数据集成等领域，共 11 个可运行服务（端口 8080–8090，网关 8080），每个服务均提供 `GET /healthz` 健康检查。服务拓扑、接口规模与数据模型的权威口径见 [00_overview_and_architecture.zh.md](./00_overview_and_architecture.zh.md)。
 

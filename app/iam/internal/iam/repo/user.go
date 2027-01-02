@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 const userColumns = `id, tenant_id, username, password_hash, real_name, employee_no, phone, email,

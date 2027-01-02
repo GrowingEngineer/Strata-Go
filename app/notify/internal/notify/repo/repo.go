@@ -1,4 +1,4 @@
-// Package repo 是通知中心的持久层，读写 platform_notify 库的 notify_* 与 sys_idempotent 表。 | Package repo is the persistence layer of the notification center, read/write the notify_* and sys_idempotent tables in the platform_notify library.
+// Package repo 是通知中心的持久层，读写 strata_notify 库的 notify_* 与 sys_idempotent 表。 | Package repo is the persistence layer of the notification center, read/write the notify_* and sys_idempotent tables in the strata_notify library.
 package repo
 
 import (
@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/notify/internal/notify/model"
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
+	"strata/app/notify/internal/notify/model"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
 )
 
 // ErrNotFound 表示目标记录不存在或不属于当前租户。 | ErrNotFound indicates that the target record does not exist or does not belong to the current tenant.

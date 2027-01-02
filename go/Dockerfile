@@ -1,7 +1,7 @@
-# Dockerfile —— 平台全部 Go 服务的统一运行时镜像 | Dockerfile — a unified runtime image of all Go services on the platform
+# Dockerfile —— 平台全部 Go 服务的统一运行时镜像 | Dockerfile — a unified runtime image of all Go services on the strata
 #
-# 构建上下文：platform 根目录（context: ..），因为需要 go/bin/ 下的编译产物。 | Build context: platform root directory (context: ..), as compiled artifacts under go/bin/ are needed.
-#   docker build -f go/Dockerfile -t platform-go:local ..
+# 构建上下文：strata 根目录（context: ..），因为需要 go/bin/ 下的编译产物。 | Build context: strata root directory (context: ..), as compiled artifacts under go/bin/ are needed.
+#   docker build -f go/Dockerfile -t strata-go:local ..
 #
 # 镜像内含 12 个二进制（11 个 HTTP 服务 + outboxd 事务消息投递器）， | The image contains 12 binaries (11 HTTP services + outboxd transactional message dispatcher),
 # 由 compose 中每个服务通过 command 指定启动哪一个，共用同一镜像， | In compose, each service specifies which one to start using via command, sharing the same image,

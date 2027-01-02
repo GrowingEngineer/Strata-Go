@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
+	"strata/app/operation/internal/operation/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
 )
 
 // CreateBizData 写入一条经营数据。 | CreateBizData Write a business data record.
@@ -21,7 +21,7 @@ func (r *Repo) CreateBizData(ctx context.Context, q dbx.Querier, d *model.BizDat
 	}
 	if _, err := q.ExecContext(ctx, query, id, d.TenantID, d.OrgID, d.MetricCode, d.BizDate, d.Value,
 		d.Source, dim); err != nil {
-		return mapRepoErr(err, "", "该组织当日该指标的经营数据已上报")
+		return mapRepoErr(err, "", "operating data for this organization and metric has already been reported today")
 	}
 	d.ID = id
 	return nil
@@ -48,7 +48,7 @@ func (r *Repo) GetBizData(ctx context.Context, q dbx.Querier, tenantID, id int64
 	const query = "SELECT " + bizDataColumns + " FROM op_biz_data WHERE tenant_id = ? AND id = ?"
 	d, err := scanBizData(q.QueryRowContext(ctx, query, tenantID, id))
 	if err != nil {
-		return nil, mapRepoErr(err, "经营数据不存在", "")
+		return nil, mapRepoErr(err, "operating data does not exist", "")
 	}
 	return d, nil
 }
@@ -65,7 +65,7 @@ func (r *Repo) LockBizDataByKey(
 		"WHERE tenant_id = ? AND org_id = ? AND metric_code = ? AND biz_date = ? FOR UPDATE"
 	d, err := scanBizData(q.QueryRowContext(ctx, query, tenantID, orgID, metricCode, bizDate))
 	if err != nil {
-		return nil, mapRepoErr(err, "经营数据不存在", "")
+		return nil, mapRepoErr(err, "operating data does not exist", "")
 	}
 	return d, nil
 }
@@ -256,19 +256,19 @@ func (r *Repo) DistinctMetrics(ctx context.Context, tenantID int64, f BizDataFil
 	q := "SELECT DISTINCT metric_code FROM op_biz_data " + where + " ORDER BY metric_code"
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, mapRepoErr(err, "op_biz_data", "查询指标编码")
+		return nil, mapRepoErr(err, "op_biz_data", "query metric code")
 	}
 	defer func() { _ = rows.Close() }()
 	codes := make([]string, 0, 16)
 	for rows.Next() {
 		var code string
 		if err := rows.Scan(&code); err != nil {
-			return nil, mapRepoErr(err, "op_biz_data", "读取指标编码")
+			return nil, mapRepoErr(err, "op_biz_data", "read metric code")
 		}
 		codes = append(codes, code)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, mapRepoErr(err, "op_biz_data", "读取指标编码")
+		return nil, mapRepoErr(err, "op_biz_data", "read metric code")
 	}
 	return codes, nil
 }

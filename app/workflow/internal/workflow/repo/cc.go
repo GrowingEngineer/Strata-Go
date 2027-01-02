@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/dbx"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/dbx"
 )
 
 // CreateCCs 批量写入抄送记录，userIDs 去重后逐条落库。 | CreateCCs Batch insert CC records; userIDs deduplicated and inserted one by one.

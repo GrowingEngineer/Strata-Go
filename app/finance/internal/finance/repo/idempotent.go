@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
-	"platform/pkg/mqx"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
+	"strata/pkg/mqx"
 )
 
 // consumeBizType 是 finance 事件消费写入 sys_idempotent 的 biz_type，与 oa/notify 区分。 | consumeBizType is the finance event consumption written to sys_idempotent as biz_type, distinguished from oa/notify.

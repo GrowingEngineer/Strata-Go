@@ -3,8 +3,8 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/finance/internal/finance/service"
-	"platform/pkg/jsonx"
+	"strata/app/finance/internal/finance/service"
+	"strata/pkg/jsonx"
 )
 
 // accountReq 是新建/修改会计科目的请求体。 | accountReq is the request body for creating/modifying an accounting subject.

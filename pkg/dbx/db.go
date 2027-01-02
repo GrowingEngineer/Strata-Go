@@ -22,7 +22,7 @@ type Beginner interface {
 	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
 }
 
-// DB 是平台对数据库句柄的最小抽象，便于替换与单测。 | DB is the platform's minimal abstraction of a database handle, making it convenient for replacement and unit testing.
+// DB 是平台对数据库句柄的最小抽象，便于替换与单测。 | DB is the strata's minimal abstraction of a database handle, making it convenient for replacement and unit testing.
 type DB interface {
 	Querier
 	Beginner

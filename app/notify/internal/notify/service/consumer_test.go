@@ -10,8 +10,8 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"platform/app/notify/internal/notify/repo"
-	"platform/pkg/mqx"
+	"strata/app/notify/internal/notify/repo"
+	"strata/pkg/mqx"
 )
 
 // TestEventConsumerIdempotent 用真实 MySQL 验证流程事件转通知与 event_id 幂等。 | TestEventConsumerIdempotent uses real MySQL to verify workflow events converted to notifications and event_id idempotency.

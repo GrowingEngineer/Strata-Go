@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"platform/app/basedata/internal/basedata/service"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/service"
+	"strata/pkg/errcode"
 )
 
 // listDicts 处理 GET /api/v1/basedata/dicts。 | listDicts handles GET /api/v1/basedata/dicts.
@@ -116,7 +116,7 @@ func (h *Handler) batchDictItems(w http.ResponseWriter, r *http.Request) {
 	}
 	raw := strings.TrimSpace(r.URL.Query().Get("codes"))
 	if raw == "" {
-		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "codes 查询参数不能为空"))
+		writeErr(w, errcode.New(errcode.CodeInvalidArgument, "codes query parameter cannot be empty"))
 		return
 	}
 	result, err := h.svc.BatchDictItems(r.Context(), c, strings.Split(raw, ","), queryBool(r, "include_disabled"))

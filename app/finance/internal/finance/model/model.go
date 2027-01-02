@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"platform/pkg/decimals"
+	"strata/pkg/decimals"
 )
 
 // 会计期间状态。 | Accounting period status.

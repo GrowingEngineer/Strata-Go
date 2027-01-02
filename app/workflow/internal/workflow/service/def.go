@@ -6,11 +6,11 @@ import (
 	"errors"
 	"strings"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/app/workflow/internal/workflow/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/app/workflow/internal/workflow/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // NodeInput 是创建流程定义时的节点入参。 | NodeInput is the node input parameter when creating the process definition.
@@ -69,22 +69,22 @@ type DefListFilter struct {
 // CreateDef 创建流程定义：同 proc_key 版本号自增，初始状态为草稿。 | CreateDef Creation Process Definition: Same as proc_key Version number increments, initial state is Draft.
 func (s *Service) CreateDef(ctx context.Context, claims *authx.Claims, in CreateDefInput) (*DefDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	procKey := strings.TrimSpace(in.ProcKey)
 	if procKey == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "proc_key 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "proc_key cannot be empty")
 	}
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "流程名称不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "process name cannot be empty")
 	}
 	nodes, edges, err := buildDefinitionNodes(in.Nodes, in.Edges)
 	if err != nil {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "流程节点不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "process nodes cannot be empty")
 	}
 	if err := s.validateDef(ctx, nil, claims.CompanyID, optionalString(in.FormCode), nodes, edges); err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func (s *Service) CreateDef(ctx context.Context, claims *authx.Claims, in Create
 		return nil
 	})
 	if err != nil {
-		return nil, translateRepoErr(err, "创建流程定义失败")
+		return nil, translateRepoErr(err, "failed to create process definition")
 	}
 	return s.GetDef(ctx, claims, def.ID)
 }
@@ -134,7 +134,7 @@ func (s *Service) CreateDef(ctx context.Context, claims *authx.Claims, in Create
 // ListDefs 分页查询流程定义。 | ListDefs Paginate and query process definitions.
 func (s *Service) ListDefs(ctx context.Context, claims *authx.Claims, in DefListFilter, page dbx.PageReq) (dbx.PageResp[model.ProcessDef], error) {
 	if claims == nil {
-		return dbx.PageResp[model.ProcessDef]{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return dbx.PageResp[model.ProcessDef]{}, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	normalized := page.Normalize()
 	items, total, err := s.repo.ListDefs(ctx, nil, repo.DefFilter{
@@ -146,7 +146,7 @@ func (s *Service) ListDefs(ctx context.Context, claims *authx.Claims, in DefList
 		Limit:       normalized.Limit(),
 	})
 	if err != nil {
-		return dbx.PageResp[model.ProcessDef]{}, translateRepoErr(err, "查询流程定义失败")
+		return dbx.PageResp[model.ProcessDef]{}, translateRepoErr(err, "failed to query process definitions")
 	}
 	return dbx.NewPageResp(items, total, normalized), nil
 }
@@ -154,19 +154,19 @@ func (s *Service) ListDefs(ctx context.Context, claims *authx.Claims, in DefList
 // GetDef 查询流程定义详情，含节点与连线。 | GetDef query process definition details, including nodes and connections.
 func (s *Service) GetDef(ctx context.Context, claims *authx.Claims, id int64) (*DefDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	def, err := s.repo.GetDefByID(ctx, nil, claims.CompanyID, id)
 	if err != nil {
-		return nil, translateRepoErr(err, "流程定义不存在")
+		return nil, translateRepoErr(err, "process definition does not exist")
 	}
 	nodes, err := s.repo.ListNodesByDefID(ctx, nil, def.ID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询流程节点失败")
+		return nil, translateRepoErr(err, "failed to query process nodes")
 	}
 	edges, err := s.repo.ListEdgesByDefID(ctx, nil, def.ID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询流程连线失败")
+		return nil, translateRepoErr(err, "failed to query process edges")
 	}
 	return &DefDetail{Def: def, Nodes: nodes, Edges: edges}, nil
 }
@@ -174,23 +174,23 @@ func (s *Service) GetDef(ctx context.Context, claims *authx.Claims, id int64) (*
 // PublishDef 发布流程定义：同 proc_key 旧版本自动停用。 | PublishDef publishes a process definition: old versions with the same proc_key are automatically deactivated.
 func (s *Service) PublishDef(ctx context.Context, claims *authx.Claims, id int64) (*DefDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	tenantID := claims.CompanyID
 	def, err := s.repo.GetDefByID(ctx, nil, tenantID, id)
 	if err != nil {
-		return nil, translateRepoErr(err, "流程定义不存在")
+		return nil, translateRepoErr(err, "process definition does not exist")
 	}
 	if def.Status == model.DefStatusPublished {
-		return nil, errcode.New(errcode.CodeConflict, "流程定义已处于发布状态")
+		return nil, errcode.New(errcode.CodeConflict, "process definition is already published")
 	}
 	nodes, err := s.repo.ListNodesByDefID(ctx, nil, def.ID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询流程节点失败")
+		return nil, translateRepoErr(err, "failed to query process nodes")
 	}
 	edges, err := s.repo.ListEdgesByDefID(ctx, nil, def.ID)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询流程连线失败")
+		return nil, translateRepoErr(err, "failed to query process edges")
 	}
 	if err := s.validateDef(ctx, nil, tenantID, def.FormCode, nodes, edges); err != nil {
 		return nil, err
@@ -209,7 +209,7 @@ func (s *Service) PublishDef(ctx context.Context, claims *authx.Claims, id int64
 		return nil
 	})
 	if err != nil {
-		return nil, translateRepoErr(err, "发布流程定义失败")
+		return nil, translateRepoErr(err, "failed to publish process definition")
 	}
 	return s.GetDef(ctx, claims, def.ID)
 }
@@ -217,18 +217,18 @@ func (s *Service) PublishDef(ctx context.Context, claims *authx.Claims, id int64
 // OfflineDef 停用流程定义。 | OfflineDef deactivates a process definition.
 func (s *Service) OfflineDef(ctx context.Context, claims *authx.Claims, id int64) (*DefDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	tenantID := claims.CompanyID
 	def, err := s.repo.GetDefByID(ctx, nil, tenantID, id)
 	if err != nil {
-		return nil, translateRepoErr(err, "流程定义不存在")
+		return nil, translateRepoErr(err, "process definition does not exist")
 	}
 	if def.Status != model.DefStatusPublished {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "只有已发布的流程定义可以停用")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "only published process definitions can be disabled")
 	}
 	if _, err := s.repo.UpdateDefStatus(ctx, nil, tenantID, def.ID, model.DefStatusOffline); err != nil {
-		return nil, translateRepoErr(err, "停用流程定义失败")
+		return nil, translateRepoErr(err, "failed to disable process definition")
 	}
 	return s.GetDef(ctx, claims, def.ID)
 }
@@ -242,10 +242,10 @@ func buildDefinitionNodes(inputs []NodeInput, edgeInputs []EdgeInput) ([]model.P
 	for i, in := range inputs {
 		nodeKey := strings.TrimSpace(in.NodeKey)
 		if nodeKey == "" {
-			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "第 %d 个节点的 node_key 不能为空", i+1)
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "node %d is missing node_key", i+1)
 		}
 		if _, ok := seen[nodeKey]; ok {
-			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "节点 %s 重复定义", nodeKey)
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "node %s is defined more than once", nodeKey)
 		}
 		seen[nodeKey] = struct{}{}
 
@@ -271,10 +271,10 @@ func buildDefinitionNodes(inputs []NodeInput, edgeInputs []EdgeInput) ([]model.P
 		}
 		assigneeType := strings.ToUpper(strings.TrimSpace(in.AssigneeType))
 		if nodeType == model.NodeTypeApproval && assigneeType == "" {
-			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "审批节点 %s 必须配置 assignee_type", nodeKey)
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "approval node %s must configure assignee_type", nodeKey)
 		}
 		if nodeType == model.NodeTypeApproval && len(in.AssigneeValue) == 0 {
-			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "审批节点 %s 必须配置 assignee_value", nodeKey)
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "approval node %s must configure assignee_value", nodeKey)
 		}
 
 		nodes = append(nodes, model.ProcessNode{
@@ -298,13 +298,13 @@ func buildDefinitionNodes(inputs []NodeInput, edgeInputs []EdgeInput) ([]model.P
 		source := strings.TrimSpace(in.SourceKey)
 		target := strings.TrimSpace(in.TargetKey)
 		if source == "" || target == "" {
-			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "第 %d 条连线缺少 source_key 或 target_key", i+1)
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "edge %d is missing source_key or target_key", i+1)
 		}
 		if _, ok := seen[source]; !ok {
-			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "连线起点 %s 未定义", source)
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "edge source %s is not defined", source)
 		}
 		if _, ok := seen[target]; !ok {
-			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "连线终点 %s 未定义", target)
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "edge target %s is not defined", target)
 		}
 		edges = append(edges, model.ProcessEdge{
 			SourceKey:     source,
@@ -329,7 +329,7 @@ func translateRepoErr(err error, message string) error {
 	case errors.Is(err, repo.ErrNotFound):
 		return errcode.New(errcode.CodeNotFound, message)
 	case errors.Is(err, repo.ErrDuplicate):
-		return errcode.Newf(errcode.CodeConflict, "%s: 数据已存在", message)
+		return errcode.Newf(errcode.CodeConflict, "%s: data already exists", message)
 	default:
 		return errcode.Newf(errcode.CodeInternal, "%s: %v", message, err)
 	}
@@ -371,13 +371,13 @@ func (s *Service) validateDef(ctx context.Context, q dbx.Querier, tenantID int64
 		}
 	}
 	if !hasStart {
-		return errcode.New(errcode.CodeInvalidArgument, "流程定义缺少开始节点（node_type=START）")
+		return errcode.New(errcode.CodeInvalidArgument, "process definition is missing a start node (node_type=START)")
 	}
 	if !hasEnd {
-		return errcode.New(errcode.CodeInvalidArgument, "流程定义缺少结束节点（node_type=END）")
+		return errcode.New(errcode.CodeInvalidArgument, "process definition is missing an end node (node_type=END)")
 	}
 	if !hasApproval {
-		return errcode.New(errcode.CodeInvalidArgument, "流程定义缺少审批节点（node_type=APPROVAL）")
+		return errcode.New(errcode.CodeInvalidArgument, "process definition is missing an approval node (node_type=APPROVAL)")
 	}
 
 	schema, _, err := s.resolveFormSchema(ctx, q, tenantID, formCode)
@@ -390,10 +390,10 @@ func (s *Service) validateDef(ctx context.Context, q dbx.Querier, tenantID int64
 	for i := range edges {
 		edge := &edges[i]
 		if _, ok := keys[edge.SourceKey]; !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "连线起点 %s 未定义", edge.SourceKey)
+			return errcode.Newf(errcode.CodeInvalidArgument, "edge source %s is not defined", edge.SourceKey)
 		}
 		if _, ok := keys[edge.TargetKey]; !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "连线终点 %s 未定义", edge.TargetKey)
+			return errcode.Newf(errcode.CodeInvalidArgument, "edge target %s is not defined", edge.TargetKey)
 		}
 		expr := ""
 		if edge.ConditionExpr != nil {
@@ -402,7 +402,7 @@ func (s *Service) validateDef(ctx context.Context, q dbx.Querier, tenantID int64
 		if expr == "" {
 			defaults[edge.SourceKey]++
 			if defaults[edge.SourceKey] > 1 {
-				return errcode.Newf(errcode.CodeInvalidArgument, "节点 %s 存在多条默认分支（无条件连线），最多只能有一条", edge.SourceKey)
+				return errcode.Newf(errcode.CodeInvalidArgument, "node %s has multiple default branches (unconditional edges); at most one is allowed", edge.SourceKey)
 			}
 			continue
 		}

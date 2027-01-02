@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/notify/internal/notify/channel"
-	"platform/app/notify/internal/notify/model"
-	"platform/app/notify/internal/notify/repo"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/notify/internal/notify/channel"
+	"strata/app/notify/internal/notify/model"
+	"strata/app/notify/internal/notify/repo"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // 发送任务默认参数。 | Default parameters for sending tasks.
@@ -100,7 +100,7 @@ type DispatcherOptions struct {
 // NewDispatcher 创建发送任务。 | NewDispatcher creates a sending task.
 func NewDispatcher(store DispatchMessageStore, channels *channel.Registry, opts DispatcherOptions) (*Dispatcher, error) {
 	if store == nil {
-		return nil, errcode.New(errcode.CodeInternal, "notify: 发送任务缺少存储")
+		return nil, errcode.New(errcode.CodeInternal, "notify: send task is missing storage")
 	}
 	if channels == nil {
 		channels = channel.NewRegistry(channel.NewInbox())

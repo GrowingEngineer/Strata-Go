@@ -1,4 +1,4 @@
-// Package idgen 实现雪花算法 ID 生成器。平台主键统一使用 BIGINT， | The idgen package implements the Snowflake ID generator. Platform primary keys uniformly use BIGINT.
+// Package idgen 实现雪花算法 ID 生成器。平台主键统一使用 BIGINT， | The idgen package implements the Snowflake ID generator. Strata primary keys uniformly use BIGINT.
 // 禁止 UUID 主键；节点号通过环境变量或显式参数配置。 | Prohibit UUID primary keys; node numbers are configured through environment variables or explicit parameters.
 package idgen
 

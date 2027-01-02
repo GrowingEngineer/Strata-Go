@@ -11,7 +11,7 @@ AIGC:
 
 > **English** | [中文](./03_integration_acceptance_record.zh.md)
 
-# Enterprise Integrated Platform · Integration Acceptance Record
+# Enterprise Integrated Strata · Integration Acceptance Record
 
 > Recorded: 2026-12-24 ~ 2026-12-25. Environment: local macOS + Docker middleware + 11 HTTP services (8080-8090)
 > Conclusion: **all 11 services healthy; 0 unexpected failures among the 37 end-to-end steps** (1 script defect fixed and rerun; 1 expected negative case).
@@ -21,7 +21,7 @@ AIGC:
 
 | Item | Value |
 | --- | --- |
-| Code version | `platform` module, Go 1.26.5 |
+| Code version | `strata` module, Go 1.26.5 |
 | Entry | gateway `http://127.0.0.1:8080` |
 | Account | `admin/Admin@2026` (super_admin, tenant 1 / org 1) |
 | Databases | MySQL 9 databases / 66 tables; ClickHouse database `bi`, 4 tables |
@@ -76,7 +76,7 @@ AIGC:
 | 32 | BI dashboard render | GET | `/api/v1/bi/dashboards/{id}/render` | 200 | `BI_MAIN` four tiles: contracts 1070000 / expenses 3620 / revenue 1198000 / payments 1200 |
 | 33 | Gateway route table | GET | `/gateway/routes` | 200 | 10 prefix mappings |
 | 34 | File upload | POST | `/api/v1/file/files` | 200 | id `262094804261801984`, stored at `2026/12/25/<id>-e2e_upload.txt` |
-| 35 | File metadata + presign | GET | `/api/v1/file/files/{id}` | 200 | Presigned URL points to MinIO `platform-file` |
+| 35 | File metadata + presign | GET | `/api/v1/file/files/{id}` | 200 | Presigned URL points to MinIO `strata-file` |
 | 36 | File download | GET | `/api/v1/file/files/{id}/download` | 200 | SHA256 of downloaded content matches upload ✅ |
 | 37 | File list | GET | `/api/v1/file/files?page=1&page_size=2` | 200 | total=9 |
 
@@ -136,20 +136,20 @@ Key figures from earlier acceptance rounds (recorded 2026-12-23 ~ 12-24):
 
 ## 7. Open Items
 
-> Status update: 2026-12-26 — items 1, 2, 3, 4 and 10 are done. After fix 1, approval write-back measured **1.45 seconds** (down from 25-50 s), and all 17 rows in `platform_wf.sys_outbox` are `SENT`.
+> Status update: 2026-12-26 — items 1, 2, 3, 4 and 10 are done. After fix 1, approval write-back measured **1.45 seconds** (down from 25-50 s), and all 17 rows in `strata_wf.sys_outbox` are `SENT`.
 > Items 5, 6, 7, 8, 9 and 11 remain open; item 9 (etcd with zero integration) needs a decision between "remove it" and "move dynamic parameters into it" before any action.
 
 | # | Open item | Status | Impact | Recommendation |
 | --- | --- | --- | --- | --- |
-| 1 | Kafka dual-listener config changed but containers not restarted | ✅ Resolved (2026-12-26) | Before: host outbox dispatch `lookup kafka: no such host`, approval write-back relied on 60s polling (25-50s); now: all 17 rows in `platform_wf.sys_outbox` are `SENT`, outboxd logs contain 0 `no such host` | Containers restarted, `KAFKA_LISTENERS=INTERNAL://:9092,CONTROLLER://:9093,HOST://:9094` in effect, host 9092 reachable |
-| 2 | Container data volumes still mounted on old path `/Users/chenghong/workSpace/platform-data` | ✅ Resolved (2026-12-26) | Before: two directories coexisted, a restart switched databases; now: containers mount `/Users/chenghong/GolandProjects/platform/platform-data/*`, 9 databases / 65 tables verified | Logical full backup with `mysqldump` taken before migration (65 tables / 48 INSERTs, `temp/backup-20261226-1031/full_backup.sql`); the 12-15 old snapshot kept at `/Users/chenghong/GolandProjects/platform-data-snapshot-20261215` |
+| 1 | Kafka dual-listener config changed but containers not restarted | ✅ Resolved (2026-12-26) | Before: host outbox dispatch `lookup kafka: no such host`, approval write-back relied on 60s polling (25-50s); now: all 17 rows in `strata_wf.sys_outbox` are `SENT`, outboxd logs contain 0 `no such host` | Containers restarted, `KAFKA_LISTENERS=INTERNAL://:9092,CONTROLLER://:9093,HOST://:9094` in effect, host 9092 reachable |
+| 2 | Container data volumes still mounted on old path `/Users/chenghong/workSpace/strata-data` | ✅ Resolved (2026-12-26) | Before: two directories coexisted, a restart switched databases; now: containers mount `/Users/chenghong/GolandProjects/strata/strata-data/*`, 9 databases / 65 tables verified | Logical full backup with `mysqldump` taken before migration (65 tables / 48 INSERTs, `temp/backup-20261226-1031/full_backup.sql`); the 12-15 old snapshot kept at `/Users/chenghong/GolandProjects/strata-data-snapshot-20261215` |
 | 3 | Tempo port 3200 unreachable | ✅ Resolved (2026-12-26) | Now `127.0.0.1:3200` reachable, `/status` returns tempo 2.5.0; `OTEL_ENABLED=false` still disables collection, set true when needed | compose added mapping `127.0.0.1:3200:3200` and recreated the container; TCP probe in `scripts/health.sh` now passes |
 | 4 | operation service port variable still named `FINANCE_HTTP_PORT` | ✅ Resolved (2026-12-26) | Read priority is now `OPERATION_HTTP_PORT` → `FINANCE_HTTP_PORT` → `HTTP_PORT` → default 8087; manual single start no longer grabs 8084 | `app/operation/cmd/main.go:49` and `scripts/start-all.sh` unified; old variable kept for compatibility |
 | 5 | `deploy/.env` contains 6 plaintext dev secrets (`JWT_SECRET`, MySQL/MinIO passwords, etc.) | ⬜ Open | Not directly usable in production | Inject from a secret manager and rotate in production; the dev environment stays usable per the earlier decision |
 | 6 | Integration script `temp/chain_e2e_v4.sh` depends on sample data and a single-account session | ⬜ Kept | Parameters need adjusting when data changes | Kept as acceptance evidence, not moved into `scripts/` |
 | 7 | notify external channels (EMAIL/SMS/WEBHOOK) not integrated | ⬜ Open | Only in-app messages are actually delivered; external channels only get placeholder rows in `notify_send_log` with `send_status` pending | Once a provider is connected, the dispatch job consumes pending messages and writes back status; code at `app/notify/internal/notify/service/message.go:102` |
 | 8 | file 24h reaper for incomplete direct uploads not implemented | ⬜ Open | Expired incomplete direct-upload objects are never cleaned up and occupy MinIO space | `app/file/internal/file/service/file.go:261` and `repo.go:158` already provide the query; only the scheduled job is missing |
-| 9 | etcd container deployed but zero code integration | ⬜ Open | Container runs idle (`platform-etcd` healthy, no keys); `ETCD_HOSTS` is only defined on line 27 of compose, no Go code reads it, `go.mod` has no etcd dependency | Choose one: remove etcd and its service dependency, or move dynamic parameters into etcd; `.env` must keep bootstrap parameters and secrets |
+| 9 | etcd container deployed but zero code integration | ⬜ Open | Container runs idle (`strata-etcd` healthy, no keys); `ETCD_HOSTS` is only defined on line 27 of compose, no Go code reads it, `go.mod` has no etcd dependency | Choose one: remove etcd and its service dependency, or move dynamic parameters into etcd; `.env` must keep bootstrap parameters and secrets |
 | 10 | Architecture document's technology stack differs from the implementation | ✅ Resolved (2026-12-26) | Before: the document listed go-zero / ent / Casbin / franz-go / asynq / gRPC / etcd, none of which were actually used | `system_architecture_design.md` upgraded to v1.2; chapter 10 rewritten based on measurements and split into "implemented / generated but unused / planned but not delivered" |
 | 11 | `web/node_modules` still tracked in Git | ⬜ Open | 12073 files, about 158 MB — bloated clones | After confirmation run `git rm -r --cached web/node_modules` and commit; `.gitignore` rules are already in place |
 *Content generated by AI, for reference only.*

@@ -11,10 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/oa/internal/oa/service"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/oa/internal/oa/service"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // apiPrefix 是 OA 服务的接口前缀。 | apiPrefix is the interface prefix for the OA service.
@@ -54,7 +55,7 @@ func (h *Handler) Routes() http.Handler {
 	protected.HandleFunc("POST "+apiPrefix+"/leaves/{id}/cancel", h.cancelLeave)
 
 	public.Handle(apiPrefix+"/", h.svc.Authenticator().Middleware(protected))
-	return public
+	return i18n.Middleware(public)
 }
 
 // healthz 是探活接口。 | healthz is a liveness probe interface.
@@ -89,11 +90,11 @@ func writeOK(w http.ResponseWriter, data any) {
 func writeErr(w http.ResponseWriter, err error) {
 	var e *errcode.Error
 	if errors.As(err, &e) {
-		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.Message()})
+		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.MessageFor(i18n.LocaleOfWriter(w))})
 		return
 	}
 	slog.Error("未预期的错误", "err", err)
-	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: "服务内部错误"})
+	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: i18n.T(i18n.LocaleOfWriter(w), "Internal service error")})
 }
 
 // decodeBody 解析 JSON 请求体，限制大小并拒绝未知字段。 | decodeBody parses the JSON request body, limits its size, and rejects unknown fields.
@@ -102,9 +103,9 @@ func decodeBody(r *http.Request, dst any) error {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		if errors.Is(err, io.EOF) {
-			return errcode.New(errcode.CodeInvalidArgument, "请求体不能为空")
+			return errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
 		}
-		return errcode.New(errcode.CodeInvalidArgument, "请求体格式错误: "+err.Error())
+		return errcode.Newf(errcode.CodeInvalidArgument, "invalid request body format: %v", err.Error())
 	}
 	return nil
 }
@@ -113,7 +114,7 @@ func decodeBody(r *http.Request, dst any) error {
 func claims(r *http.Request) (*authx.Claims, error) {
 	c, ok := authx.ClaimsFromContext(r.Context())
 	if !ok || c == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少访问令牌")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing access token")
 	}
 	return c, nil
 }
@@ -122,11 +123,11 @@ func claims(r *http.Request) (*authx.Claims, error) {
 func bearerToken(r *http.Request) (string, error) {
 	raw := strings.TrimSpace(r.Header.Get("Authorization"))
 	if raw == "" {
-		return "", errcode.New(errcode.CodeUnauthenticated, "缺少访问令牌")
+		return "", errcode.New(errcode.CodeUnauthenticated, "missing access token")
 	}
 	parts := strings.SplitN(raw, " ", 2)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
-		return "", errcode.New(errcode.CodeUnauthenticated, "访问令牌格式非法")
+		return "", errcode.New(errcode.CodeUnauthenticated, "invalid access token format")
 	}
 	return strings.TrimSpace(parts[1]), nil
 }
@@ -136,7 +137,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 	raw := r.PathValue(name)
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errcode.New(errcode.CodeInvalidArgument, "路径参数 "+name+" 不合法")
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "invalid path parameter %v", name)
 	}
 	return id, nil
 }
@@ -159,11 +160,11 @@ func timeRange(r *http.Request) (*time.Time, *time.Time, error) {
 	q := r.URL.Query()
 	start, err := parseTime(q.Get("start_time"))
 	if err != nil {
-		return nil, nil, errcode.New(errcode.CodeInvalidArgument, "start_time 格式非法: "+err.Error())
+		return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "start_time has an invalid format: %v", err.Error())
 	}
 	end, err := parseTime(q.Get("end_time"))
 	if err != nil {
-		return nil, nil, errcode.New(errcode.CodeInvalidArgument, "end_time 格式非法: "+err.Error())
+		return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "end_time has an invalid format: %v", err.Error())
 	}
 	return start, end, nil
 }

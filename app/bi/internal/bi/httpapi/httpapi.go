@@ -10,11 +10,12 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/bi/internal/bi/model"
-	"platform/app/bi/internal/bi/service"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/bi/internal/bi/model"
+	"strata/app/bi/internal/bi/service"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // apiPrefix 是 BI 服务接口前缀。 | apiPrefix is the BI service interface prefix.
@@ -78,7 +79,7 @@ func (h *Server) Handler() http.Handler {
 	protected.HandleFunc("GET "+apiPrefix+"/overview", h.overview)
 
 	public.Handle(apiPrefix+"/", h.svc.Authenticator().Middleware(protected))
-	return public
+	return i18n.Middleware(public)
 }
 
 // healthz 健康检查，同时探测 ClickHouse 可用性。 | healthz is a health check, also probing the availability of ClickHouse.
@@ -450,7 +451,7 @@ func queryIntStrict(raw string, fallback int) (int, error) {
 	}
 	v, err := strconv.Atoi(trimmed)
 	if err != nil {
-		return 0, errcode.New(errcode.CodeInvalidArgument, "参数必须是整数: "+trimmed)
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "parameter must be an integer: %v", trimmed)
 	}
 	return v, nil
 }
@@ -474,7 +475,7 @@ func (h *Server) identity(w http.ResponseWriter, r *http.Request) (*service.Iden
 	if !ok || claims == nil {
 		writeJSON(w, http.StatusUnauthorized, envelope{
 			Code:    int(errcode.CodeUnauthenticated),
-			Message: "缺少登录凭证",
+			Message: i18n.T(i18n.FromRequest(r), "missing login credentials"),
 		})
 		return nil, false
 	}
@@ -505,11 +506,13 @@ func decodeBody(w http.ResponseWriter, r *http.Request, out any) bool {
 	dec := json.NewDecoder(body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(out); err != nil {
-		msg := "请求体解析失败: " + err.Error()
+		var e *errcode.Error
 		if errors.Is(err, io.EOF) {
-			msg = "请求体不能为空"
+			e = errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
+		} else {
+			e = errcode.Newf(errcode.CodeInvalidArgument, "failed to parse request body: %v", err)
 		}
-		writeJSON(w, http.StatusBadRequest, envelope{Code: int(errcode.CodeInvalidArgument), Message: msg})
+		writeJSON(w, http.StatusBadRequest, envelope{Code: int(errcode.CodeInvalidArgument), Message: e.MessageFor(i18n.FromRequest(r))})
 		return false
 	}
 	return true
@@ -535,7 +538,7 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		slog.ErrorContext(r.Context(), "bi httpapi: 请求失败",
 			"path", r.URL.Path, "method", r.Method, "error", err)
 	}
-	writeJSON(w, status, envelope{Code: int(e.Code()), Message: e.Message()})
+	writeJSON(w, status, envelope{Code: int(e.Code()), Message: e.MessageFor(i18n.FromRequest(r))})
 }
 
 // pathID 解析路径参数中的整数 ID。 | pathID parses integer ID from path parameter.
@@ -545,7 +548,7 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 	if err != nil || v <= 0 {
 		writeJSON(w, http.StatusBadRequest, envelope{
 			Code:    int(errcode.CodeInvalidArgument),
-			Message: "路径参数 " + name + " 必须为正整数",
+			Message: errcode.Newf(errcode.CodeInvalidArgument, "path parameter %v must be a positive integer", name).MessageFor(i18n.FromRequest(r)),
 		})
 		return 0, false
 	}

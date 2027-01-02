@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"strings"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/app/workflow/internal/workflow/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/app/workflow/internal/workflow/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // FormProperty 是表单 schema 中单个字段的约束（JSON Schema 子集）。 | FormProperty is a constraint on a single field in the form schema (a subset of the JSON schema).
@@ -45,13 +45,13 @@ var supportedTypes = map[string]struct{}{
 func ParseFormSchema(raw json.RawMessage) (*FormSchema, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "表单 schema 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "form schema cannot be empty")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(trimmed))
 	decoder.DisallowUnknownFields()
 	schema := &FormSchema{}
 	if err := decoder.Decode(schema); err != nil {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "表单 schema 不合法（仅支持 JSON Schema 子集）：%v", err)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "invalid form schema (only a JSON Schema subset is supported): %v", err)
 	}
 	if err := validateSchema(schema); err != nil {
 		return nil, err
@@ -62,29 +62,29 @@ func ParseFormSchema(raw json.RawMessage) (*FormSchema, error) {
 // validateSchema 校验 schema 结构：根必须是 object，字段类型与必填项必须自洽。 | validateSchema verifies schema structure: the root must be object, and the field type must be consistent with required fields.
 func validateSchema(schema *FormSchema) error {
 	if strings.ToLower(strings.TrimSpace(schema.Type)) != "object" {
-		return errcode.New(errcode.CodeInvalidArgument, "表单 schema 根节点 type 必须为 object")
+		return errcode.New(errcode.CodeInvalidArgument, "form schema root type must be object")
 	}
 	if len(schema.Properties) == 0 {
-		return errcode.New(errcode.CodeInvalidArgument, "表单 schema 至少需要一个字段")
+		return errcode.New(errcode.CodeInvalidArgument, "form schema requires at least one field")
 	}
 	for name, prop := range schema.Properties {
 		if strings.TrimSpace(name) == "" {
-			return errcode.New(errcode.CodeInvalidArgument, "表单字段名不能为空")
+			return errcode.New(errcode.CodeInvalidArgument, "form field name cannot be empty")
 		}
 		fieldType := strings.ToLower(strings.TrimSpace(prop.Type))
 		if fieldType == "" {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 缺少 type", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s is missing type", name)
 		}
 		if _, ok := supportedTypes[fieldType]; !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 的 type %q 不受支持", name, prop.Type)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s has unsupported type %q", name, prop.Type)
 		}
 		if prop.Minimum != nil && prop.Maximum != nil && *prop.Minimum > *prop.Maximum {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 的 minimum 大于 maximum", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s has minimum greater than maximum", name)
 		}
 	}
 	for _, name := range schema.Required {
 		if _, ok := schema.Properties[name]; !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "required 中的字段 %s 未在 properties 中定义", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "required field %s is not defined in properties", name)
 		}
 	}
 	return nil
@@ -103,16 +103,16 @@ func ValidateFormData(schema *FormSchema, raw json.RawMessage) error {
 	decoder.UseNumber()
 	var data map[string]any
 	if err := decoder.Decode(&data); err != nil {
-		return errcode.Newf(errcode.CodeInvalidArgument, "form_data 必须是 JSON 对象：%v", err)
+		return errcode.Newf(errcode.CodeInvalidArgument, "form_data must be a JSON object: %v", err)
 	}
 
 	for _, name := range schema.Required {
 		value, ok := data[name]
 		if !ok || value == nil {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 为必填项", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s is required", name)
 		}
 		if text, isText := value.(string); isText && strings.TrimSpace(text) == "" {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 为必填项，不能为空字符串", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s is required and cannot be an empty string", name)
 		}
 	}
 
@@ -135,43 +135,43 @@ func checkProperty(name string, prop FormProperty, value any) error {
 	case "string":
 		text, ok := value.(string)
 		if !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 必须是字符串", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s must be a string", name)
 		}
 		if prop.MinLength != nil && len(text) < *prop.MinLength {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 长度不能小于 %d", name, *prop.MinLength)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s length must not be less than %d", name, *prop.MinLength)
 		}
 		if prop.MaxLength != nil && len(text) > *prop.MaxLength {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 长度不能大于 %d", name, *prop.MaxLength)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s length must not be greater than %d", name, *prop.MaxLength)
 		}
 	case "number", "integer":
 		number, err := toFloat(value)
 		if err != nil {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 必须是数值", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s must be a number", name)
 		}
 		if fieldType == "integer" && number != float64(int64(number)) {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 必须是整数", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s must be an integer", name)
 		}
 		if prop.Minimum != nil && number < *prop.Minimum {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 不能小于 %v", name, *prop.Minimum)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s cannot be less than %v", name, *prop.Minimum)
 		}
 		if prop.Maximum != nil && number > *prop.Maximum {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 不能大于 %v", name, *prop.Maximum)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s cannot be greater than %v", name, *prop.Maximum)
 		}
 	case "boolean":
 		if _, ok := value.(bool); !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 必须是布尔值", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s must be a boolean", name)
 		}
 	case "array":
 		if _, ok := value.([]any); !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 必须是数组", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s must be an array", name)
 		}
 	case "object":
 		if _, ok := value.(map[string]any); !ok {
-			return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 必须是对象", name)
+			return errcode.Newf(errcode.CodeInvalidArgument, "form field %s must be an object", name)
 		}
 	}
 	if len(prop.Enum) > 0 && !enumContains(prop.Enum, value) {
-		return errcode.Newf(errcode.CodeInvalidArgument, "表单字段 %s 的取值不在枚举范围内", name)
+		return errcode.Newf(errcode.CodeInvalidArgument, "form field %s value is not in the enum range", name)
 	}
 	return nil
 }
@@ -205,7 +205,7 @@ func toFloat(value any) (float64, error) {
 	case int64:
 		return float64(v), nil
 	default:
-		return 0, fmt.Errorf("不是数值类型: %T", value)
+		return 0, fmt.Errorf("not a numeric type: %T", value)
 	}
 }
 
@@ -219,9 +219,9 @@ func (s *Service) resolveFormSchema(ctx context.Context, q dbx.Querier, tenantID
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
 			return nil, nil, errcode.Newf(errcode.CodeFailedPrecondition,
-				"流程绑定的表单 %s 不存在", strings.TrimSpace(*formCode))
+				"form %s bound to the process does not exist", strings.TrimSpace(*formCode))
 		}
-		return nil, nil, translateRepoErr(err, "查询表单定义失败")
+		return nil, nil, translateRepoErr(err, "failed to query form definitions")
 	}
 	schema, err := ParseFormSchema(form.SchemaJSON)
 	if err != nil {
@@ -239,24 +239,24 @@ type FormDetail struct {
 // GetDefForm 返回流程定义绑定的表单定义与 schema。 | GetDefForm returns the form definition and schema bound to a process definition.
 func (s *Service) GetDefForm(ctx context.Context, claims *authx.Claims, defID int64) (*FormDetail, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	def, err := s.repo.GetDefByID(ctx, nil, claims.CompanyID, defID)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.New(errcode.CodeNotFound, "流程定义不存在")
+			return nil, errcode.New(errcode.CodeNotFound, "process definition does not exist")
 		}
-		return nil, translateRepoErr(err, "查询流程定义失败")
+		return nil, translateRepoErr(err, "failed to query process definitions")
 	}
 	if def.FormCode == nil || strings.TrimSpace(*def.FormCode) == "" {
-		return nil, errcode.New(errcode.CodeNotFound, "该流程定义未绑定表单")
+		return nil, errcode.New(errcode.CodeNotFound, "this process definition is not bound to a form")
 	}
 	form, err := s.repo.GetLatestFormDef(ctx, nil, claims.CompanyID, *def.FormCode)
 	if err != nil {
 		if errors.Is(err, repo.ErrNotFound) {
-			return nil, errcode.Newf(errcode.CodeNotFound, "表单 %s 不存在", *def.FormCode)
+			return nil, errcode.Newf(errcode.CodeNotFound, "form %s does not exist", *def.FormCode)
 		}
-		return nil, translateRepoErr(err, "查询表单定义失败")
+		return nil, translateRepoErr(err, "failed to query form definitions")
 	}
 	return &FormDetail{Form: *form, Schema: form.SchemaJSON}, nil
 }
@@ -271,11 +271,11 @@ type CreateFormInput struct {
 // CreateForm 新建表单定义并做 schema 合法性校验。 | CreateForm creates a new form definition and performs schema validation.
 func (s *Service) CreateForm(ctx context.Context, claims *authx.Claims, in CreateFormInput) (*model.FormDef, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	code := strings.TrimSpace(in.Code)
 	if code == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "code 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "code cannot be empty")
 	}
 	schemaJSON, err := normalizeSchemaJSON(in.SchemaJSON)
 	if err != nil {
@@ -292,7 +292,7 @@ func (s *Service) CreateForm(ctx context.Context, claims *authx.Claims, in Creat
 		Status:     model.FormStatusPublished,
 	}
 	if err := s.repo.CreateFormDef(ctx, nil, form); err != nil {
-		return nil, translateRepoErr(err, "创建表单定义失败")
+		return nil, translateRepoErr(err, "failed to create form definition")
 	}
 	return form, nil
 }
@@ -300,14 +300,14 @@ func (s *Service) CreateForm(ctx context.Context, claims *authx.Claims, in Creat
 // ListForms 分页查询表单定义。 | ListForms paginates and queries form definitions.
 func (s *Service) ListForms(ctx context.Context, claims *authx.Claims, code string, offset, limit int) ([]model.FormDef, error) {
 	if claims == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	items, err := s.repo.ListFormDefs(ctx, nil, claims.CompanyID, code, offset, limit)
 	if err != nil {
-		return nil, translateRepoErr(err, "查询表单定义失败")
+		return nil, translateRepoErr(err, "failed to query form definitions")
 	}
 	return items, nil
 }
@@ -316,20 +316,20 @@ func (s *Service) ListForms(ctx context.Context, claims *authx.Claims, code stri
 func normalizeSchemaJSON(raw json.RawMessage) (json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "schema_json 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "schema_json cannot be empty")
 	}
 	if trimmed[0] == '"' {
 		var text string
 		if err := json.Unmarshal(trimmed, &text); err != nil {
-			return nil, errcode.Newf(errcode.CodeInvalidArgument, "schema_json 不是合法的 JSON 字符串：%v", err)
+			return nil, errcode.Newf(errcode.CodeInvalidArgument, "schema_json is not a valid JSON string: %v", err)
 		}
 		trimmed = bytes.TrimSpace([]byte(text))
 		if len(trimmed) == 0 {
-			return nil, errcode.New(errcode.CodeInvalidArgument, "schema_json 不能为空")
+			return nil, errcode.New(errcode.CodeInvalidArgument, "schema_json cannot be empty")
 		}
 	}
 	if trimmed[0] != '{' {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "schema_json 必须是 JSON Schema 对象")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "schema_json must be a JSON Schema object")
 	}
 	return trimmed, nil
 }

@@ -14,14 +14,14 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"platform/app/workflow/internal/workflow"
-	"platform/app/workflow/internal/workflow/httpapi"
-	"platform/app/workflow/internal/workflow/repo"
-	"platform/app/workflow/internal/workflow/service"
-	"platform/pkg/config"
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
-	"platform/pkg/otelx"
+	"strata/app/workflow/internal/workflow"
+	"strata/app/workflow/internal/workflow/httpapi"
+	"strata/app/workflow/internal/workflow/repo"
+	"strata/app/workflow/internal/workflow/service"
+	"strata/pkg/config"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
+	"strata/pkg/otelx"
 )
 
 const version = "0.1.0"
@@ -55,7 +55,7 @@ func run() error {
 		SampleRatio:    cfg.OTel.SampleRatio,
 	})
 
-	// 数据库连接：DB_DSN 指向 platform_wf 库，敏感信息全部来自环境变量。 | Database connection: DB_DSN points to the platform_wf database, and all sensitive information comes from environment variables.
+	// 数据库连接：DB_DSN 指向 strata_wf 库，敏感信息全部来自环境变量。 | Database connection: DB_DSN points to the strata_wf database, and all sensitive information comes from environment variables.
 	database, err := dbx.Open(dbx.Options{
 		Driver:          cfg.DB.Driver,
 		DSN:             cfg.DB.DSN,
@@ -78,7 +78,7 @@ func run() error {
 
 	store := repo.New(database)
 
-	// 数据权限：跨库只读解析 platform_iam 的角色与数据范围，结合组织闭包展开子树。 | Data permissions: Read-only parsing of roles and data scopes of platform_iam across databases, combined with the organizational closure to expand the subtree.
+	// 数据权限：跨库只读解析 strata_iam 的角色与数据范围，结合组织闭包展开子树。 | Data permissions: Read-only parsing of roles and data scopes of strata_iam across databases, combined with the organizational closure to expand the subtree.
 	scope := service.NewDataScopeResolver(store)
 
 	svc, err := service.New(service.Options{

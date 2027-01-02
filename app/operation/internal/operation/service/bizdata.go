@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"time"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/app/operation/internal/operation/repo"
-	"platform/pkg/authx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/operation/internal/operation/model"
+	"strata/app/operation/internal/operation/repo"
+	"strata/pkg/authx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
 )
 
 // RecordBizDataInput 是经营数据上报入参。 | RecordBizDataInput Input parameters for reporting operational data.
@@ -81,29 +81,29 @@ func (s *Service) RecordBizData(
 	if err := requireTenant(id); err != nil {
 		return nil, err
 	}
-	metricCode, err := requireText(in.MetricCode, "指标编码")
+	metricCode, err := requireText(in.MetricCode, "metric code")
 	if err != nil {
 		return nil, err
 	}
 	if in.BizDate.IsZero() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "业务日期不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "business date cannot be empty")
 	}
 	if in.Value.IsZero() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "指标值不能为 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "metric value cannot be 0")
 	}
 	orgID := in.OrgID
 	if orgID <= 0 {
 		orgID = id.OrgID
 	}
 	if orgID <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "组织不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "organization cannot be empty")
 	}
 	source := normalizeStatus(in.Source)
 	if source == "" {
 		source = model.SourceManual
 	}
 	if !validSource(source) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "数据来源不合法，可选 MANUAL/IMPORT/EVENT")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid data source; allowed values are MANUAL/IMPORT/EVENT")
 	}
 	dim := normalizeDim(in.DimJSON)
 
@@ -114,9 +114,7 @@ func (s *Service) RecordBizData(
 		switch {
 		case lerr == nil && existing != nil:
 			if !in.Overwrite {
-				return errcode.New(errcode.CodeConflict,
-					"同组织同指标同业务日期的经营数据已存在（id="+itoa(existing.ID)+
-						"），如需覆盖请设置 overwrite=true")
+				return errcode.Newf(errcode.CodeConflict, "operating data for the same organization, metric and business date already exists (id=%v); set overwrite=true to overwrite", itoa(existing.ID))
 			}
 			if err := s.repo.UpdateBizDataValue(ctx, tx, existing.ID, in.Value, source, dim); err != nil {
 				return err
@@ -172,7 +170,7 @@ func (s *Service) AggregateBizData(
 		end = model.LastDayOfMonth(start.Year(), time.Month(12))
 	}
 	if end.Time.Before(start.Time) {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "结束日期不能早于开始日期")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "End date cannot be earlier than start date")
 	}
 	codes := make([]string, 0, len(q.MetricCodes))
 	for _, code := range q.MetricCodes {

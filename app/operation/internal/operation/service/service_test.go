@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/pkg/authx"
+	"strata/app/operation/internal/operation/model"
+	"strata/pkg/authx"
 )
 
 // TestMapWorkflowStatus 校验流程终态到合同状态的映射口径。 | TestMapWorkflowStatus Validate the mapping of workflow final states to contract status.

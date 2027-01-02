@@ -6,16 +6,16 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/workflow/internal/workflow/model"
-	"platform/pkg/dbx"
+	"strata/app/workflow/internal/workflow/model"
+	"strata/pkg/dbx"
 )
 
-// 说明：以下查询以只读方式跨库访问 platform_iam，用于解析审批人指派与数据权限范围。 | Description: The following query accesses platform_iam across databases in read-only mode, used to resolve approver assignments and data permission scopes.
+// 说明：以下查询以只读方式跨库访问 strata_iam，用于解析审批人指派与数据权限范围。 | Description: The following query accesses strata_iam across databases in read-only mode, used to resolve approver assignments and data permission scopes.
 
 // ListUserIDsByOrg 查询某组织下的用户（含兼任该组织的用户）。 | ListUserIDsByOrg Query users in an organization (including users with concurrent roles in that organization).
 func (r *Repo) ListUserIDsByOrg(ctx context.Context, q dbx.Querier, tenantID, orgID int64) ([]int64, error) {
 	rows, err := r.pick(q).QueryContext(ctx,
-		`SELECT DISTINCT user_id FROM platform_iam.iam_user_org
+		`SELECT DISTINCT user_id FROM strata_iam.iam_user_org
 		 WHERE tenant_id = ? AND org_id = ? ORDER BY user_id`, tenantID, orgID)
 	if err != nil {
 		return nil, wrapErr(err)
@@ -40,8 +40,8 @@ func (r *Repo) ListUserIDsByRole(ctx context.Context, q dbx.Querier, tenantID in
 		return nil, nil
 	}
 	const base = `SELECT DISTINCT ur.user_id
-		FROM platform_iam.iam_user_role ur
-		JOIN platform_iam.iam_role ro ON ro.id = ur.role_id AND ro.deleted = 0
+		FROM strata_iam.iam_user_role ur
+		JOIN strata_iam.iam_role ro ON ro.id = ur.role_id AND ro.deleted = 0
 		WHERE ur.tenant_id = ? AND %s
 		ORDER BY ur.user_id`
 
@@ -76,8 +76,8 @@ func (r *Repo) ListUserIDsByRole(ctx context.Context, q dbx.Querier, tenantID in
 func (r *Repo) ListDataScopesByUser(ctx context.Context, q dbx.Querier, tenantID, userID int64) ([]model.DataScope, error) {
 	rows, err := r.pick(q).QueryContext(ctx,
 		`SELECT ds.id, ds.tenant_id, ds.role_id, ds.scope_type, ds.org_ids
-		 FROM platform_iam.iam_user_role ur
-		 JOIN platform_iam.iam_data_scope ds ON ds.role_id = ur.role_id
+		 FROM strata_iam.iam_user_role ur
+		 JOIN strata_iam.iam_data_scope ds ON ds.role_id = ur.role_id
 		 WHERE ur.tenant_id = ? AND ur.user_id = ? ORDER BY ds.id`, tenantID, userID)
 	if err != nil {
 		return nil, wrapErr(err)
@@ -100,7 +100,7 @@ func (r *Repo) ListDataScopesByUser(ctx context.Context, q dbx.Querier, tenantID
 // ListSubtreeIDs 查询组织子树（含自身），用于把部门范围展开为组织 ID 集合。 | ListSubtreeIDs Query the organization's subtree (including itself), used to expand department scope into a set of organization IDs.
 func (r *Repo) ListSubtreeIDs(ctx context.Context, q dbx.Querier, rootID int64) ([]int64, error) {
 	rows, err := r.pick(q).QueryContext(ctx,
-		`SELECT descendant_id FROM platform_iam.iam_org_closure
+		`SELECT descendant_id FROM strata_iam.iam_org_closure
 		 WHERE ancestor_id = ? ORDER BY depth ASC, descendant_id ASC`, rootID)
 	if err != nil {
 		return nil, wrapErr(err)

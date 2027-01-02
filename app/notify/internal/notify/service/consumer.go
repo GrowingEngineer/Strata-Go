@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/notify/internal/notify/model"
-	"platform/app/notify/internal/notify/repo"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
-	"platform/pkg/mqx"
+	"strata/app/notify/internal/notify/model"
+	"strata/app/notify/internal/notify/repo"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
+	"strata/pkg/mqx"
 )
 
 // ProcessFinishedEvent 是 <prefix>.workflow.process.completed.v1 的消息体。 | ProcessFinishedEvent is the message body of <prefix>.workflow.process.completed.v1.
@@ -52,7 +52,7 @@ func (h *EventConsumer) Handle(ctx context.Context, msg *mqx.Message) error {
 		eventID = strings.TrimSpace(string(msg.Key))
 	}
 	if eventID == "" {
-		return errcode.New(errcode.CodeInvalidArgument, "事件缺少 event_id，无法保证幂等")
+		return errcode.New(errcode.CodeInvalidArgument, "event is missing event_id; idempotency cannot be guaranteed")
 	}
 	var evt ProcessFinishedEvent
 	if err := json.Unmarshal(msg.Value, &evt); err != nil {
@@ -86,7 +86,7 @@ func (s *Service) CreateProcessNotification(ctx context.Context, evt ProcessFini
 	now := s.now()
 	id, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "生成消息主键失败：%v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to generate message primary key: %v", err)
 	}
 	sendTime := now
 	msg := &model.Message{

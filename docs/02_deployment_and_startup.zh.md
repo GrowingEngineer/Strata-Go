@@ -14,7 +14,7 @@ AIGC:
 # 企业一体化平台 · 部署与启动手册
 
 > 适用环境：macOS（Apple Silicon / Intel），本地开发与联调。生产部署仅需替换数据源与密钥，进程启动方式一致。
-> 项目根目录：`/Users/chenghong/GolandProjects/platform`
+> 项目根目录：`/Users/chenghong/GolandProjects/strata`
 
 ## 1. 前置条件
 
@@ -33,11 +33,11 @@ AIGC:
 
 | 变量 | 当前值 | 说明 |
 | --- | --- | --- |
-| `ENV` / `PLATFORM_ENV` | dev | 运行环境标识 |
+| `ENV` / `STRATA_ENV` | dev | 运行环境标识 |
 | `LOG_LEVEL` | info | 日志级别 |
-| `DATA_ROOT` | `/Users/chenghong/GolandProjects/platform/platform-data` | 容器数据落盘根目录 |
+| `DATA_ROOT` | `/Users/chenghong/GolandProjects/strata/strata-data` | 容器数据落盘根目录 |
 | `JWT_SECRET` | `dev-jwt-secret-please-change-0123456789` | **全平台唯一**，iam 签发、gateway/各服务校验共用；不一致会导致 401 |
-| `JWT_ISSUER` | platform | 签发者 |
+| `JWT_ISSUER` | strata | 签发者 |
 | `JWT_ACCESS_TTL` | 2h | 访问令牌有效期 |
 | `IDGEN_NODE_ID` | — | 雪花 ID 节点号，多实例须唯一 |
 
@@ -47,16 +47,16 @@ AIGC:
 
 `DB_DSN_IAM`、`DB_DSN_WORKFLOW`、`DB_DSN_OA`、`DB_DSN_FINANCE`、`DB_DSN_OPERATION`、`DB_DSN_BASEDATA`、`DB_DSN_FILE`、`DB_DSN_NOTIFY`、`DB_DSN_BI`、`DB_DSN_ETL`
 
-格式：`platform:Platform@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
+格式：`strata:Strata@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
 
 另有 `CLICKHOUSE_DSN=clickhouse://default:@127.0.0.1:9000/bi`、`REDIS_ADDR`/`REDIS_PASSWORD`/`REDIS_DB`、`KAFKA_BROKERS=127.0.0.1:9092`（宿主机进程用）。
 
-gateway 额外读取可选的 `DB_DSN`（指向 `platform_base`）：配置且数据库可达时，将接口调用日志异步批量写入 `sys_api_log`，否则仅输出结构化访问日志（compose 已为 gateway 注入该变量）。
+gateway 额外读取可选的 `DB_DSN`（指向 `strata_base`）：配置且数据库可达时，将接口调用日志异步批量写入 `sys_api_log`，否则仅输出结构化访问日志（compose 已为 gateway 注入该变量）。
 `MYSQL_ROOT_PASSWORD`/`MYSQL_USER`/`MYSQL_PASSWORD` 供 compose 初始化使用。
 
 ### 2.3 对象存储
 
-`MINIO_ENDPOINT=127.0.0.1:9005`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_USE_SSL=false`、`MINIO_BUCKET_FILE=platform-file`、`MINIO_BUCKET_ARCHIVE=platform-archive`。
+`MINIO_ENDPOINT=127.0.0.1:9005`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_USE_SSL=false`、`MINIO_BUCKET_FILE=strata-file`、`MINIO_BUCKET_ARCHIVE=strata-archive`。
 
 ### 2.4 端口
 
@@ -123,7 +123,7 @@ gateway 额外读取可选的 `DB_DSN`（指向 `platform_base`）：配置且�
 ## 3. 启动中间件
 
 ```bash
-cd /Users/chenghong/GolandProjects/platform/deploy
+cd /Users/chenghong/GolandProjects/strata/deploy
 docker compose --env-file .env up -d
 docker ps            # 期望 10 个容器 Up：mysql redis etcd kafka clickhouse minio prometheus grafana loki tempo
 ```
@@ -133,12 +133,12 @@ docker ps            # 期望 10 个容器 Up：mysql redis etcd kafka clickhous
 | 文件 | 作用 |
 | --- | --- |
 | `01_schema.sql`（1119 行） | 9 库 63 表全量 DDL（与 `schema/mysql_schema.sql` 同 SHA1） |
-| `02_grants.sql`（18 行） | `platform` 账号对 9 库授权（含 `_` 转义） |
+| `02_grants.sql`（18 行） | `strata` 账号对 9 库授权（含 `_` 转义） |
 | `03_notify.sql`（64 行） | notify 三表增量（与 01 合计 66 表） |
 
 ClickHouse 首次启动执行 `deploy/clickhouse/init/01_bi.sql`（86 行，建 `bi` 库及 4 表）。
 
-> ⚠️ **数据目录现状**：`deploy/.env` 的 `DATA_ROOT` 已指向新目录 `platform-data`，但当前运行中的容器仍挂在旧路径 `/Users/chenghong/workSpace/platform-data`（`docker inspect platform-mysql` 可查）。切换需 `docker compose down` 后用新 `DATA_ROOT` 重建容器，属于数据迁移动作，须先备份 `platform-data/mysql` 再执行。
+> ⚠️ **数据目录现状**：`deploy/.env` 的 `DATA_ROOT` 已指向新目录 `strata-data`，但当前运行中的容器仍挂在旧路径 `/Users/chenghong/workSpace/strata-data`（`docker inspect strata-mysql` 可查）。切换需 `docker compose down` 后用新 `DATA_ROOT` 重建容器，属于数据迁移动作，须先备份 `strata-data/mysql` 再执行。
 
 `schema/` 下的增量脚本已全部并入基线 `schema/mysql_schema.sql`（`sys_file` 直传/软删字段、`wf_process_inst.origin_inst_id`、`wf_process_cc.idx_inst`、`sys_outbox.idx_topic`、`wf_process_node` 坐标列、`biz_bi.etl_job`）：新建库执行 `init/01_schema.sql` + `03_notify.sql` 即可得到完整 66 表，旧库可重复执行基线补齐缺失列/索引（均带 `IF NOT EXISTS`）。
 
@@ -155,11 +155,11 @@ schema/05_bi_mysql.sql                # biz_bi 元数据表（含 etl_job，已�
 
 ## 4. 启动服务（容器化，当前默认方式）
 
-全部 Go 服务已打包进统一镜像 `platform-go:local`，与中间件一起由 compose 编排，
+全部 Go 服务已打包进统一镜像 `strata-go:local`，与中间件一起由 compose 编排，
 共 **21 个容器**：6 个中间件 + 11 个 HTTP 服务 + 4 个 outboxd 投递器。
 
 ```bash
-cd /Users/chenghong/GolandProjects/platform
+cd /Users/chenghong/GolandProjects/strata
 
 # 1. 交叉编译 12 个 linux/arm64 静态二进制到 go/bin/（秒级）
 bash go/build.sh
@@ -185,7 +185,7 @@ docker compose --env-file .env up -d --no-deps --force-recreate oa
 | `CLICKHOUSE_DSN` | 须写完整 DSN `clickhouse://default:@clickhouse:9000/bi` |
 | `MINIO_ENDPOINT` | 容器内 `minio:9000`（宿主机映射的是 9005） |
 | `outboxd` | 一库一容器，用 `OUTBOX_DB_DSN` 指向各自库 |
-| `gateway` — `DB_DSN` | 指向 `platform_base`，用于将接口调用日志写入 `sys_api_log`；可选，未配置时仅输出访问日志 |
+| `gateway` — `DB_DSN` | 指向 `strata_base`，用于将接口调用日志写入 `sys_api_log`；可选，未配置时仅输出访问日志 |
 
 端口映射：`gateway` 为 `8080:8080` 对外；其余服务为 `127.0.0.1:<port>:<port>`，仅供宿主机调试。
 
@@ -239,5 +239,5 @@ Tempo 已暴露 `127.0.0.1:3200`（`/status` 可查版本）。
 | 凭证过账 404 | 传的是报销单 ID 而凭证 ID 在 `expense.voucher_id` | 使用 `voucher_id` 调 `/api/v1/finance/vouchers/{id}/post` |
 | 合同提交后流程码不匹配 | `WF_PROCESS_CODE_CONTRACT` 与已发布定义 code 不一致 | 已修为 `op_contract`，改定义时同步 env |
 | `make health` 报 Tempo 3200 | Tempo 未暴露健康端点 | 忽略，或用 4317 探测 OTLP 端口 |
-| MySQL 连接被拒 | `platform` 账号未授权或 DSN 密码错 | 重跑 `deploy/mysql/init/02_grants.sql` |
+| MySQL 连接被拒 | `strata` 账号未授权或 DSN 密码错 | 重跑 `deploy/mysql/init/02_grants.sql` |
 *（内容由AI生成，仅供参考）*

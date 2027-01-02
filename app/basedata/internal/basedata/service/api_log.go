@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/app/basedata/internal/basedata/repo"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/app/basedata/internal/basedata/repo"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // apiLogStatTopN 是按功能、按用户统计返回的最大行数。 | apiLogStatTopN is the maximum number of rows returned by function and user statistics.
@@ -30,10 +30,10 @@ type APILogListFilter struct {
 // toRepoFilter 校验筛选条件并转换为仓储层结构。 | toRepoFilter validates the filter and converts it into the repository structure.
 func (f APILogListFilter) toRepoFilter() (repo.APILogFilter, error) {
 	if f.UserID != nil && *f.UserID < 0 {
-		return repo.APILogFilter{}, invalid("user_id 不合法")
+		return repo.APILogFilter{}, invalid("user_id is invalid")
 	}
 	if f.StartTime != nil && f.EndTime != nil && f.EndTime.Before(*f.StartTime) {
-		return repo.APILogFilter{}, invalid("end_time 不能早于 start_time")
+		return repo.APILogFilter{}, invalid("end_time cannot be earlier than start_time")
 	}
 	out := repo.APILogFilter{
 		Keyword: strings.TrimSpace(f.Keyword),
@@ -54,10 +54,10 @@ func (f APILogListFilter) toRepoFilter() (repo.APILogFilter, error) {
 	return out, nil
 }
 
-// requireLogin 校验调用方已登录；接口日志为平台级只读运维数据，任何登录用户均可查询，不区分租户。 | requireLogin verifies the caller is signed in; API logs are platform-level read-only operational data available to any signed-in user, not partitioned by tenant.
+// requireLogin 校验调用方已登录；接口日志为平台级只读运维数据，任何登录用户均可查询，不区分租户。 | requireLogin verifies the caller is signed in; API logs are strata-level read-only operational data available to any signed-in user, not partitioned by tenant.
 func requireLogin(c *authx.Claims) error {
 	if c == nil || c.UserID <= 0 {
-		return errcode.New(errcode.CodeUnauthenticated, "缺少访问令牌")
+		return errcode.New(errcode.CodeUnauthenticated, "missing access token")
 	}
 	return nil
 }
@@ -88,11 +88,11 @@ func (s *Service) GetAPILog(ctx context.Context, c *authx.Claims, id int64) (*mo
 		return nil, err
 	}
 	if id <= 0 {
-		return nil, invalid("接口日志 id 不合法")
+		return nil, invalid("invalid API log id")
 	}
 	item, err := s.repo.GetAPILog(ctx, nil, id)
 	if err != nil {
-		return nil, mapRepoErr(err, "接口调用日志不存在", "")
+		return nil, mapRepoErr(err, "API call log does not exist", "")
 	}
 	return item, nil
 }

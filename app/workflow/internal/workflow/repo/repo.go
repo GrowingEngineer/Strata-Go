@@ -1,5 +1,5 @@
-// Package repo 是流程中心的仓储层，基于 database/sql 访问 platform_wf 库的业务表； | Package repo is the warehouse layer at the process center, accessing business tables in platform_wf databases based on database/sql;
-// 组织、角色与数据权限配置以只读方式跨库查询 platform_iam。 | Organization, role, and data permission configurations query platform_iam across databases in read-only mode.
+// Package repo 是流程中心的仓储层，基于 database/sql 访问 strata_wf 库的业务表； | Package repo is the warehouse layer at the process center, accessing business tables in strata_wf databases based on database/sql;
+// 组织、角色与数据权限配置以只读方式跨库查询 strata_iam。 | Organization, role, and data permission configurations query strata_iam across databases in read-only mode.
 // 所有 SQL 均为参数化查询；需要参与事务的方法接受 dbx.Querier，便于与 *sql.Tx 组合。 | All SQL queries are parameterized; methods that need to participate in transactions accept dbx.Querier, making it convenient to work with *sql.Tx.
 package repo
 
@@ -12,8 +12,8 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"platform/pkg/dbx"
-	"platform/pkg/idgen"
+	"strata/pkg/dbx"
+	"strata/pkg/idgen"
 )
 
 // 仓储层统一错误。 | Unified error at the storage level.

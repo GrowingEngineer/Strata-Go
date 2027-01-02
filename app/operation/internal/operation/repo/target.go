@@ -3,10 +3,10 @@ package repo
 import (
 	"context"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
+	"strata/app/operation/internal/operation/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
 )
 
 // CreateTarget 新建年度目标。 | CreateTarget Create a new annual target.
@@ -15,7 +15,7 @@ func (r *Repo) CreateTarget(ctx context.Context, q dbx.Querier, t *model.Target)
 	const query = "INSERT INTO op_target (id, tenant_id, org_id, `year`, metric_code, target_value, create_time) " +
 		"VALUES (?,?,?,?,?,?,NOW(3))"
 	if _, err := q.ExecContext(ctx, query, id, t.TenantID, t.OrgID, t.Year, t.MetricCode, t.TargetValue); err != nil {
-		return mapRepoErr(err, "", "同一组织同一年度的该指标目标已存在")
+		return mapRepoErr(err, "", "a target for the same organization, year and metric already exists")
 	}
 	t.ID = id
 	return nil
@@ -35,7 +35,7 @@ func (r *Repo) GetTarget(ctx context.Context, q dbx.Querier, tenantID, id int64)
 	const query = "SELECT " + targetColumns + " FROM op_target WHERE tenant_id = ? AND id = ?"
 	t, err := scanTarget(q.QueryRowContext(ctx, query, tenantID, id))
 	if err != nil {
-		return nil, mapRepoErr(err, "目标不存在", "")
+		return nil, mapRepoErr(err, "target does not exist", "")
 	}
 	return t, nil
 }
@@ -45,7 +45,7 @@ func (r *Repo) LockTarget(ctx context.Context, q dbx.Querier, tenantID, id int64
 	const query = "SELECT " + targetColumns + " FROM op_target WHERE tenant_id = ? AND id = ? FOR UPDATE"
 	t, err := scanTarget(q.QueryRowContext(ctx, query, tenantID, id))
 	if err != nil {
-		return nil, mapRepoErr(err, "目标不存在", "")
+		return nil, mapRepoErr(err, "target does not exist", "")
 	}
 	return t, nil
 }

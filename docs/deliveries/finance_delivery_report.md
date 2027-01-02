@@ -1,8 +1,8 @@
 > **English** | [中文](./finance_delivery_report.zh.md)
 
-# platform / app/finance Delivery Report
+# strata / app/finance Delivery Report
 
-- Scope: `app/finance` (finance service, port 8084) of `/Users/chenghong/GolandProjects/platform`
+- Scope: `app/finance` (finance service, port 8084) of `/Users/chenghong/GolandProjects/strata`
 - Report date: 2026-12-24
 - Acceptance method: full static checks + real end-to-end HTTP testing through the gateway (8080)
 - Conclusion: **build, static checks and unit tests all green; nine flows — accounts / periods / vouchers / trial balance / expenses / budgets / invoices / payments — passed real testing, and the return codes of key error branches match the business conventions.**

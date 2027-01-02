@@ -1,7 +1,7 @@
 // Command outboxd 是可独立运行的 sys_outbox 投递器：支持 Kafka 与 dry-run 两种模式。 | Command outboxd is an independently runnable sys_outbox dispatcher: supports Kafka and dry-run modes.
 // 运行示例： | Run example:
 //
-//	OUTBOX_DB_DSN='platform:Platform@2026@tcp(127.0.0.1:3306)/platform_wf?charset=utf8mb4&parseTime=true&loc=Local' \
+//	OUTBOX_DB_DSN='strata:Strata@2026@tcp(127.0.0.1:3306)/strata_wf?charset=utf8mb4&parseTime=true&loc=Local' \
 //	OUTBOX_MODE=dry-run OUTBOX_INTERVAL=2s ./bin/outboxd
 package main
 
@@ -19,7 +19,7 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"platform/app/outbox/internal/outboxd"
+	"strata/app/outbox/internal/outboxd"
 )
 
 func main() {

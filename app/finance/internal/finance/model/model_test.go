@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"platform/pkg/decimals"
+	"strata/pkg/decimals"
 )
 
 // sumEntries 汇总分录借贷合计，模拟 service 的平衡校验口径。 | sumEntries Summarize debit and credit totals of entries, simulating the balancing check of the service.

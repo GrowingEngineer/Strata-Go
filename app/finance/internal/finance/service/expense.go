@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // ExpenseItemInput 是报销明细分录入参。 | ExpenseItemInput is the input parameter for reimbursement detail entries.
@@ -77,10 +77,10 @@ func (s *Service) CreateExpense(ctx context.Context, id *Identity, in CreateExpe
 	}
 	if !total.Equal(itemsTotal) {
 		return nil, errcode.Newf(errcode.CodeInvalidArgument,
-			"报销总额与明细合计不一致：总额 %s，明细合计 %s", total.StringFixed(2), itemsTotal.StringFixed(2))
+			"expense claim total does not match line item sum: total %s, line item sum %s", total.StringFixed(2), itemsTotal.StringFixed(2))
 	}
 	if total.IsNegative() || total.IsZero() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "报销总额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "expense claim total must be greater than 0")
 	}
 	budgetID := in.BudgetID
 	if budgetID != nil && *budgetID <= 0 {
@@ -155,7 +155,7 @@ func (s *Service) UpdateExpense(ctx context.Context, id *Identity, expenseID int
 		return nil, err
 	}
 	if current.Status != model.StatusDraft {
-		return nil, errcode.New(errcode.CodeConflict, "仅草稿状态的报销单可以修改")
+		return nil, errcode.New(errcode.CodeConflict, "only draft expense claims can be modified")
 	}
 	items := current.Items
 	itemsTotal := current.TotalAmount
@@ -170,11 +170,11 @@ func (s *Service) UpdateExpense(ctx context.Context, id *Identity, expenseID int
 		total = model.NormalizeAmount(in.TotalAmount)
 		if !total.Equal(itemsTotal) {
 			return nil, errcode.Newf(errcode.CodeInvalidArgument,
-				"报销总额与明细合计不一致：总额 %s，明细合计 %s", total.StringFixed(2), itemsTotal.StringFixed(2))
+				"expense claim total does not match line item sum: total %s, line item sum %s", total.StringFixed(2), itemsTotal.StringFixed(2))
 		}
 	}
 	if total.IsZero() || total.IsNegative() {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "报销总额必须大于 0")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "expense claim total must be greater than 0")
 	}
 	newBudgetID := current.BudgetID
 	if in.BudgetID != nil {
@@ -197,7 +197,7 @@ func (s *Service) UpdateExpense(ctx context.Context, id *Identity, expenseID int
 		}
 		if available.Cmp(total) < 0 {
 			return nil, errcode.Newf(errcode.CodeInvalidArgument,
-				"预算可用额不足：预算 %d 可用 %s，本次申请 %s",
+				"insufficient available budget: budget %d has %s available, requested %s",
 				*newBudgetID, available.StringFixed(2), total.StringFixed(2))
 		}
 	}
@@ -262,10 +262,10 @@ func (s *Service) SubmitExpense(ctx context.Context, id *Identity, expenseID int
 		return nil, err
 	}
 	if current.Status == model.StatusRunning {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "报销单已提交审批，禁止重复提交")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "expense claim has already been submitted for approval; duplicate submission is not allowed")
 	}
 	if current.Status != model.StatusDraft {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅草稿状态的报销单可以提交审批")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "only draft expense claims can be submitted for approval")
 	}
 	form, err := json.Marshal(map[string]any{
 		"bill_no":      current.BillNo,
@@ -276,7 +276,7 @@ func (s *Service) SubmitExpense(ctx context.Context, id *Identity, expenseID int
 		"budget_id":    current.BudgetID,
 	})
 	if err != nil {
-		return nil, errcode.New(errcode.CodeInternal, "构造审批表单失败").WithCause(err)
+		return nil, errcode.New(errcode.CodeInternal, "failed to build approval form").WithCause(err)
 	}
 	detail, err := s.wf.startInstance(ctx, id.Token, StartInstInput{
 		ProcKey:     s.opts.ProcCodeExpense,
@@ -289,7 +289,7 @@ func (s *Service) SubmitExpense(ctx context.Context, id *Identity, expenseID int
 		return nil, err
 	}
 	if detail == nil || detail.Inst == nil || detail.Inst.ID <= 0 {
-		return nil, errcode.New(errcode.CodeInternal, "发起审批失败：workflow 未返回流程实例号")
+		return nil, errcode.New(errcode.CodeInternal, "failed to initiate approval: workflow did not return a process instance ID")
 	}
 	instID := detail.Inst.ID
 	s.applyWorkflowStatus(ctx, current.TenantID, current, model.StatusRunning, &instID, nil)
@@ -322,7 +322,7 @@ func (s *Service) CancelExpense(ctx context.Context, id *Identity, expenseID int
 		return nil, err
 	}
 	if current.Status != model.StatusDraft && current.Status != model.StatusRunning && current.Status != model.StatusApproved {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "当前状态的报销单不允许撤回")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "expense claim cannot be withdrawn in its current status")
 	}
 	if current.Status == model.StatusRunning && current.ProcessInstID != nil && *current.ProcessInstID > 0 {
 		if err := s.wf.cancelInstance(ctx, id.Token, *current.ProcessInstID); err != nil {
@@ -336,7 +336,7 @@ func (s *Service) CancelExpense(ctx context.Context, id *Identity, expenseID int
 			return err
 		}
 		if !ok {
-			return errcode.New(errcode.CodeFailedPrecondition, "报销单状态已变更，请刷新后重试")
+			return errcode.New(errcode.CodeFailedPrecondition, "expense claim status has changed; please refresh and retry")
 		}
 		if current.BudgetID != nil {
 			return s.releaseBudget(ctx, tx, id.TenantID, *current.BudgetID, current.TotalAmount,
@@ -390,13 +390,13 @@ func (s *Service) GenerateExpenseVoucher(ctx context.Context, id *Identity, expe
 		return nil, err
 	}
 	if current.Status != model.StatusApproved {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "仅审批通过的报销单可以生成凭证")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "only approved expense claims can generate vouchers")
 	}
 	if current.VoucherID != nil && *current.VoucherID > 0 {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "该报销单已生成凭证，禁止重复生成")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "a voucher has already been generated for this expense claim; duplicate generation is not allowed")
 	}
 	if len(current.Items) == 0 {
-		return nil, errcode.New(errcode.CodeFailedPrecondition, "报销单缺少明细，无法生成凭证")
+		return nil, errcode.New(errcode.CodeFailedPrecondition, "expense claim has no line items; cannot generate voucher")
 	}
 	year, month := s.expenseVoucherPeriod(current)
 	if err := s.ensurePeriodOpen(ctx, id.TenantID, year, month); err != nil {
@@ -425,10 +425,10 @@ func (s *Service) GenerateExpenseVoucher(ctx context.Context, id *Identity, expe
 			return err
 		}
 		if locked.Status != model.StatusApproved {
-			return errcode.New(errcode.CodeFailedPrecondition, "仅审批通过的报销单可以生成凭证")
+			return errcode.New(errcode.CodeFailedPrecondition, "only approved expense claims can generate vouchers")
 		}
 		if locked.VoucherID != nil && *locked.VoucherID > 0 {
-			return errcode.New(errcode.CodeFailedPrecondition, "该报销单已生成凭证，禁止重复生成")
+			return errcode.New(errcode.CodeFailedPrecondition, "a voucher has already been generated for this expense claim; duplicate generation is not allowed")
 		}
 		serial, err := s.bd.nextSerial(ctx, id.Token, model.SerialBizVoucher)
 		if err != nil {
@@ -444,7 +444,7 @@ func (s *Service) GenerateExpenseVoucher(ctx context.Context, id *Identity, expe
 			return err
 		}
 		if !ok {
-			return errcode.New(errcode.CodeFailedPrecondition, "报销单状态已变更，请刷新后重试")
+			return errcode.New(errcode.CodeFailedPrecondition, "expense claim status has changed; please refresh and retry")
 		}
 		return nil
 	}); err != nil {
@@ -469,10 +469,10 @@ func (s *Service) applyWorkflowStatus(ctx context.Context, tenantID int64, e *mo
 // buildExpenseItems 校验并构造报销明细，返回明细合计（amount+tax_amount）。 | buildExpenseItems validates and constructs expense details, returning total of details (amount+tax_amount).
 func (s *Service) buildExpenseItems(tenantID int64, in []ExpenseItemInput) ([]model.ExpenseItem, decimals.Amount, error) {
 	if len(in) == 0 {
-		return nil, decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "报销明细不能为空")
+		return nil, decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "expense claim line items cannot be empty")
 	}
 	if len(in) > 200 {
-		return nil, decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "报销明细不能超过 200 条")
+		return nil, decimals.Zero(), errcode.New(errcode.CodeInvalidArgument, "expense claim cannot contain more than 200 line items")
 	}
 	total := decimals.Zero()
 	items := make([]model.ExpenseItem, 0, len(in))
@@ -480,14 +480,14 @@ func (s *Service) buildExpenseItems(tenantID int64, in []ExpenseItemInput) ([]mo
 		amount := model.NormalizeAmount(item.Amount)
 		tax := model.NormalizeAmount(item.TaxAmount)
 		if amount.IsNegative() || tax.IsNegative() {
-			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "第 %d 条明细金额不能为负数", i+1)
+			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "line %d amount cannot be negative", i+1)
 		}
 		if item.TaxRate.IsNegative() {
-			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "第 %d 条明细税率不能为负数", i+1)
+			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "line %d tax rate cannot be negative", i+1)
 		}
 		sum := amount.Add(tax)
 		if sum.IsZero() {
-			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "第 %d 条明细金额合计必须大于 0", i+1)
+			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "total amount of line %d must be greater than 0", i+1)
 		}
 		feeType := strings.ToUpper(strings.TrimSpace(item.FeeType))
 		if feeType == "" {
@@ -495,7 +495,7 @@ func (s *Service) buildExpenseItems(tenantID int64, in []ExpenseItemInput) ([]mo
 		}
 		occur, err := parseOccurDate(item.OccurDate)
 		if err != nil {
-			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "第 %d 条明细日期不合法: %v", i+1, err)
+			return nil, decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "line %d has an invalid date: %v", i+1, err)
 		}
 		items = append(items, model.ExpenseItem{
 			TenantID:  tenantID,
@@ -545,10 +545,10 @@ func (s *Service) buildExpenseEntries(ctx context.Context, tenantID int64, e *mo
 		}
 		acc, ok := known[code]
 		if !ok {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "费用科目不存在: %s", code)
+			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "expense subject does not exist: %s", code)
 		}
 		if acc.Status != model.AccountEnabled || !acc.IsLeaf {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "费用科目不可记账（需启用且为叶子）: %s", code)
+			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "expense subject cannot be posted (must be enabled and a leaf): %s", code)
 		}
 		line++
 		entries = append(entries, model.VoucherEntry{
@@ -563,10 +563,10 @@ func (s *Service) buildExpenseEntries(ctx context.Context, tenantID int64, e *mo
 	if !taxTotal.IsZero() {
 		acc, ok := known[model.AccountInputTax]
 		if !ok {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "进项税科目不存在: %s", model.AccountInputTax)
+			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "input tax subject does not exist: %s", model.AccountInputTax)
 		}
 		if acc.Status != model.AccountEnabled || !acc.IsLeaf {
-			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "进项税科目不可记账（需启用且为叶子）: %s", model.AccountInputTax)
+			return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "input tax subject cannot be posted (must be enabled and a leaf): %s", model.AccountInputTax)
 		}
 		line++
 		entries = append(entries, model.VoucherEntry{
@@ -579,14 +579,14 @@ func (s *Service) buildExpenseEntries(ctx context.Context, tenantID int64, e *mo
 		totalDebit = totalDebit.Add(model.NormalizeAmount(taxTotal))
 	}
 	if totalDebit.IsZero() {
-		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeFailedPrecondition, "报销单可入账金额为 0，无法生成凭证")
+		return nil, decimals.Zero(), decimals.Zero(), errcode.New(errcode.CodeFailedPrecondition, "bookable amount of the expense claim is 0; cannot generate voucher")
 	}
 	acc, ok := known[model.AccountOtherPayable]
 	if !ok {
-		return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "应付科目不存在: %s", model.AccountOtherPayable)
+		return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "accounts payable subject does not exist: %s", model.AccountOtherPayable)
 	}
 	if acc.Status != model.AccountEnabled || !acc.IsLeaf {
-		return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "应付科目不可记账（需启用且为叶子）: %s", model.AccountOtherPayable)
+		return nil, decimals.Zero(), decimals.Zero(), errcode.Newf(errcode.CodeInvalidArgument, "accounts payable subject cannot be posted (must be enabled and a leaf): %s", model.AccountOtherPayable)
 	}
 	totalCredit := totalDebit
 	line++
@@ -630,7 +630,7 @@ func (s *Service) checkBudgetAvailable(ctx context.Context, tenantID, budgetID i
 	available := model.Available(budget.TotalAmount, budget.UsedAmount, budget.FrozenAmount)
 	if available.Cmp(amount) < 0 {
 		return budget, errcode.Newf(errcode.CodeInvalidArgument,
-			"预算可用额不足：预算 %d 可用 %s，本次申请 %s",
+			"insufficient available budget: budget %d has %s available, requested %s",
 			budgetID, available.StringFixed(2), amount.StringFixed(2))
 	}
 	return budget, nil
@@ -646,7 +646,7 @@ func (s *Service) freezeBudget(ctx context.Context, q dbx.Querier, tenantID, bud
 		return err
 	}
 	if !ok {
-		return errcode.New(errcode.CodeFailedPrecondition, "预算可用额不足，冻结预算失败")
+		return errcode.New(errcode.CodeFailedPrecondition, "insufficient available budget; failed to freeze budget")
 	}
 	return s.recordBudgetExec(ctx, q, tenantID, budgetID, bizType, bizID, model.ExecFreeze, amount)
 }
@@ -661,7 +661,7 @@ func (s *Service) releaseBudget(ctx context.Context, q dbx.Querier, tenantID, bu
 		return err
 	}
 	if !ok {
-		return errcode.New(errcode.CodeFailedPrecondition, "预算冻结额不足，释放预算失败")
+		return errcode.New(errcode.CodeFailedPrecondition, "insufficient frozen budget; failed to release budget")
 	}
 	return s.recordBudgetExec(ctx, q, tenantID, budgetID, bizType, bizID, model.ExecRelease, amount)
 }
@@ -676,7 +676,7 @@ func (s *Service) consumeBudget(ctx context.Context, q dbx.Querier, tenantID, bu
 		return err
 	}
 	if !ok {
-		return errcode.New(errcode.CodeFailedPrecondition, "预算冻结额不足，无法转为已用")
+		return errcode.New(errcode.CodeFailedPrecondition, "insufficient frozen budget; cannot convert to used")
 	}
 	return s.recordBudgetExec(ctx, q, tenantID, budgetID, bizType, bizID, model.ExecConsume, amount)
 }
@@ -685,7 +685,7 @@ func (s *Service) consumeBudget(ctx context.Context, q dbx.Querier, tenantID, bu
 func (s *Service) recordBudgetExec(ctx context.Context, q dbx.Querier, tenantID, budgetID int64, bizType, bizID, execType string, amount decimals.Amount) error {
 	newID, err := idgen.NextID()
 	if err != nil {
-		return errcode.New(errcode.CodeInternal, "生成预算执行流水主键失败").WithCause(err)
+		return errcode.New(errcode.CodeInternal, "failed to generate budget execution transaction primary key").WithCause(err)
 	}
 	return s.repo.UpsertExec(ctx, q, &model.BudgetExec{
 		ID:       newID,

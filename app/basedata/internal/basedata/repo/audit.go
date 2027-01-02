@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/pkg/dbx"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/pkg/dbx"
 )
 
 // auditColumns 是 sys_audit_log 的查询列。 | auditColumns are the query columns of sys_audit_log.

@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/app/iam/internal/iam/repo"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/app/iam/internal/iam/repo"
+	"strata/pkg/dbx"
 )
 
 // 组织树相关错误。 | Organization tree related error.

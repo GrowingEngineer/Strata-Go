@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/operation/internal/operation/model"
-	"platform/app/operation/internal/operation/repo"
-	"platform/pkg/authx"
-	"platform/pkg/datascope"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
-	"platform/pkg/remote"
+	"strata/app/operation/internal/operation/model"
+	"strata/app/operation/internal/operation/repo"
+	"strata/pkg/authx"
+	"strata/pkg/datascope"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
+	"strata/pkg/remote"
 )
 
 // Service 是经营服务的核心用例层。 | Service is the core use case layer for operating services.
@@ -33,10 +33,10 @@ type Service struct {
 // New 装配经营服务。 | New Assemble business service.
 func New(store *repo.Repo, conn dbx.Querier, opts Options) (*Service, error) {
 	if store == nil {
-		return nil, errcode.New(errcode.CodeInternal, "operation: 缺少仓储实现")
+		return nil, errcode.New(errcode.CodeInternal, "operation: missing repository implementation")
 	}
 	if conn == nil {
-		return nil, errcode.New(errcode.CodeInternal, "operation: 缺少数据库连接")
+		return nil, errcode.New(errcode.CodeInternal, "operation: missing database connection")
 	}
 	if opts.GatewayBaseURL == "" {
 		opts.GatewayBaseURL = DefaultGatewayBaseURL
@@ -66,7 +66,7 @@ func New(store *repo.Repo, conn dbx.Querier, opts Options) (*Service, error) {
 	if opts.TokenSecret != "" {
 		auth, err := authx.NewAuthenticator(opts.TokenSecret, opts.TokenIssuer)
 		if err != nil {
-			return nil, errcode.New(errcode.CodeInternal, "operation: 初始化令牌签发器失败: "+err.Error())
+			return nil, errcode.Newf(errcode.CodeInternal, "operation: failed to initialize token signer: %v", err.Error())
 		}
 		svc.auth = auth
 	}
@@ -107,7 +107,7 @@ func (s *Service) CurrentIdentity(ctx context.Context, token string, claims *aut
 // identity 由登录态构造调用者身份，并解析数据权限。 | Identity constructs the caller's identity from the login state and parses the data permissions.
 func (s *Service) identity(ctx context.Context, token string, claims *authx.Claims) (*Identity, error) {
 	if claims == nil || claims.UserID <= 0 || claims.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	scope, err := s.scope.Resolve(ctx, claims)
 	if err != nil {
@@ -126,7 +126,7 @@ func (s *Service) identity(ctx context.Context, token string, claims *authx.Clai
 // pollerToken 为后台轮询签发服务令牌：只用于读取流程实例状态，不修改任何业务数据。 | pollerToken Token for background polling issuance service: only used to read process instance status, does not modify any business data.
 func (s *Service) pollerToken(tenantID int64) (string, error) {
 	if s.auth == nil {
-		return "", errcode.New(errcode.CodeInternal, "operation: 未配置 JWT 密钥，无法签发轮询令牌")
+		return "", errcode.New(errcode.CodeInternal, "operation: JWT secret is not configured; cannot issue polling token")
 	}
 	return s.auth.Sign(authx.Claims{
 		UserID:    s.opts.PollerUserID,
@@ -152,7 +152,7 @@ func normalizeStatus(raw string) string {
 // requireTenant 校验租户上下文。 | requireTenant validates tenant context.
 func requireTenant(id *Identity) error {
 	if id == nil || id.TenantID <= 0 {
-		return errcode.New(errcode.CodeUnauthenticated, "缺少租户上下文")
+		return errcode.New(errcode.CodeUnauthenticated, "missing tenant context")
 	}
 	return nil
 }
@@ -160,7 +160,7 @@ func requireTenant(id *Identity) error {
 // requireOrg 校验组织上下文。 | requireOrg Validate organizational context.
 func requireOrg(id *Identity) error {
 	if id == nil || id.OrgID <= 0 {
-		return errcode.New(errcode.CodeInvalidArgument, "缺少组织信息，请联系管理员补齐组织归属")
+		return errcode.New(errcode.CodeInvalidArgument, "missing organization information; contact an administrator to complete your organization assignment")
 	}
 	return nil
 }
@@ -169,10 +169,10 @@ func requireOrg(id *Identity) error {
 func requireText(value, field string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", errcode.New(errcode.CodeInvalidArgument, field+"不能为空")
+		return "", errcode.Newf(errcode.CodeInvalidArgument, "%v cannot be empty", field)
 	}
 	if len([]rune(trimmed)) > 128 {
-		return "", errcode.New(errcode.CodeInvalidArgument, field+"长度不能超过 128 个字符")
+		return "", errcode.Newf(errcode.CodeInvalidArgument, "%v must not exceed 128 characters", field)
 	}
 	return trimmed, nil
 }
@@ -180,7 +180,7 @@ func requireText(value, field string) (string, error) {
 // requirePositive 校验金额必须为正数（金额统一使用 decimals.Amount，禁止 float64）。 | requirePositive Validate that the amount must be positive (amounts uniformly use decimals.Amount, float64 is prohibited).
 func requirePositive(amount decimals.Amount, field string) error {
 	if amount.IsNegative() || amount.IsZero() {
-		return errcode.New(errcode.CodeInvalidArgument, field+"必须大于 0")
+		return errcode.Newf(errcode.CodeInvalidArgument, "%v must be greater than 0", field)
 	}
 	return nil
 }

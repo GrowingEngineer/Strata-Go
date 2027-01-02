@@ -3,9 +3,10 @@ package httpapi
 import (
 	"net/http"
 
-	"platform/app/operation/internal/operation/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
+	"strata/app/operation/internal/operation/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/i18n"
 )
 
 type overviewItem struct {
@@ -71,6 +72,7 @@ func (h *Server) overview(w http.ResponseWriter, r *http.Request) {
 		projectBudget = projectBudget.Add(p.BudgetAmount)
 		projectCost = projectCost.Add(p.ActualCost)
 	}
+	loc := i18n.FromRequest(r)
 	data := overviewData{
 		ContractCount:  contractTotal,
 		ContractAmount: contractAmount.StringFixed(2),
@@ -80,10 +82,10 @@ func (h *Server) overview(w http.ResponseWriter, r *http.Request) {
 		ProjectCost:    projectCost.StringFixed(2),
 		TargetCount:    len(targets),
 		Items: []overviewItem{
-			{Key: "contract_amount", Name: "合同总额", Value: contractAmount.StringFixed(2), Unit: "CNY"},
-			{Key: "received_amount", Name: "已收金额", Value: receivedAmount.StringFixed(2), Unit: "CNY"},
-			{Key: "project_budget", Name: "项目预算", Value: projectBudget.StringFixed(2), Unit: "CNY"},
-			{Key: "project_cost", Name: "项目实际成本", Value: projectCost.StringFixed(2), Unit: "CNY"},
+			{Key: "contract_amount", Name: i18n.T(loc, "total contract amount"), Value: contractAmount.StringFixed(2), Unit: "CNY"},
+			{Key: "received_amount", Name: i18n.T(loc, "received amount"), Value: receivedAmount.StringFixed(2), Unit: "CNY"},
+			{Key: "project_budget", Name: i18n.T(loc, "project budget"), Value: projectBudget.StringFixed(2), Unit: "CNY"},
+			{Key: "project_cost", Name: i18n.T(loc, "actual project cost"), Value: projectCost.StringFixed(2), Unit: "CNY"},
 		},
 	}
 	writeJSON(w, http.StatusOK, envelope{Code: 0, Message: "ok", Data: data})

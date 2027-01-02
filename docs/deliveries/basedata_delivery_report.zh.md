@@ -13,10 +13,10 @@ AIGC:
 
 # basedata 基础数据服务首个可用切片交付报告
 
-- 项目路径：`/Users/chenghong/GolandProjects/platform`
+- 项目路径：`/Users/chenghong/GolandProjects/strata`
 - 交付范围：字典、统一单号、审计日志（HTTP 接口 + 四层结构 + 真实库自测）
 - 完成时间：2026-12-23
-- 数据库：`platform_base`（`sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`），未改任何 DDL
+- 数据库：`strata_base`（`sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`），未改任何 DDL
 
 ## 一、文件清单与行数
 
@@ -29,7 +29,7 @@ AIGC:
 | `app/basedata/internal/basedata/repo/dict.go` | 293 | 字典与条目 CRUD、模糊分页、批量 IN 查询、按编码级联删条目 |
 | `app/basedata/internal/basedata/repo/serial.go` | 156 | EnsureSerial（INSERT … ON DUPLICATE KEY UPDATE）、AllocateSerial（事务内 UPDATE + SELECT）、死锁重试 |
 | `app/basedata/internal/basedata/repo/audit.go` | 114 | 审计写入（显式 create_time）、多条件分页查询 |
-| `app/basedata/internal/basedata/repo/serial_concurrency_test.go` | 197 | 真实 `database/sql` 连 `platform_base` 的并发取号测试 |
+| `app/basedata/internal/basedata/repo/serial_concurrency_test.go` | 197 | 真实 `database/sql` 连 `strata_base` 的并发取号测试 |
 | `app/basedata/internal/basedata/service/service.go` | 117 | Service 装配、JWT 验签器、租户提取（Claims.CompanyID）、错误映射 |
 | `app/basedata/internal/basedata/service/dict.go` | 312 | 字典与条目应用逻辑、批量上限 50、同事务级联删除 |
 | `app/basedata/internal/basedata/service/serial.go` | 198 | 号段规则、日切、前缀规则、批量取号（上限 1000）与格式化 |
@@ -75,7 +75,7 @@ AIGC:
 2. **原子占号**：单事务内 `UPDATE sys_serial SET current_val = current_val + n`（命中唯一键加排他行锁，跨进程串行排队）→ 同事务内 `SELECT current_val` 读回本次结果。既不会重号，也不会断号；只有事务回滚才会丢弃号段（可接受空洞）。
 3. **瞬时错误重试**：针对并发首建行可能出现的 MySQL 死锁/锁冲突（1213 / 1205 / 1020）做最多 3 次退避重试（20/40/60ms），避免并发首取偶发 500。
 
-### 3.3 并发自测结论（均为真实 `database/sql` 连 `platform_base`）
+### 3.3 并发自测结论（均为真实 `database/sql` 连 `strata_base`）
 
 | 场景 | 方式 | 结果 |
 |---|---|---|
@@ -88,7 +88,7 @@ AIGC:
 
 ## 四、接口级实测结果（真实 HTTP 调用 + 真实库）
 
-启动：`DB_DSN=platform:...@tcp(127.0.0.1:3306)/platform_base`、`JWT_SECRET=dev-jwt-secret-please-change-0123456789`、`JWT_ISSUER=platform`、`BASEDATA_HTTP_PORT=8090`；token 由 iam `POST /api/v1/iam/auth/login`（`tenant_code=platform`，`admin/Admin@2026`）取得。
+启动：`DB_DSN=strata:...@tcp(127.0.0.1:3306)/strata_base`、`JWT_SECRET=dev-jwt-secret-please-change-0123456789`、`JWT_ISSUER=strata`、`BASEDATA_HTTP_PORT=8090`；token 由 iam `POST /api/v1/iam/auth/login`（`tenant_code=strata`，`admin/Admin@2026`）取得。
 
 | # | 场景 | 期望 | 实测 |
 |---|---|---|---|
@@ -150,7 +150,7 @@ go test ./app/basedata/... -count=1 → ok（repo 包并发测试 2.06s）
 2. **前缀覆盖是持久化的**：`POST /serials/{biz_type}/next` 传 `prefix` 会更新 `sys_serial.prefix`，只影响该 `biz_type + date_part` 的当前行，次日新行会回落到默认规则。若希望改为"仅本次生效、不落库"，需调整契约。
 3. **号段空洞**：事务回滚会丢弃已占号段（当前实现接受）。如需严格连续，可改为"号段缓存 + 只读分配"，但会牺牲多进程一致性。
 4. **审计 detail 收紧**：现要求 `detail` 必须是 JSON 对象或数组，字符串/标量会被 40001 拒绝；历史测试数据里有 2 条字符串型 detail（修复前写入），仅作演示数据保留。
-5. **`privilege` 与迁移**：本次未新增 DDL、未改 `deploy/**`；`platform` 账号已具备 `platform_base.*` 全部权限，无需追加授权。
+5. **`privilege` 与迁移**：本次未新增 DDL、未改 `deploy/**`；`strata` 账号已具备 `strata_base.*` 全部权限，无需追加授权。
 6. **未接入网关**：gateway 路由表未改动（任务禁止改 `app/gateway/**`），basedata 目前直连 8090；如需经网关暴露，需另开一项任务修改 gateway 配置。
 7. **审计异步化**：当前审计为同步写入；高并发场景可复用 `sys_outbox` 做异步投递（表已存在，本次未使用）。
 8. **服务进程**：自测期间启动了 8090、8091 两个 basedata 实例（用于双进程并发验证），验证结束后可 `kill` 停止；iam（8081）、gateway（8080）未受影响。

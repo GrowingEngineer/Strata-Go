@@ -2,10 +2,10 @@
 
 # Batch 6 Delivery Report: BI Service (8088) + ETL Service (8089)
 
-- Project root: `/Users/chenghong/GolandProjects/platform`
-- Go module: `platform`
+- Project root: `/Users/chenghong/GolandProjects/strata`
+- Go module: `strata`
 - Delivery date: 2026-12-24
-- Data warehouse: ClickHouse 24.3.18 (container `platform-clickhouse`, 127.0.0.1:9000 native / 127.0.0.1:8123 HTTP, user `default`, no password)
+- Data warehouse: ClickHouse 24.3.18 (container `strata-clickhouse`, 127.0.0.1:9000 native / 127.0.0.1:8123 HTTP, user `default`, no password)
 - Metadata database: MySQL 127.0.0.1:3306 (database `biz_bi`)
 - Service ports: BI 8088, ETL 8089, exposed through gateway (8080) under `/api/v1/bi` and `/api/v1/etl`
 
@@ -63,7 +63,7 @@
 
 ## 2. ClickHouse DDL Summary
 
-Database `bi`; all 4 tables were actually created through `docker exec platform-clickhouse clickhouse-client`.
+Database `bi`; all 4 tables were actually created through `docker exec strata-clickhouse clickhouse-client`.
 
 | Table | Engine / partition / sort key | Key columns | Purpose |
 | --- | --- | --- | --- |

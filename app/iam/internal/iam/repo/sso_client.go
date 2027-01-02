@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 const ssoClientColumns = "id, tenant_id, client_id, client_secret, name, redirect_uri, scope, status"

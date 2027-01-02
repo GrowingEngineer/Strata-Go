@@ -5,11 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/bi/internal/bi/model"
-	"platform/app/bi/internal/bi/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/decimals"
-	"platform/pkg/errcode"
+	"strata/app/bi/internal/bi/model"
+	"strata/app/bi/internal/bi/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/decimals"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // ETL 内置任务落地使用的指标编码（与 ETL 服务约定一致）。 | The indicator code used for ETL built-in task implementation (consistent with ETL service agreements).
@@ -82,7 +83,7 @@ func aggLabel(agg string) string {
 // Query 按指标口径查询聚合结果（GET /query）。 | Query: Query aggregated results by metric criteria (GET /query).
 func (s *Service) Query(ctx context.Context, id *Identity, req QueryRequest) (*model.QueryResult, error) {
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	def, err := s.metricWhitelist(ctx, id.TenantID, req.MetricCode)
 	if err != nil {
@@ -119,13 +120,13 @@ func (s *Service) Series(ctx context.Context, id *Identity, req QueryRequest) (*
 // Compare 计算环比：以当前区间长度为步长向前回溯 periods 个区间，逐一取总量对比。 | Compare calculates sequential ratio: it looks back periods intervals from the current interval length, comparing total amounts one by one.
 func (s *Service) Compare(ctx context.Context, id *Identity, req QueryRequest, periods int) (*model.CompareResult, error) {
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if periods <= 0 {
 		periods = model.DefaultComparePeriods
 	}
 	if periods > model.MaxComparePeriods {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "periods 最大支持 12")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "periods supports at most 12")
 	}
 	def, err := s.metricWhitelist(ctx, id.TenantID, req.MetricCode)
 	if err != nil {
@@ -205,7 +206,7 @@ type DetailRequest struct {
 // Detail 分页查询明细，单次最多 500 行、服务端 5 秒超时。 | Detail paginated query details, up to 500 rows per request, server-side 5-second timeout.
 func (s *Service) Detail(ctx context.Context, id *Identity, req DetailRequest) (*dbx.PageResp[model.DetailRow], error) {
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	def, err := s.metricWhitelist(ctx, id.TenantID, req.MetricCode)
 	if err != nil {
@@ -236,7 +237,7 @@ func (s *Service) Detail(ctx context.Context, id *Identity, req DetailRequest) (
 	})
 	if err != nil {
 		if queryCtx.Err() == context.DeadlineExceeded {
-			return nil, errcode.New(errcode.CodeDeadlineExceeded, "明细查询超时（上限 5 秒），请缩小时间范围")
+			return nil, errcode.New(errcode.CodeDeadlineExceeded, "detail query timed out (5s limit); please narrow the time range")
 		}
 		return nil, errcode.From(err)
 	}
@@ -245,8 +246,9 @@ func (s *Service) Detail(ctx context.Context, id *Identity, req DetailRequest) (
 
 // Overview 返回首页总览：关键指标一次性返回。 | Overview returns the homepage overview: key metrics are returned all at once.
 func (s *Service) Overview(ctx context.Context, id *Identity, orgID int64) (*model.Overview, error) {
+	loc := i18n.FromContext(ctx)
 	if id == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	orgIDs, err := filterByOrg(orgID, id.OrgIDs())
 	if err != nil {
@@ -258,10 +260,10 @@ func (s *Service) Overview(ctx context.Context, id *Identity, orgID int64) (*mod
 	chItems := []struct {
 		key, name, metric, unit, caliber string
 	}{
-		{MetricContractAmount, "合同金额", MetricContractAmount, "元", "经营合同（APPROVED）金额合计，来自 biz_operation.op_contract"},
-		{MetricExpenseAmount, "报销金额", MetricExpenseAmount, "元", "报销单据（APPROVED）金额合计，来自 biz_finance.fin_expense"},
-		{MetricPaymentAmount, "付款金额", MetricPaymentAmount, "元", "已付款单据（PAID）金额合计，来自 biz_finance.fin_payment"},
-		{MetricProjectRevenue, "经营收入", MetricProjectRevenue, "元", "经营业务数据 REVENUE 指标合计，来自 biz_operation.op_biz_data"},
+		{MetricContractAmount, i18n.T(loc, "contract amount"), MetricContractAmount, i18n.T(loc, "CNY"), i18n.T(loc, "Total amount of approved operating contracts (APPROVED), from biz_operation.op_contract")},
+		{MetricExpenseAmount, i18n.T(loc, "reimbursement amount"), MetricExpenseAmount, i18n.T(loc, "CNY"), i18n.T(loc, "Total amount of approved expense claims (APPROVED), from biz_finance.fin_expense")},
+		{MetricPaymentAmount, i18n.T(loc, "payment amount"), MetricPaymentAmount, i18n.T(loc, "CNY"), i18n.T(loc, "Total amount of paid payment orders (PAID), from biz_finance.fin_payment")},
+		{MetricProjectRevenue, i18n.T(loc, "operating revenue"), MetricProjectRevenue, i18n.T(loc, "CNY"), i18n.T(loc, "Total of the REVENUE indicator in operating business data, from biz_operation.op_biz_data")},
 	}
 	for _, item := range chItems {
 		value, _, err := s.ch.SumMetric(ctx, id.TenantID, item.metric, orgIDs)
@@ -286,11 +288,11 @@ func (s *Service) Overview(ctx context.Context, id *Identity, orgID int64) (*mod
 	}
 	items = append(items, model.OverviewItem{
 		Key:     "project_cost",
-		Name:    "项目成本",
+		Name:    i18n.T(loc, "project cost"),
 		Metric:  "project_actual_cost",
 		Value:   cost,
-		Unit:    "元",
-		Caliber: "在建项目实际成本合计（op_project.actual_cost，未删除项目），只读统计",
+		Unit:    i18n.T(loc, "CNY"),
+		Caliber: i18n.T(loc, "Total actual cost of active projects (op_project.actual_cost, non-deleted projects), read-only statistics"),
 		Source:  "mysql.biz_operation.op_project",
 	})
 	vouchers, _, err := s.summary.VoucherCount(ctx, id.TenantID, orgIDs)
@@ -299,11 +301,11 @@ func (s *Service) Overview(ctx context.Context, id *Identity, orgID int64) (*mod
 	}
 	items = append(items, model.OverviewItem{
 		Key:     "voucher_count",
-		Name:    "凭证数",
+		Name:    i18n.T(loc, "voucher count"),
 		Metric:  "voucher_count",
 		Value:   vouchers,
-		Unit:    "张",
-		Caliber: "财务凭证数量（fin_voucher），只读统计",
+		Unit:    i18n.T(loc, "pcs"),
+		Caliber: i18n.T(loc, "Number of financial vouchers (fin_voucher), read-only statistics"),
 		Source:  "mysql.biz_finance.fin_voucher",
 	})
 

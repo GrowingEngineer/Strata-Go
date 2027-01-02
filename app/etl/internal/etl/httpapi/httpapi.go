@@ -9,10 +9,11 @@ import (
 	"net/http"
 	"strconv"
 
-	"platform/app/etl/internal/etl/model"
-	"platform/app/etl/internal/etl/service"
-	"platform/pkg/authx"
-	"platform/pkg/errcode"
+	"strata/app/etl/internal/etl/model"
+	"strata/app/etl/internal/etl/service"
+	"strata/pkg/authx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // apiPrefix 是 ETL 服务接口前缀。 | apiPrefix is the ETL service interface prefix.
@@ -61,7 +62,7 @@ func (h *Server) Handler() http.Handler {
 	protected.HandleFunc("GET "+apiPrefix+"/summary", h.summary)
 
 	public.Handle(apiPrefix+"/", h.svc.Authenticator().Middleware(protected))
-	return withRecover(public, h.log)
+	return i18n.Middleware(withRecover(public, h.log))
 }
 
 func (h *Server) healthz(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +147,7 @@ func (h *Server) listJobs(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("enabled"); raw != "" {
 		parsed, convErr := strconv.ParseBool(raw)
 		if convErr != nil {
-			writeErr(w, errcode.New(errcode.CodeInvalidArgument, "enabled 只支持 true/false"))
+			writeErr(w, errcode.New(errcode.CodeInvalidArgument, "enabled only supports true/false"))
 			return
 		}
 		enabled = &parsed
@@ -230,7 +231,7 @@ func (h *Server) summary(w http.ResponseWriter, r *http.Request) {
 func (h *Server) identity(r *http.Request) (*service.Identity, error) {
 	claims, ok := authx.ClaimsFromContext(r.Context())
 	if !ok {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	return h.svc.CurrentIdentity(r.Context(), bearerToken(r), claims)
 }
@@ -249,7 +250,7 @@ func decodeBody(r *http.Request, out any) error {
 	decoder := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(out); err != nil {
-		return errcode.New(errcode.CodeInvalidArgument, "请求体解析失败: "+err.Error())
+		return errcode.Newf(errcode.CodeInvalidArgument, "failed to parse request body: %v", err.Error())
 	}
 	return nil
 }
@@ -262,14 +263,14 @@ func writeJSON(w http.ResponseWriter, status int, body envelope) {
 
 func writeErr(w http.ResponseWriter, err error) {
 	code := errcode.From(err)
-	writeJSON(w, code.HTTPStatus(), envelope{Code: int(code.Code()), Message: code.Message()})
+	writeJSON(w, code.HTTPStatus(), envelope{Code: int(code.Code()), Message: code.MessageFor(i18n.LocaleOfWriter(w))})
 }
 
 func pathID(r *http.Request, name string) (int64, error) {
 	raw := r.PathValue(name)
 	value, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || value <= 0 {
-		return 0, errcode.New(errcode.CodeInvalidArgument, name+" 必须是正整数")
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "%v must be a positive integer", name)
 	}
 	return value, nil
 }
@@ -291,7 +292,7 @@ func withRecover(next http.Handler, log *slog.Logger) http.Handler {
 			if rec := recover(); rec != nil {
 				log.Error("etl: 接口 panic", "path", r.URL.Path, "panic", rec)
 				writeJSON(w, http.StatusInternalServerError,
-					envelope{Code: int(errcode.CodeInternal), Message: "服务内部错误"})
+					envelope{Code: int(errcode.CodeInternal), Message: i18n.T(i18n.LocaleOfWriter(w), "Internal service error")})
 			}
 		}()
 		next.ServeHTTP(w, r)

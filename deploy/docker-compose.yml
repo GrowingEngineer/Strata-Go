@@ -1,5 +1,5 @@
 # ============================================================
-# 企业一体化管理平台 Docker Compose 编排 | Enterprise Integrated Management Platform Docker Compose orchestration
+# 企业一体化管理平台 Docker Compose 编排 | Enterprise Integrated Management Strata Docker Compose orchestration
 # 用法： | Usage:
 #   docker compose --env-file .env up -d
 # 说明： | Description:
@@ -8,43 +8,43 @@
 #   3. 监控组件通过 profile 选择性启动：docker compose --profile monitoring up -d | 3. Monitoring components selectively start through profile: docker compose --profile monitoring up -d
 # ============================================================
 
-name: platform
+name: strata
 
 x-app-common: &app-common
   # 全部 Go 服务共用同一镜像：镜像内含 12 个静态二进制（11 个 HTTP 服务 + outboxd）， | All Go services share the same image: the image contains 12 static binaries (11 HTTP services + outboxd),
   # 各服务通过 command 指定启动哪一个，只构建一次、只占一份体积。 | Each service specifies which one to start using command, builds only once, and occupies only one share of the volume.
-  # 构建前置：平台根目录执行 bash go/build.sh，生成 go/bin/ 下的 linux 二进制。 | Pre-build: execute bash go/build.sh in the platform root directory to generate Linux binaries under go/bin/.
-  image: platform-go:local
+  # 构建前置：平台根目录执行 bash go/build.sh，生成 go/bin/ 下的 linux 二进制。 | Pre-build: execute bash go/build.sh in the strata root directory to generate Linux binaries under go/bin/.
+  image: strata-go:local
   build:
     context: ..
     dockerfile: go/Dockerfile
   restart: unless-stopped
-  networks: [platform-net]
+  networks: [strata-net]
   environment: &app-env
     TZ: Asia/Shanghai
     ENV: ${ENV:-prod}
     # 容器内地址一律使用服务名，禁止 127.0.0.1（容器内指向自身） | Within the container, always use service names for addresses, 127.0.0.1 is prohibited (points to itself inside the container)
-    MYSQL_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/?charset=utf8mb4&parseTime=true&loc=Local
+    MYSQL_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/?charset=utf8mb4&parseTime=true&loc=Local
     REDIS_ADDR: redis:6379
     REDIS_PASSWORD: ${REDIS_PASSWORD}
     ETCD_HOSTS: etcd:2379
     KAFKA_BROKERS: kafka:9092
-    # 主题统一前缀：platform.<域>.<事件>.v1，域取值与 app 目录同名 | Unified topic prefix: platform.<domain>.<event>.v1, where the domain value is the same as the app directory name.
-    KAFKA_TOPIC_PREFIX: platform
+    # 主题统一前缀：strata.<域>.<事件>.v1，域取值与 app 目录同名 | Unified topic prefix: strata.<domain>.<event>.v1, where the domain value is the same as the app directory name.
+    KAFKA_TOPIC_PREFIX: strata
     OTEL_ENABLED: ${OTEL_ENABLED:-false}
     OTEL_ENDPOINT: tempo:4317
     LOG_LEVEL: ${LOG_LEVEL:-info}
-    # 统一鉴权密钥：全平台唯一，iam 签发、gateway/basedata/workflow 校验共用。 | Unified authentication key: unique across the platform, IAM issuance and shared via Gateway/BaseData/Workflow verification.
+    # 统一鉴权密钥：全平台唯一，iam 签发、gateway/basedata/workflow 校验共用。 | Unified authentication key: unique across the strata, IAM issuance and shared via Gateway/BaseData/Workflow verification.
     # 缺失时 compose 直接报错，代码内也无默认值（启动即失败并打印明确报错）。 | If missing, compose reports an error directly, and there is no default in the code (startup fails immediately and prints a clear error).
     JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未设置：请在 deploy/.env 中定义唯一密钥}
-    JWT_ISSUER: ${JWT_ISSUER:-platform}
+    JWT_ISSUER: ${JWT_ISSUER:-strata}
 
 services:
   # ---------------- 基础中间件 | Basic middleware ----------------
 
   mysql:
     image: mysql:8.0
-    container_name: platform-mysql
+    container_name: strata-mysql
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4
@@ -62,14 +62,14 @@ services:
       - --default-time-zone=+08:00
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?root密码必填}
-      MYSQL_DATABASE: platform_iam
-      MYSQL_USER: ${MYSQL_USER:-platform}
+      MYSQL_DATABASE: strata_iam
+      MYSQL_USER: ${MYSQL_USER:-strata}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?数据库密码必填}
       TZ: Asia/Shanghai
     volumes:
       # 业务数据落到宿主数据盘，禁止改成 named volume | Business data falls to the host data disk and cannot be changed to named volume
-      - ${DATA_ROOT:-/data/platform}/mysql:/var/lib/mysql
-      - ${DATA_ROOT:-/data/platform}/mysql-logs:/var/log/mysql
+      - ${DATA_ROOT:-/data/strata}/mysql:/var/lib/mysql
+      - ${DATA_ROOT:-/data/strata}/mysql-logs:/var/log/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:3306:3306"
@@ -79,18 +79,18 @@ services:
       timeout: 5s
       retries: 10
       start_period: 60s
-    networks: [platform-net]
+    networks: [strata-net]
 
   redis:
     image: redis:latest
-    container_name: platform-redis
+    container_name: strata-redis
     restart: unless-stopped
     command: >
       redis-server --requirepass ${REDIS_PASSWORD}
       --appendonly yes --appendfsync everysec --maxmemory 2gb
       --maxmemory-policy allkeys-lru
     volumes:
-      - ${DATA_ROOT:-/data/platform}/redis:/data
+      - ${DATA_ROOT:-/data/strata}/redis:/data
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -98,11 +98,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    networks: [platform-net]
+    networks: [strata-net]
 
   etcd:
     image: quay.m.daocloud.io/coreos/etcd:v3.5.36
-    container_name: platform-etcd
+    container_name: strata-etcd
     restart: unless-stopped
     command:
       - /usr/local/bin/etcd
@@ -112,7 +112,7 @@ services:
       - --listen-client-urls=http://0.0.0.0:2379
       - --quota-backend-bytes=4294967296
     volumes:
-      - ${DATA_ROOT:-/data/platform}/etcd:/etcd-data
+      - ${DATA_ROOT:-/data/strata}/etcd:/etcd-data
     ports:
       - "127.0.0.1:2379:2379"
     healthcheck:
@@ -120,11 +120,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    networks: [platform-net]
+    networks: [strata-net]
 
   kafka:
     image: docker.1ms.run/apache/kafka:3.7.1
-    container_name: platform-kafka
+    container_name: strata-kafka
     restart: unless-stopped
     environment:
       KAFKA_NODE_ID: 1
@@ -146,7 +146,7 @@ services:
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     volumes:
-      - ${DATA_ROOT:-/data/platform}/kafka:/var/lib/kafka/data
+      - ${DATA_ROOT:-/data/strata}/kafka:/var/lib/kafka/data
     ports:
       # 宿主机 9092 映射到容器 HOST listener 的 9094，避免与容器内 INTERNAL 9092 冲突 | Host 9092 maps to 9094 of the container HOST listener to avoid conflicts with INTERNAL 9092 inside the container
       - "127.0.0.1:9092:9094"
@@ -156,16 +156,16 @@ services:
       timeout: 10s
       retries: 10
       start_period: 40s
-    networks: [platform-net]
+    networks: [strata-net]
 
   clickhouse:
     image: docker.m.daocloud.io/clickhouse/clickhouse-server:24.3
-    container_name: platform-clickhouse
+    container_name: strata-clickhouse
     restart: unless-stopped
     ulimits:
       nofile: { soft: 262144, hard: 262144 }
     volumes:
-      - ${DATA_ROOT:-/data/platform}/clickhouse:/var/lib/clickhouse
+      - ${DATA_ROOT:-/data/strata}/clickhouse:/var/lib/clickhouse
       - ./clickhouse/config.xml:/etc/clickhouse-server/config.d/override.xml:ro
       - ./clickhouse/default-user.xml:/etc/clickhouse-server/users.d/override-default.xml:ro
     ports:
@@ -176,32 +176,32 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-    networks: [platform-net]
+    networks: [strata-net]
 
   minio:
     image: chainguard/minio:latest
-    container_name: platform-minio
+    container_name: strata-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_USER:-platform}
+      MINIO_ROOT_USER: ${MINIO_USER:-strata}
       MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?MinIO密码必填}
     volumes:
-      - ${DATA_ROOT:-/data/platform}/minio:/data
+      - ${DATA_ROOT:-/data/strata}/minio:/data
     ports:
       - "127.0.0.1:9001:9001"
       - "127.0.0.1:9005:9000"
-    networks: [platform-net]
+    networks: [strata-net]
 
   # ---------------- 应用服务 | Application services ----------------
 
-  # ---------------- Go 应用服务（统一镜像 platform-go:local） | Go application services (unified image platform-go:local) ----------------
+  # ---------------- Go 应用服务（统一镜像 strata-go:local） | Go application services (unified image strata-go:local) ----------------
   # 每个服务只改 command 指定二进制；IDGEN_NODE_ID 逐服务唯一，避免雪花 ID 跨服务撞号。 | Each service only modifies the command to specify the binary; IDGEN_NODE_ID unique per service to avoid Snowflake ID collisions across services.
 
   gateway:
     <<: *app-common
     command: ["/app/bin/gateway"]
-    container_name: platform-gateway
+    container_name: strata-gateway
     depends_on:
       iam: { condition: service_started }
       basedata: { condition: service_started }
@@ -219,8 +219,8 @@ services:
     environment:
       <<: *app-env
       IDGEN_NODE_ID: 1
-      # 接口调用日志写入 platform_base.sys_api_log（与 basedata 共用该库，etl/bi 共用 biz_bi 已有先例） | API call logs are written to platform_base.sys_api_log (shared with basedata, same as the existing etl/bi shared biz_bi)
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_base?charset=utf8mb4&parseTime=true&loc=Local
+      # 接口调用日志写入 strata_base.sys_api_log（与 basedata 共用该库，etl/bi 共用 biz_bi 已有先例） | API call logs are written to strata_base.sys_api_log (shared with basedata, same as the existing etl/bi shared biz_bi)
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_base?charset=utf8mb4&parseTime=true&loc=Local
       # 下游路由：容器内必须走服务名，默认值 127.0.0.1 在容器内不可用 | Downstream route: The container must follow the service name; the default value 127.0.0.1 is not available within the container
       IAM_BASE_URL: http://iam:8081
       WORKFLOW_BASE_URL: http://workflow:8082
@@ -233,7 +233,7 @@ services:
       ETL_BASE_URL: http://etl:8089
       BASEDATA_BASE_URL: http://basedata:8090
     volumes:
-      - ./certs:/etc/platform/jwt:ro
+      - ./certs:/etc/strata/jwt:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 15s
@@ -244,7 +244,7 @@ services:
   iam:
     <<: *app-common
     command: ["/app/bin/iam"]
-    container_name: platform-iam
+    container_name: strata-iam
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -254,10 +254,10 @@ services:
     environment:
       <<: *app-env
       IDGEN_NODE_ID: 2
-      DB_NAME: platform_iam
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_iam?charset=utf8mb4&parseTime=true&loc=Local
+      DB_NAME: strata_iam
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_iam?charset=utf8mb4&parseTime=true&loc=Local
     volumes:
-      - ./certs:/etc/platform/jwt:ro
+      - ./certs:/etc/strata/jwt:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 15s
@@ -268,7 +268,7 @@ services:
   workflow:
     <<: *app-common
     command: ["/app/bin/workflow"]
-    container_name: platform-workflow
+    container_name: strata-workflow
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -278,8 +278,8 @@ services:
     environment:
       <<: *app-env
       IDGEN_NODE_ID: 3
-      DB_NAME: platform_wf
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_wf?charset=utf8mb4&parseTime=true&loc=Local
+      DB_NAME: strata_wf
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_wf?charset=utf8mb4&parseTime=true&loc=Local
       IAM_BASE_URL: http://iam:8081
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/healthz"]
@@ -291,7 +291,7 @@ services:
   oa:
     <<: *app-common
     command: ["/app/bin/oa"]
-    container_name: platform-oa
+    container_name: strata-oa
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -301,7 +301,7 @@ services:
       <<: *app-env
       IDGEN_NODE_ID: 4
       DB_NAME: biz_oa
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_oa?charset=utf8mb4&parseTime=true&loc=Local
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_oa?charset=utf8mb4&parseTime=true&loc=Local
       # 审批回写直连 workflow，绕过网关鉴权 | Approval writeback connects directly to Workflow to bypass gateway authentication
       WORKFLOW_DIRECT_URL: http://workflow:8082
       GATEWAY_BASE_URL: http://gateway:8080
@@ -317,7 +317,7 @@ services:
   finance:
     <<: *app-common
     command: ["/app/bin/finance"]
-    container_name: platform-finance
+    container_name: strata-finance
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -327,7 +327,7 @@ services:
       <<: *app-env
       IDGEN_NODE_ID: 5
       DB_NAME: biz_finance
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_finance?charset=utf8mb4&parseTime=true&loc=Local
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_finance?charset=utf8mb4&parseTime=true&loc=Local
       WORKFLOW_DIRECT_URL: http://workflow:8082
       GATEWAY_BASE_URL: http://gateway:8080
       WF_PROCESS_CODE_EXPENSE: ${WF_PROCESS_CODE_EXPENSE:-fin_expense}
@@ -343,7 +343,7 @@ services:
   operation:
     <<: *app-common
     command: ["/app/bin/operation"]
-    container_name: platform-operation
+    container_name: strata-operation
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -355,7 +355,7 @@ services:
       # operation 端口变量已统一为 OPERATION_HTTP_PORT（FINANCE_HTTP_PORT 仅作历史兼容） | Operation port variable has been unified to OPERATION_HTTP_PORT (FINANCE_HTTP_PORT is only for historical compatibility)
       OPERATION_HTTP_PORT: 8087
       DB_NAME: biz_operation
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_operation?charset=utf8mb4&parseTime=true&loc=Local
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_operation?charset=utf8mb4&parseTime=true&loc=Local
       WORKFLOW_DIRECT_URL: http://workflow:8082
       GATEWAY_BASE_URL: http://gateway:8080
       WF_PROCESS_CODE_CONTRACT: ${WF_PROCESS_CODE_CONTRACT:-op_contract}
@@ -369,7 +369,7 @@ services:
   bi:
     <<: *app-common
     command: ["/app/bin/bi"]
-    container_name: platform-bi
+    container_name: strata-bi
     depends_on:
       mysql: { condition: service_healthy }
       clickhouse: { condition: service_healthy }
@@ -380,7 +380,7 @@ services:
       <<: *app-env
       IDGEN_NODE_ID: 7
       DB_NAME: biz_bi
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_bi?charset=utf8mb4&parseTime=true&loc=Local
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_bi?charset=utf8mb4&parseTime=true&loc=Local
       # clickhouse-go 需完整 DSN，只写 host:port 会解析失败 | clickhouse-go requires a complete DSN, host:port alone will fail to parse
       CLICKHOUSE_DSN: clickhouse://default:@clickhouse:9000/bi
       CLICKHOUSE_DB: bi
@@ -394,7 +394,7 @@ services:
   etl:
     <<: *app-common
     command: ["/app/bin/etl"]
-    container_name: platform-etl
+    container_name: strata-etl
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -406,7 +406,7 @@ services:
       IDGEN_NODE_ID: 8
       DB_NAME: biz_bi
       # etl 与 bi 共用 biz_bi 库（.env 的 DB_DSN_ETL 亦指向 biz_bi） | ETL and BI share biz_bi libraries (.env DB_DSN_ETL also points to biz_bi)
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_bi?charset=utf8mb4&parseTime=true&loc=Local
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_bi?charset=utf8mb4&parseTime=true&loc=Local
       CLICKHOUSE_DSN: clickhouse://default:@clickhouse:9000/bi
       CLICKHOUSE_DB: bi
       ETL_INTERVAL_SECONDS: ${ETL_INTERVAL_SECONDS:-60}
@@ -420,7 +420,7 @@ services:
   notify:
     <<: *app-common
     command: ["/app/bin/notify"]
-    container_name: platform-notify
+    container_name: strata-notify
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -430,8 +430,8 @@ services:
     environment:
       <<: *app-env
       IDGEN_NODE_ID: 9
-      DB_NAME: platform_notify
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_notify?charset=utf8mb4&parseTime=true&loc=Local
+      DB_NAME: strata_notify
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_notify?charset=utf8mb4&parseTime=true&loc=Local
       # 外部通道默认全关，开启后由发送任务消费待发消息 | External channels are fully off by default; when enabled, sending tasks consume pending messages
       NOTIFY_DISPATCH_ENABLED: ${NOTIFY_DISPATCH_ENABLED:-true}
       NOTIFY_DISPATCH_INTERVAL_SECONDS: ${NOTIFY_DISPATCH_INTERVAL_SECONDS:-30}
@@ -453,8 +453,8 @@ services:
       NOTIFY_WEBHOOK_DEFAULT_URL: ${NOTIFY_WEBHOOK_DEFAULT_URL:-}
       NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
       # 待办创建事件消费：独立 topic 与消费组，避免与终态事件抢分区，可按需覆盖 | To-do creation event consumption: independent topic and consumer group, avoiding partition conflict with terminal events, can be overridden as needed
-      NOTIFY_TASK_TOPIC: ${NOTIFY_TASK_TOPIC:-platform.workflow.task.created.v1}
-      NOTIFY_TASK_GROUP: ${NOTIFY_TASK_GROUP:-platform-notify-task}
+      NOTIFY_TASK_TOPIC: ${NOTIFY_TASK_TOPIC:-strata.workflow.task.created.v1}
+      NOTIFY_TASK_GROUP: ${NOTIFY_TASK_GROUP:-strata-notify-task}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8086/healthz"]
       interval: 15s
@@ -465,7 +465,7 @@ services:
   file:
     <<: *app-common
     command: ["/app/bin/file"]
-    container_name: platform-file
+    container_name: strata-file
     depends_on:
       mysql: { condition: service_healthy }
       minio: { condition: service_started }
@@ -474,15 +474,15 @@ services:
     environment:
       <<: *app-env
       IDGEN_NODE_ID: 10
-      DB_NAME: platform_file
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_file?charset=utf8mb4&parseTime=true&loc=Local
+      DB_NAME: strata_file
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_file?charset=utf8mb4&parseTime=true&loc=Local
       # MinIO 走容器内 9000 端口（宿主机映射的是 9005） | MinIO uses container internal port 9000 (host port mapping is 9005)
       MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_USER:-platform}
+      MINIO_ACCESS_KEY: ${MINIO_USER:-strata}
       MINIO_SECRET_KEY: ${MINIO_PASSWORD}
       MINIO_USE_SSL: "false"
-      MINIO_BUCKET_FILE: ${MINIO_BUCKET_FILE:-platform-file}
-      MINIO_BUCKET_ARCHIVE: ${MINIO_BUCKET_ARCHIVE:-platform-archive}
+      MINIO_BUCKET_FILE: ${MINIO_BUCKET_FILE:-strata-file}
+      MINIO_BUCKET_ARCHIVE: ${MINIO_BUCKET_ARCHIVE:-strata-archive}
       FILE_REAPER_ENABLED: ${FILE_REAPER_ENABLED:-true}
       FILE_REAPER_INTERVAL_SECONDS: ${FILE_REAPER_INTERVAL_SECONDS:-86400}
       FILE_PENDING_UPLOAD_TTL_SECONDS: ${FILE_PENDING_UPLOAD_TTL_SECONDS:-86400}
@@ -498,7 +498,7 @@ services:
   basedata:
     <<: *app-common
     command: ["/app/bin/basedata"]
-    container_name: platform-basedata
+    container_name: strata-basedata
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -507,8 +507,8 @@ services:
     environment:
       <<: *app-env
       IDGEN_NODE_ID: 11
-      DB_NAME: platform_base
-      DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_base?charset=utf8mb4&parseTime=true&loc=Local
+      DB_NAME: strata_base
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_base?charset=utf8mb4&parseTime=true&loc=Local
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/healthz"]
       interval: 15s
@@ -522,7 +522,7 @@ services:
   outboxd-workflow:
     <<: *app-common
     command: ["/app/bin/outboxd"]
-    container_name: platform-outboxd-workflow
+    container_name: strata-outboxd-workflow
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -532,12 +532,12 @@ services:
       OUTBOX_INTERVAL: ${OUTBOX_INTERVAL:-2s}
       OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-50}
       OUTBOX_ONCE: ${OUTBOX_ONCE:-false}
-      OUTBOX_DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/platform_wf?charset=utf8mb4&parseTime=true&loc=Local
+      OUTBOX_DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_wf?charset=utf8mb4&parseTime=true&loc=Local
 
   outboxd-oa:
     <<: *app-common
     command: ["/app/bin/outboxd"]
-    container_name: platform-outboxd-oa
+    container_name: strata-outboxd-oa
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -547,12 +547,12 @@ services:
       OUTBOX_INTERVAL: ${OUTBOX_INTERVAL:-2s}
       OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-50}
       OUTBOX_ONCE: ${OUTBOX_ONCE:-false}
-      OUTBOX_DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_oa?charset=utf8mb4&parseTime=true&loc=Local
+      OUTBOX_DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_oa?charset=utf8mb4&parseTime=true&loc=Local
 
   outboxd-finance:
     <<: *app-common
     command: ["/app/bin/outboxd"]
-    container_name: platform-outboxd-finance
+    container_name: strata-outboxd-finance
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -562,12 +562,12 @@ services:
       OUTBOX_INTERVAL: ${OUTBOX_INTERVAL:-2s}
       OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-50}
       OUTBOX_ONCE: ${OUTBOX_ONCE:-false}
-      OUTBOX_DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_finance?charset=utf8mb4&parseTime=true&loc=Local
+      OUTBOX_DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_finance?charset=utf8mb4&parseTime=true&loc=Local
 
   outboxd-operation:
     <<: *app-common
     command: ["/app/bin/outboxd"]
-    container_name: platform-outboxd-operation
+    container_name: strata-outboxd-operation
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -577,63 +577,63 @@ services:
       OUTBOX_INTERVAL: ${OUTBOX_INTERVAL:-2s}
       OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-50}
       OUTBOX_ONCE: ${OUTBOX_ONCE:-false}
-      OUTBOX_DB_DSN: ${MYSQL_USER:-platform}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_operation?charset=utf8mb4&parseTime=true&loc=Local
+      OUTBOX_DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/biz_operation?charset=utf8mb4&parseTime=true&loc=Local
 
 
   # ---------------- 监控（profile: monitoring） | Monitoring (profile: monitoring) ----------------
 
   prometheus:
     image: docker.1ms.run/prom/prometheus:v2.53.0
-    container_name: platform-prometheus
+    container_name: strata-prometheus
     profiles: [monitoring]
     restart: unless-stopped
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ${DATA_ROOT:-/data/platform}/prometheus:/prometheus
+      - ${DATA_ROOT:-/data/strata}/prometheus:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
-    networks: [platform-net]
+    networks: [strata-net]
 
   grafana:
     image: docker.1ms.run/grafana/grafana:11.1.0
-    container_name: platform-grafana
+    container_name: strata-grafana
     profiles: [monitoring]
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
     volumes:
-      - ${DATA_ROOT:-/data/platform}/grafana:/var/lib/grafana
+      - ${DATA_ROOT:-/data/strata}/grafana:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
     depends_on: [prometheus]
-    networks: [platform-net]
+    networks: [strata-net]
 
   loki:
     image: docker.m.daocloud.io/grafana/loki:3.1.0
-    container_name: platform-loki
+    container_name: strata-loki
     profiles: [monitoring]
     restart: unless-stopped
     command: -config.file=/etc/loki/local-config.yaml
     volumes:
-      - ${DATA_ROOT:-/data/platform}/loki:/loki
+      - ${DATA_ROOT:-/data/strata}/loki:/loki
     ports:
       - "127.0.0.1:3100:3100"
-    networks: [platform-net]
+    networks: [strata-net]
 
   tempo:
     image: docker.m.daocloud.io/grafana/tempo:2.5.0
-    container_name: platform-tempo
+    container_name: strata-tempo
     profiles: [monitoring]
     restart: unless-stopped
     command: -config.file=/etc/tempo.yaml
     volumes:
       - ./monitoring/tempo.yaml:/etc/tempo.yaml:ro
-      - ${DATA_ROOT:-/data/platform}/tempo:/tmp/tempo
+      - ${DATA_ROOT:-/data/strata}/tempo:/tmp/tempo
     ports:
       - "127.0.0.1:4317:4317"   # OTLP gRPC 上报 | OTLP gRPC reporting
       - "127.0.0.1:3200:3200"   # 查询 API / Grafana 数据源 | Query API / Grafana data sources
-    networks: [platform-net]
+    networks: [strata-net]
 
 networks:
-  platform-net:
+  strata-net:
     driver: bridge

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/notify/internal/notify/channel"
-	"platform/app/notify/internal/notify/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/idgen"
+	"strata/app/notify/internal/notify/channel"
+	"strata/app/notify/internal/notify/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/idgen"
 )
 
 // maxReceivers 限制单次群发接收人数量。 | maxReceivers limits the number of recipients for a single bulk send.
@@ -44,25 +44,25 @@ type SendResult struct {
 // 消费后回写 send_status。通道未启用时消息保持待发，不伪造投递成功。 | After consumption, write back send_status. When the channel is not enabled, the message remains pending and does not fake a successful delivery.
 func (s *Service) Send(ctx context.Context, c *authx.Claims, in *SendInput) (*SendResult, error) {
 	if c == nil || c.CompanyID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant information")
 	}
 	if in == nil {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "请求体不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
 	}
 	code := strings.TrimSpace(in.TemplateCode)
 	if code == "" {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "template_code 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "template_code cannot be empty")
 	}
 	channel := normalizeChannel(in.Channel)
 	if !model.IsValidChannel(channel) {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "channel 非法：%s，可选 INBOX/EMAIL/SMS/WEBHOOK", in.Channel)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "invalid channel: %s; allowed values are INBOX/EMAIL/SMS/WEBHOOK", in.Channel)
 	}
 	receivers := normalizeReceivers(in.ReceiverIDs)
 	if len(receivers) == 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "receiver_ids 不能为空")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "receiver_ids cannot be empty")
 	}
 	if len(receivers) > maxReceivers {
-		return nil, errcode.Newf(errcode.CodeInvalidArgument, "receiver_ids 超过上限 %d", maxReceivers)
+		return nil, errcode.Newf(errcode.CodeInvalidArgument, "receiver_ids exceeds the limit of %d", maxReceivers)
 	}
 
 	tpl, err := s.repo.FindTemplate(ctx, c.CompanyID, code, channel)
@@ -126,7 +126,7 @@ func (s *Service) buildMessage(tenantID int64, code, channel string, receiver in
 	title, content string, in *SendInput, now time.Time) (*model.Message, error) {
 	id, err := idgen.NextID()
 	if err != nil {
-		return nil, errcode.Newf(errcode.CodeInternal, "生成消息主键失败：%v", err)
+		return nil, errcode.Newf(errcode.CodeInternal, "failed to generate message primary key: %v", err)
 	}
 	msg := &model.Message{
 		ID:           id,
@@ -155,7 +155,7 @@ func (s *Service) buildMessage(tenantID int64, code, channel string, receiver in
 func (s *Service) appendSendLog(ctx context.Context, msg *model.Message, now time.Time) error {
 	id, err := idgen.NextID()
 	if err != nil {
-		return errcode.Newf(errcode.CodeInternal, "生成发送日志主键失败：%v", err)
+		return errcode.Newf(errcode.CodeInternal, "failed to generate send log primary key: %v", err)
 	}
 	log := &model.SendLog{
 		ID:         id,
@@ -209,10 +209,10 @@ func (s *Service) sendLogTarget(msg *model.Message) string {
 // ListMy 分页查询当前登录人的消息，status 为 nil 表示不过滤。 | ListMy paginates the query of messages for the currently logged-in user, status being nil means no filtering.
 func (s *Service) ListMy(ctx context.Context, c *authx.Claims, status *int8, page dbx.PageReq) (*dbx.PageResp[*model.Message], error) {
 	if c == nil || c.CompanyID <= 0 || c.UserID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户或用户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant or user information")
 	}
 	if status != nil && *status != model.StatusUnread && *status != model.StatusRead {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "status 只能为 0（未读）或 1（已读）")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "status can only be 0 (unread) or 1 (read)")
 	}
 	list, total, err := s.repo.ListMessages(ctx, c.CompanyID, c.UserID, status, page)
 	if err != nil {
@@ -225,7 +225,7 @@ func (s *Service) ListMy(ctx context.Context, c *authx.Claims, status *int8, pag
 // UnreadCount 返回当前登录人的未读消息数。 | UnreadCount returns the number of unread messages for the current logged-in user.
 func (s *Service) UnreadCount(ctx context.Context, c *authx.Claims) (map[string]any, error) {
 	if c == nil || c.CompanyID <= 0 || c.UserID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户或用户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant or user information")
 	}
 	total, err := s.repo.CountUnread(ctx, c.CompanyID, c.UserID)
 	if err != nil {
@@ -237,10 +237,10 @@ func (s *Service) UnreadCount(ctx context.Context, c *authx.Claims) (map[string]
 // MarkRead 标记单条消息已读，重复标记不报错。 | MarkRead marks a single message as read, and repeated marking does not report an error.
 func (s *Service) MarkRead(ctx context.Context, c *authx.Claims, id int64) (map[string]any, error) {
 	if c == nil || c.CompanyID <= 0 || c.UserID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户或用户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant or user information")
 	}
 	if id <= 0 {
-		return nil, errcode.New(errcode.CodeInvalidArgument, "消息 ID 非法")
+		return nil, errcode.New(errcode.CodeInvalidArgument, "invalid message ID")
 	}
 	if _, err := s.repo.GetMessage(ctx, c.CompanyID, id); err != nil {
 		return nil, translate(err)
@@ -255,7 +255,7 @@ func (s *Service) MarkRead(ctx context.Context, c *authx.Claims, id int64) (map[
 // MarkAllRead 全部标记已读，返回受影响条数。 | MarkAllRead Mark all as read, returning the number of affected entries.
 func (s *Service) MarkAllRead(ctx context.Context, c *authx.Claims) (map[string]any, error) {
 	if c == nil || c.CompanyID <= 0 || c.UserID <= 0 {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少租户或用户信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing tenant or user information")
 	}
 	affected, err := s.repo.MarkAllRead(ctx, c.CompanyID, c.UserID, s.now())
 	if err != nil {

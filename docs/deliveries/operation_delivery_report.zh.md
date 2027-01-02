@@ -70,7 +70,7 @@
 | `op_target` | 经营目标：年度、组织、指标、目标值 |
 | `op_biz_data` | 经营数据上报：组织、指标、业务日期、值、来源 |
 
-跨库依赖：`platform_iam.iam_data_scope`、`platform_iam.iam_org_closure`（数据权限）、`sys_idempotent`（事件幂等）。
+跨库依赖：`strata_iam.iam_data_scope`、`strata_iam.iam_org_closure`（数据权限）、`sys_idempotent`（事件幂等）。
 
 ---
 
@@ -163,7 +163,7 @@
 ### 3.4 审批回写机制
 
 - 发起：`submit` 调用 workflow `POST /api/v1/workflow/instances`，流程标识 `op_contract`（可由 `WF_PROCESS_CODE_CONTRACT` 覆盖）
-- 主通道：Kafka 主题 `platform.workflow.process.completed.v1`，按 `event_id` 通过 `sys_idempotent` 幂等消费
+- 主通道：Kafka 主题 `strata.workflow.process.completed.v1`，按 `event_id` 通过 `sys_idempotent` 幂等消费
 - 兜底通道：`KAFKA_BROKERS` 未配置时打印 `未启用事件消费 reason="KAFKA_BROKERS 未配置" fallback="60 秒兜底轮询"`，并启动 60 秒周期轮询审批中合同的流程实例终态
 - 本次验收环境属兜底通道（日志见第五节 E1）
 
@@ -280,7 +280,7 @@
 
 | 项目 | 状态 | 原因 |
 |---|---|---|
-| Kafka 事件消费主通道 | **未测** | 本环境未配置 `KAFKA_BROKERS`，服务按设计降级为 60 秒兜底轮询；`platform.workflow.process.completed.v1` 消费链路与 `sys_idempotent` 幂等仅在代码层具备，未做实链路验证 |
+| Kafka 事件消费主通道 | **未测** | 本环境未配置 `KAFKA_BROKERS`，服务按设计降级为 60 秒兜底轮询；`strata.workflow.process.completed.v1` 消费链路与 `sys_idempotent` 幂等仅在代码层具备，未做实链路验证 |
 | 审批驳回（`REJECTED`）回写 | **未测** | 本轮只跑通审批通过路径；驳回路径共用同一回写逻辑，未单独发请求验证 |
 | 项目状态 `CLOSED` 终态拦截 | **未测** | 未构造 `CLOSED` 状态数据验证「不再允许修改与登记成本」 |
 | 进度 100 自动转 `COMPLETED` | **未测** | 本轮进度只更新到 30；该分支代码存在但未实测 |
@@ -336,7 +336,7 @@
 
 | # | 遗留项 | 影响 | 建议 |
 |---|---|---|---|
-| 1 | Kafka 事件消费未做实链路验证 | 多实例部署下若关闭兜底轮询，审批状态回写可能存在延迟或丢失风险 | 配置 `KAFKA_BROKERS` 后补测 `platform.workflow.process.completed.v1` 消费与 `sys_idempotent` 幂等 |
+| 1 | Kafka 事件消费未做实链路验证 | 多实例部署下若关闭兜底轮询，审批状态回写可能存在延迟或丢失风险 | 配置 `KAFKA_BROKERS` 后补测 `strata.workflow.process.completed.v1` 消费与 `sys_idempotent` 幂等 |
 | 2 | 审批驳回（`REJECTED`）路径未实测 | 驳回后合同能否重新编辑再提交未验证 | 补测 `reject` → `PUT /contracts/{id}` → 二次 `submit` 全链路 |
 | 3 | 项目 `CLOSED` 终态拦截未实测 | 关闭项目后是否仍可登记成本/进度未验证 | 构造 `CLOSED` 数据后验证拦截码 |
 | 4 | 进度 100 自动转 `COMPLETED` 未实测 | 自动完工迁移未验证 | 补一次 `progress=100` 请求验证状态迁移 |

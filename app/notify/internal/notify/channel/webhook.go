@@ -144,7 +144,7 @@ func (a *WebhookAdapter) Send(ctx context.Context, env *Envelope) (*Receipt, err
 		return nil, fmt.Errorf("构造 Webhook 请求失败: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "platform-notify/1.0")
+	req.Header.Set("User-Agent", "strata-notify/1.0")
 	if a.opts.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+a.opts.Token)
 	}

@@ -11,7 +11,7 @@ AIGC:
 
 > **English** | [中文](./development_phase_plan.zh.md)
 
-# Enterprise Integrated Management Platform — Development Phase Plan
+# Enterprise Integrated Management Strata — Development Phase Plan
 
 > Version v1.0 | 2026-12-15 | Detailed companion to chapter 12 of the System Architecture Design
 > Current baseline: MySQL (7 databases, 45 tables, initialized), Redis, etcd, Kafka, ClickHouse, MinIO, Prometheus/Grafana/Loki/Tempo are available locally in Docker; **zero lines of application code**.
@@ -68,7 +68,7 @@ AIGC:
 | Organization tree | Closure-table maintenance (create/move/disable cascade), materialized `org_path`, tree queries |
 | Authentication | OIDC authorization code + PKCE, JWT issue/refresh/revoke, Redis session and deny-list, single sign-out |
 | Permissions | Casbin model (RBAC + data permissions), menu/API permissions, `org_path` prefix-matching push-down |
-| gateway | Routing table, JWT verification, rate limiting and circuit breaking, audit log to `platform_common.sys_audit_log` |
+| gateway | Routing table, JWT verification, rate limiting and circuit breaking, audit log to `strata_common.sys_audit_log` |
 | basedata | `sys_dict`, `sys_dict_item`, `sys_serial` (unified serial-number generation, daily rollover, segment numbers) |
 | Front-end integration | Static prototypes `login.html` / `oa-workbench.html` wired to real APIs (optional) |
 
@@ -78,7 +78,7 @@ AIGC:
 
 ### P2 Process Engine (4 weeks)
 
-**Goal**: the in-house approval engine runs its full state machine — the main technical challenge of the platform.
+**Goal**: the in-house approval engine runs its full state machine — the main technical challenge of the strata.
 
 | Deliverable | Content |
 |---|---|
@@ -176,9 +176,9 @@ P0 ──▶ P1 ──▶ P2 ──▶ P3 ──▶ P4 ──▶ P5 ──▶ P6
 
 | # | Open item | Impact | Recommendation |
 |---|---|---|---|
-| 1 | **Inconsistent database-split convention** | Chapter 3 of the design document lists `notify=platform_notify`, `file=platform_file`, `basedata=platform_base` as three separate databases, but `mysql_schema.sql` only created `platform_common` (holding `sys_dict/sys_serial/sys_file/sys_audit_log/sys_outbox/sys_idempotent`). This contradicts the "one database per service, no cross-database access" red line | Choose one: ① split into three databases and change the DDL (recommended, consistent with the red line); ② declare `platform_common` a shared base database and document `basedata/file/notify` as a shared exception |
-| 2 | **Kafka topic naming convention** | Event contracts, idempotent consumption and etl subscriptions all depend on it | Recommended: `platform prefix.domain.event-type.version`, e.g. `platform.workflow.process.completed.v1`; finalize before P2 starts |
-| 3 | **MinIO bucket and ClickHouse table names** | file service, etl/bi depend on them | Recommended: buckets split by domain: `platform-file`, `platform-archive`; ClickHouse uses `bi_detail` / `bi_agg` |
+| 1 | **Inconsistent database-split convention** | Chapter 3 of the design document lists `notify=strata_notify`, `file=strata_file`, `basedata=strata_base` as three separate databases, but `mysql_schema.sql` only created `strata_common` (holding `sys_dict/sys_serial/sys_file/sys_audit_log/sys_outbox/sys_idempotent`). This contradicts the "one database per service, no cross-database access" red line | Choose one: ① split into three databases and change the DDL (recommended, consistent with the red line); ② declare `strata_common` a shared base database and document `basedata/file/notify` as a shared exception |
+| 2 | **Kafka topic naming convention** | Event contracts, idempotent consumption and etl subscriptions all depend on it | Recommended: `strata prefix.domain.event-type.version`, e.g. `strata.workflow.process.completed.v1`; finalize before P2 starts |
+| 3 | **MinIO bucket and ClickHouse table names** | file service, etl/bi depend on them | Recommended: buckets split by domain: `strata-file`, `strata-archive`; ClickHouse uses `bi_detail` / `bi_agg` |
 
 Once these three are settled P0 can start immediately; if not, the skeleton can still be written, but item 1 must be fixed before P1.
 

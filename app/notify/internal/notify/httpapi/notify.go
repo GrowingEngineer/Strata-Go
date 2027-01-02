@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"platform/app/notify/internal/notify/repo"
-	"platform/app/notify/internal/notify/service"
+	"strata/app/notify/internal/notify/repo"
+	"strata/app/notify/internal/notify/service"
 )
 
 // listTemplates 分页查询通知模板。 | listTemplates queries notification templates with pagination.

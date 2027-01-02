@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/file/internal/file/model"
-	"platform/app/file/internal/file/repo"
+	"strata/app/file/internal/file/model"
+	"strata/app/file/internal/file/repo"
 )
 
 // 回收任务默认参数与结论取值。 | Default parameters and conclusions for the reaper task.

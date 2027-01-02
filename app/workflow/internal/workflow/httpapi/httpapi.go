@@ -10,10 +10,11 @@ import (
 	"strconv"
 	"strings"
 
-	"platform/app/workflow/internal/workflow/service"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/workflow/internal/workflow/service"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // Handler 是流程中心的 HTTP 处理器。 | Handler is the HTTP handler of the Process Center.
@@ -57,7 +58,7 @@ func (h *Handler) Routes() http.Handler {
 	protected.HandleFunc("GET /api/v1/workflow/forms", h.listForms)
 
 	public.Handle("/api/v1/workflow/", h.svc.Authenticator().Middleware(protected))
-	return public
+	return i18n.Middleware(public)
 }
 
 // healthz 返回服务健康状态。 | healthz returns the service health status.
@@ -81,24 +82,24 @@ func writeOK(w http.ResponseWriter, data any) {
 func writeErr(w http.ResponseWriter, err error) {
 	var coded *errcode.Error
 	if errors.As(err, &coded) {
-		writeJSON(w, coded.HTTPStatus(), map[string]any{"code": int(coded.Code()), "message": coded.Message()})
+		writeJSON(w, coded.HTTPStatus(), map[string]any{"code": int(coded.Code()), "message": coded.MessageFor(i18n.LocaleOfWriter(w))})
 		return
 	}
 	writeJSON(w, http.StatusInternalServerError, map[string]any{
 		"code":    int(errcode.CodeInternal),
-		"message": err.Error(),
+		"message": errcode.Localize(err, i18n.LocaleOfWriter(w)),
 	})
 }
 
 // decodeBody 解析请求体，限制 1MB 并拒绝未知字段。 | decodeBody Parse request body, limit 1MB, reject unknown fields.
 func decodeBody(r *http.Request, dst any) error {
 	if r.Body == nil {
-		return errcode.New(errcode.CodeInvalidArgument, "请求体不能为空")
+		return errcode.New(errcode.CodeInvalidArgument, "request body cannot be empty")
 	}
 	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return errcode.Newf(errcode.CodeInvalidArgument, "请求体解析失败: %v", err)
+		return errcode.Newf(errcode.CodeInvalidArgument, "failed to parse request body: %v", err)
 	}
 	return nil
 }
@@ -107,7 +108,7 @@ func decodeBody(r *http.Request, dst any) error {
 func claims(r *http.Request) (*authx.Claims, error) {
 	c, ok := authx.ClaimsFromContext(r.Context())
 	if !ok {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	return c, nil
 }
@@ -117,7 +118,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 	raw := strings.TrimSpace(r.PathValue(name))
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errcode.Newf(errcode.CodeInvalidArgument, "路径参数 %s 非法", name)
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "invalid path parameter %s", name)
 	}
 	return id, nil
 }

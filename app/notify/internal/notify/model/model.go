@@ -1,4 +1,4 @@
-// Package model 定义通知中心的领域模型，对应 platform_notify 库的 notify_* 表。 | Package model defines the domain model of the notification center, corresponding to the notify_* tables in the platform_notify library.
+// Package model 定义通知中心的领域模型，对应 strata_notify 库的 notify_* 表。 | Package model defines the domain model of the notification center, corresponding to the notify_* tables in the strata_notify library.
 package model
 
 import "time"

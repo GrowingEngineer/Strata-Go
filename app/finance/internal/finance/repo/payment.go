@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
+	"strata/app/finance/internal/finance/model"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
 )
 
 // paymentColumns 是 fin_payment 的查询列，顺序与 scanPayment 保持一致。 | paymentColumns are the query columns of fin_payment, the order is consistent with scanPayment.
@@ -33,7 +33,7 @@ func (r *Repo) CreatePayment(ctx context.Context, p *model.Payment) error {
 			"amount, status, pay_date, process_inst_id, voucher_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
 		p.ID, p.TenantID, p.OrgID, p.PayNo, p.BizType, p.BizID, p.PayeeName, nullableString(p.PayeeAccount),
 		p.Amount, p.Status, p.PayDate, p.ProcessInstID, p.VoucherID)
-	return mapRepoErr(err, "", "付款单号已存在: "+p.PayNo)
+	return mapRepoErr(err, "", "Payment order number already exists: "+p.PayNo)
 }
 
 // GetPayment 查询付款单。 | GetPayment queries payment documents.
@@ -42,7 +42,7 @@ func (r *Repo) GetPayment(ctx context.Context, tenantID, id int64) (*model.Payme
 		"SELECT "+paymentColumns+" FROM fin_payment WHERE tenant_id = ? AND id = ?", tenantID, id)
 	p, err := scanPayment(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "付款单不存在", "")
+		return nil, mapRepoErr(err, "payment order does not exist", "")
 	}
 	return &p, nil
 }
@@ -53,7 +53,7 @@ func (r *Repo) LockPayment(ctx context.Context, tx *sql.Tx, tenantID, id int64) 
 		"SELECT "+paymentColumns+" FROM fin_payment WHERE tenant_id = ? AND id = ? FOR UPDATE", tenantID, id)
 	p, err := scanPayment(row)
 	if err != nil {
-		return nil, mapRepoErr(err, "付款单不存在", "")
+		return nil, mapRepoErr(err, "payment order does not exist", "")
 	}
 	return &p, nil
 }

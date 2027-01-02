@@ -1,4 +1,4 @@
-// Package model 定义基础数据服务的领域模型，字段与 platform_base 库表一一对应。 | Package model defines the domain model for base data service; fields correspond one-to-one with platform_base database tables.
+// Package model 定义基础数据服务的领域模型，字段与 strata_base 库表一一对应。 | Package model defines the domain model for base data service; fields correspond one-to-one with strata_base database tables.
 package model
 
 import (

@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"strings"
 
-	"platform/app/basedata/internal/basedata/model"
-	"platform/pkg/dbx"
+	"strata/app/basedata/internal/basedata/model"
+	"strata/pkg/dbx"
 )
 
 // apiLogColumns 是接口调用日志列表查询列（不含大字段 request_param / response_body）。 | apiLogColumns are the columns queried for the API log list (excluding the large request_param / response_body fields).

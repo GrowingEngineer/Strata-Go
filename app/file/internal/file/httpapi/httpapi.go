@@ -12,10 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/file/internal/file/service"
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/app/file/internal/file/service"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/i18n"
 )
 
 // apiPrefix 是文件服务的接口前缀。 | apiPrefix is the interface prefix for the file service.
@@ -51,7 +52,7 @@ func (h *Handler) Routes() http.Handler {
 	protected.HandleFunc("POST "+apiPrefix+"/files/{id}/complete", h.complete)
 
 	public.Handle(apiPrefix+"/", h.svc.Authenticator().Middleware(protected))
-	return public
+	return i18n.Middleware(public)
 }
 
 // healthz 是探活接口。 | healthz is a liveness probe interface.
@@ -86,11 +87,11 @@ func writeOK(w http.ResponseWriter, data any) {
 func writeErr(w http.ResponseWriter, err error) {
 	var e *errcode.Error
 	if errors.As(err, &e) {
-		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.Message()})
+		writeJSON(w, e.HTTPStatus(), envelope{Code: int(e.Code()), Message: e.MessageFor(i18n.LocaleOfWriter(w))})
 		return
 	}
 	slog.Error("未预期的错误", "err", err)
-	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: "服务内部错误"})
+	writeJSON(w, http.StatusInternalServerError, envelope{Code: int(errcode.CodeInternal), Message: i18n.T(i18n.LocaleOfWriter(w), "Internal service error")})
 }
 
 // decodeBody 解析 JSON 请求体，限制大小并拒绝未知字段。 | decodeBody parses the JSON request body, limits its size, and rejects unknown fields.
@@ -101,7 +102,7 @@ func decodeBody(r *http.Request, dst any) error {
 		if errors.Is(err, io.EOF) {
 			return err
 		}
-		return errcode.New(errcode.CodeInvalidArgument, "请求体格式错误: "+err.Error())
+		return errcode.Newf(errcode.CodeInvalidArgument, "invalid request body format: %v", err.Error())
 	}
 	return nil
 }
@@ -110,7 +111,7 @@ func decodeBody(r *http.Request, dst any) error {
 func claims(r *http.Request) (*authx.Claims, error) {
 	c, ok := authx.ClaimsFromContext(r.Context())
 	if !ok || c == nil {
-		return nil, errcode.New(errcode.CodeUnauthenticated, "缺少访问令牌")
+		return nil, errcode.New(errcode.CodeUnauthenticated, "missing access token")
 	}
 	return c, nil
 }
@@ -120,7 +121,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 	raw := r.PathValue(name)
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errcode.New(errcode.CodeInvalidArgument, "路径参数 "+name+" 不合法")
+		return 0, errcode.Newf(errcode.CodeInvalidArgument, "invalid path parameter %v", name)
 	}
 	return id, nil
 }

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"platform/app/notify/internal/notify/channel"
-	"platform/app/notify/internal/notify/model"
-	"platform/pkg/idgen"
+	"strata/app/notify/internal/notify/channel"
+	"strata/app/notify/internal/notify/model"
+	"strata/pkg/idgen"
 )
 
 // fakeStore 是发送任务的内存存储替身。 | fakeStore is the in-memory storage replacement for sending tasks.

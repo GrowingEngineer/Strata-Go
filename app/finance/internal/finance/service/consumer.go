@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/finance/internal/finance/model"
-	"platform/app/finance/internal/finance/repo"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
-	"platform/pkg/mqx"
+	"strata/app/finance/internal/finance/model"
+	"strata/app/finance/internal/finance/repo"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
+	"strata/pkg/mqx"
 )
 
 // TopicProcessFinished 是 workflow 终态事件主题（按口径 <prefix>.workflow.<事件>.v1 拼装）。 | TopicProcessFinished is the terminal event topic of the workflow (assembled according to the format <prefix>.workflow.<event>.v1).
@@ -44,7 +44,7 @@ func (s *Service) ApplyResult(ctx context.Context, evt ProcessFinishedEvent) (bo
 	}
 	bizID := strings.TrimSpace(evt.BizID)
 	if bizID == "" || evt.TenantID <= 0 {
-		return false, errcode.New(errcode.CodeInvalidArgument, "事件缺少 bizId 或 tenantId")
+		return false, errcode.New(errcode.CodeInvalidArgument, "event is missing bizId or tenantId")
 	}
 	var approveTime *time.Time
 	if target == model.StatusApproved || target == model.StatusRejected {
@@ -141,7 +141,7 @@ func (s *Service) findPaymentByNo(ctx context.Context, tenantID int64, payNo str
 			return &list[i], nil
 		}
 	}
-	return nil, errcode.Newf(errcode.CodeNotFound, "付款单不存在: %s", payNo)
+	return nil, errcode.Newf(errcode.CodeNotFound, "payment order does not exist: %s", payNo)
 }
 
 // parseEventTime 解析事件结束时间，缺失或非法时回退到当前时间。 | parseEventTime parses the event end time; if missing or invalid, it falls back to the current time.
@@ -175,7 +175,7 @@ func (h *EventConsumer) Handle(ctx context.Context, msg *mqx.Message) error {
 		eventID = strings.TrimSpace(string(msg.Key))
 	}
 	if eventID == "" {
-		return errcode.New(errcode.CodeInvalidArgument, "事件缺少 event_id，无法保证幂等")
+		return errcode.New(errcode.CodeInvalidArgument, "event is missing event_id; idempotency cannot be guaranteed")
 	}
 	var evt ProcessFinishedEvent
 	if err := json.Unmarshal(msg.Value, &evt); err != nil {

@@ -79,8 +79,8 @@ type Config struct {
 // Load 从环境变量加载配置并校验。 | Load loads and validates the configuration from the environment variable.
 func Load() (*Config, error) {
 	c := &Config{
-		Env:         StringEnv("PLATFORM_ENV", EnvDev),
-		ServiceName: StringEnv("SERVICE_NAME", "platform"),
+		Env:         StringEnv("STRATA_ENV", EnvDev),
+		ServiceName: StringEnv("SERVICE_NAME", "strata"),
 		HTTP: HTTPConfig{
 			Port:            IntEnv("HTTP_PORT", 8080),
 			ReadTimeout:     DurationEnv("HTTP_READ_TIMEOUT", 15*time.Second),
@@ -101,14 +101,14 @@ func Load() (*Config, error) {
 			DB:       IntEnv("REDIS_DB", 0),
 		},
 		JWT: JWTConfig{
-			Issuer:    StringEnv("JWT_ISSUER", "platform"),
+			Issuer:    StringEnv("JWT_ISSUER", "strata"),
 			Secret:    StringEnv("JWT_SECRET", ""),
 			AccessTTL: DurationEnv("JWT_ACCESS_TTL", 2*time.Hour),
 		},
 		Kafka: KafkaConfig{
 			Brokers:  CSVEnv("KAFKA_BROKERS", nil),
 			GroupID:  StringEnv("KAFKA_GROUP_ID", ""),
-			ClientID: StringEnv("KAFKA_CLIENT_ID", "platform"),
+			ClientID: StringEnv("KAFKA_CLIENT_ID", "strata"),
 		},
 		OTel: OTelConfig{
 			Enabled:     BoolEnv("OTEL_ENABLED", false),
@@ -127,7 +127,7 @@ func (c *Config) Validate() error {
 	switch c.Env {
 	case EnvDev, EnvTest, EnvProd:
 	default:
-		return fmt.Errorf("config: PLATFORM_ENV=%q 非法，可选 dev/test/prod", c.Env)
+		return fmt.Errorf("config: STRATA_ENV=%q 非法，可选 dev/test/prod", c.Env)
 	}
 	if c.HTTP.Port <= 0 || c.HTTP.Port > 65535 {
 		return fmt.Errorf("config: HTTP_PORT=%d 非法", c.HTTP.Port)

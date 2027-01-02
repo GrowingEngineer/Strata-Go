@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"platform/pkg/authx"
+	"strata/pkg/authx"
 )
 
 // traceHeader 是链路 ID 头。 | traceHeader is the link ID header.

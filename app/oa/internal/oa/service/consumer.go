@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"platform/app/oa/internal/oa/model"
-	"platform/pkg/errcode"
-	"platform/pkg/mqx"
+	"strata/app/oa/internal/oa/model"
+	"strata/pkg/errcode"
+	"strata/pkg/mqx"
 )
 
 // TopicProcessFinished 是 workflow 终态事件主题（按口径 <prefix>.workflow.<事件>.v1 拼装）。 | TopicProcessFinished is the terminal event topic of the workflow (assembled according to the format <prefix>.workflow.<event>.v1).
@@ -41,7 +41,7 @@ func (s *Service) ApplyResult(ctx context.Context, evt ProcessFinishedEvent) (bo
 	}
 	bizID := strings.TrimSpace(evt.BizID)
 	if bizID == "" || evt.TenantID <= 0 {
-		return false, errcode.New(errcode.CodeInvalidArgument, "事件缺少 bizId 或 tenantId")
+		return false, errcode.New(errcode.CodeInvalidArgument, "event is missing bizId or tenantId")
 	}
 	var approveTime *time.Time
 	if target == model.StatusApproved || target == model.StatusRejected {
@@ -114,7 +114,7 @@ func (h *EventConsumer) Handle(ctx context.Context, msg *mqx.Message) error {
 		eventID = strings.TrimSpace(string(msg.Key))
 	}
 	if eventID == "" {
-		return errcode.New(errcode.CodeInvalidArgument, "事件缺少 event_id，无法保证幂等")
+		return errcode.New(errcode.CodeInvalidArgument, "event is missing event_id; idempotency cannot be guaranteed")
 	}
 	var evt ProcessFinishedEvent
 	if err := json.Unmarshal(msg.Value, &evt); err != nil {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"platform/pkg/dbx"
+	"strata/pkg/dbx"
 )
 
 // OutboxRecord 是待写入 sys_outbox 的终态事件。 | OutboxRecord is the end-state event for the sys_outbox to be written.

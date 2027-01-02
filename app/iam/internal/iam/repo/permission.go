@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"platform/app/iam/internal/iam/model"
-	"platform/pkg/dbx"
+	"strata/app/iam/internal/iam/model"
+	"strata/pkg/dbx"
 )
 
 const permissionColumns = "id, tenant_id, parent_id, perm_type, code, name, path, http_method, sort_no, create_time"

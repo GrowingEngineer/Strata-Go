@@ -1,19 +1,18 @@
 // Package datascope 提供跨业务服务复用的数据权限解析能力。 | The Package datascope provides data permission parsing capabilities for cross-business service reuse.
 //
 // 该包从 workflow 服务的 DataScopeResolver 原样抽出，行为保持一致： | This package is extracted 그대로 from the DataScopeResolver of the workflow service, keeping the behavior consistent:
-// 只读查询 platform_iam 的角色数据权限（iam_user_role + iam_data_scope）， | Read-only query of role data permissions (iam_user_role, iam_data_scope) in platform_iam.
+// 只读查询 strata_iam 的角色数据权限（iam_user_role + iam_data_scope）， | Read-only query of role data permissions (iam_user_role, iam_data_scope) in strata_iam.
 // 结合组织闭包（iam_org_closure）展开子树，最终产出 authx.OrgFilter。 | Expand the subtree by combining the organization closure (iam_org_closure), and ultimately produce authx.OrgFilter.
 // 业务服务（oa / finance / operation）直接复用，避免各自重复实现。 | Business services (OA / finance / operation) are directly reused to avoid repeated implementation by each.
 package datascope
 
 import (
 	"context"
-	"fmt"
 	"sort"
 
-	"platform/pkg/authx"
-	"platform/pkg/dbx"
-	"platform/pkg/errcode"
+	"strata/pkg/authx"
+	"strata/pkg/dbx"
+	"strata/pkg/errcode"
 )
 
 // ScopeCustom 是 IAM 数据权限中的自定义组织范围，与 iam_data_scope.scope_type 对应。 | ScopeCustom is the custom organization scope in IAM data permissions, corresponding to iam_data_scope.scope_type.
@@ -29,7 +28,7 @@ type Scope struct {
 }
 
 // Source 是数据权限解析所需的只读数据来源，由仓储以跨库只读方式实现： | Source is the read-only data source required for data permission parsing, implemented by the warehouse in a cross-database read-only manner:
-// 角色数据权限来自 platform_iam.iam_data_scope，子树展开来自 platform_iam.iam_org_closure。 | Role data permissions come from platform_iam.iam_data_scope, and subtree expansion comes from platform_iam.iam_org_closure.
+// 角色数据权限来自 strata_iam.iam_data_scope，子树展开来自 strata_iam.iam_org_closure。 | Role data permissions come from strata_iam.iam_data_scope, and subtree expansion comes from strata_iam.iam_org_closure.
 type Source interface {
 	// ListDataScopesByUser 返回用户在指定租户下全部角色的数据权限配置。 | ListDataScopesByUser returns all role data permission configurations of a user under a specified tenant.
 	ListDataScopesByUser(ctx context.Context, q dbx.Querier, tenantID, userID int64) ([]Scope, error)
@@ -50,14 +49,14 @@ func NewResolver(src Source) *Resolver {
 // Resolve 按当前登录人的角色数据权限产出组织过滤条件。 | Resolve outputs organizational filter criteria based on the current login's role, data, permissions, and permissions.
 func (r *Resolver) Resolve(ctx context.Context, claims *authx.Claims) (authx.OrgFilter, error) {
 	if claims == nil {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "缺少登录信息")
+		return authx.OrgFilter{}, errcode.New(errcode.CodeUnauthenticated, "missing login information")
 	}
 	if r == nil || r.src == nil {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, "数据权限解析器未装配")
+		return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, "data scope resolver is not configured")
 	}
 	scopes, err := r.src.ListDataScopesByUser(ctx, nil, claims.CompanyID, claims.UserID)
 	if err != nil {
-		return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, fmt.Sprintf("查询数据权限失败: %v", err))
+		return authx.OrgFilter{}, errcode.Newf(errcode.CodeInternal, "failed to query data scope: %v", err)
 	}
 	return BuildFilter(claims.CompanyID, claims.OrgID, claims.OrgPath, scopes,
 		func(rootID int64) ([]int64, error) {
@@ -136,13 +135,13 @@ func BuildFilter(
 		case authx.ScopeDeptAndSub, authx.ScopeSelfAndSub:
 			needSubtree = true
 			if err := expand(orgID); err != nil {
-				return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, fmt.Sprintf("展开组织子树失败: %v", err))
+				return authx.OrgFilter{}, errcode.Newf(errcode.CodeInternal, "failed to expand organization subtree: %v", err)
 			}
 		case ScopeCustom:
 			needSubtree = true
 			for _, id := range scope.OrgIDs {
 				if err := expand(id); err != nil {
-					return authx.OrgFilter{}, errcode.New(errcode.CodeInternal, fmt.Sprintf("展开组织子树失败: %v", err))
+					return authx.OrgFilter{}, errcode.Newf(errcode.CodeInternal, "failed to expand organization subtree: %v", err)
 				}
 			}
 		case authx.ScopeSelf:

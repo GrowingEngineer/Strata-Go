@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"platform/app/notify/internal/notify/channel"
-	"platform/app/notify/internal/notify/repo"
-	"platform/pkg/authx"
-	"platform/pkg/mqx"
+	"strata/app/notify/internal/notify/channel"
+	"strata/app/notify/internal/notify/repo"
+	"strata/pkg/authx"
+	"strata/pkg/mqx"
 )
 
 // 默认参数。 | Default parameters.
@@ -18,9 +18,9 @@ const (
 	// DefaultEventReceiver 是流程事件缺少接收人时的兜底接收人（默认租户管理员）。 | DefaultEventReceiver is the fallback recipient for process events when there is no receiver (the default tenant administrator).
 	DefaultEventReceiver int64 = 1
 	// DefaultConsumerGroup 是事件消费默认消费组。 | DefaultConsumerGroup is the default consumer group for event consumption.
-	DefaultConsumerGroup = "platform-notify"
+	DefaultConsumerGroup = "strata-notify"
 	// DefaultTaskConsumerGroup 是待办事件消费默认消费组，与终态事件分组隔离，避免分区被抢占。 | DefaultTaskConsumerGroup is the default consumer group for pending event consumption, isolated from the terminal event groups to avoid partition preemption.
-	DefaultTaskConsumerGroup = "platform-notify-task"
+	DefaultTaskConsumerGroup = "strata-notify-task"
 )
 
 // 事件主题：按命名口径 <prefix>.<域>.<事件>.v1 由 mqx.TopicFor 拼装（域与 app/ 目录同名）。 | Event Theme: According to the naming convention <prefix>.<domain>.<event>.v1, assembled by mqx.TopicFor (the domain is the same as the app/ directory).
@@ -63,7 +63,7 @@ func New(opts Options, r *repo.Repo) (*Service, error) {
 	}
 	issuer := opts.TokenIssuer
 	if issuer == "" {
-		issuer = "platform"
+		issuer = "strata"
 	}
 	ttl := opts.TokenTTL
 	if ttl <= 0 {
