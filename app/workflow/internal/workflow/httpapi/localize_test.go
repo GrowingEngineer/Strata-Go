@@ -16,9 +16,11 @@ func TestLocalizeNodeName(t *testing.T) {
 	}{
 		{i18n.LocaleEN, "审批", "Approve"},
 		{i18n.LocaleEN, "财务总监", "Finance Director"},
+		{i18n.LocaleEN, "AI 风险检查", "AI Risk Check"},
 		{i18n.LocaleEN, "Approve", "Approve"},
 		{i18n.LocaleEN, "自定义审批", "自定义审批"},
 		{i18n.LocaleZH, "Approve", "审批"},
+		{i18n.LocaleZH, "AI Risk Check", "AI 风险检查"},
 		{i18n.LocaleZH, "审批", "审批"},
 		{i18n.LocaleZH, "", ""},
 	}
@@ -34,11 +36,13 @@ func TestLocalizeResponses(t *testing.T) {
 		CurrentNode: &model.ProcessNode{NodeKey: "n1", NodeName: "普通审批"},
 		Tasks:       []model.ProcessTask{{NodeName: "审批"}},
 		Records:     []model.ProcessRecord{{NodeName: "部门经理"}},
+		AITasks:     []model.AITask{{NodeName: "AI 摘要"}},
 	}
 	localizeInstanceDetail(i18n.LocaleEN, detail)
 	if detail.CurrentNode.NodeName != "Normal Approval" ||
 		detail.Tasks[0].NodeName != "Approve" ||
-		detail.Records[0].NodeName != "Department Manager" {
+		detail.Records[0].NodeName != "Department Manager" ||
+		detail.AITasks[0].NodeName != "AI Summary" {
 		t.Errorf("unexpected localized detail: %+v", detail)
 	}
 	def := &service.DefDetail{Nodes: []model.ProcessNode{{NodeName: "开始"}, {NodeName: "结束"}}}

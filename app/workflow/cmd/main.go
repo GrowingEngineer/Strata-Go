@@ -82,13 +82,17 @@ func run() error {
 	scope := service.NewDataScopeResolver(store)
 
 	svc, err := service.New(service.Options{
-		TokenIssuer: cfg.JWT.Issuer,
-		TokenSecret: cfg.JWT.Secret,
-		TokenTTL:    cfg.JWT.AccessTTL,
+		TokenIssuer:     cfg.JWT.Issuer,
+		TokenSecret:     cfg.JWT.Secret,
+		TokenTTL:        cfg.JWT.AccessTTL,
+		InternalToken:   config.StringEnv("INTERNAL_API_TOKEN", ""),
+		AIAllowedModels: config.CSVEnv("AI_VLLM_ALLOWED_MODELS", nil),
 	}, store, scope)
 	if err != nil {
 		return err
 	}
+	// 后台扫描超时的 AI 节点任务，按 fail_open 执行兜底推进。 | Background sweep of overdue AI node tasks, applying fail_open fallback progression.
+	svc.StartAISweeper(ctx)
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", port),

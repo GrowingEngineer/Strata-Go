@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ type InstanceDetail struct {
 	CurrentNode *model.ProcessNode    `json:"current_node,omitempty"`
 	Tasks       []model.ProcessTask   `json:"tasks"`
 	Records     []model.ProcessRecord `json:"records"`
+	// AITasks 是该实例的 AI 节点任务（含失败/超时/重试记录）。 | AITasks are the AI node tasks of the instance (including failure/timeout/retry records).
+	AITasks []model.AITask `json:"ai_tasks,omitempty"`
 }
 
 // InstListFilter 是流程实例列表筛选条件。 | InstListFilter is a filter condition for the process instance list.
@@ -86,8 +89,9 @@ func (s *Service) GetInstance(ctx context.Context, claims *authx.Claims, id int6
 	}
 
 	var currentNode *model.ProcessNode
+	var nodes []model.ProcessNode
 	if inst.CurrentNodeKey != nil && *inst.CurrentNodeKey != "" {
-		nodes, err := s.repo.ListNodesByDefID(ctx, nil, inst.DefID)
+		nodes, err = s.repo.ListNodesByDefID(ctx, nil, inst.DefID)
 		if err != nil {
 			return nil, translateRepoErr(err, "failed to query process nodes")
 		}
@@ -98,7 +102,33 @@ func (s *Service) GetInstance(ctx context.Context, claims *authx.Claims, id int6
 			}
 		}
 	}
-	return &InstanceDetail{Inst: inst, CurrentNode: currentNode, Tasks: tasks, Records: records}, nil
+	aiTasks, err := s.repo.ListAITasksByInst(ctx, nil, tenantID, inst.ID)
+	if err != nil {
+		return nil, translateRepoErr(err, "failed to query AI tasks")
+	}
+	if len(aiTasks) > 0 {
+		if nodes == nil {
+			if nodes, err = s.repo.ListNodesByDefID(ctx, nil, inst.DefID); err != nil {
+				return nil, translateRepoErr(err, "failed to query process nodes")
+			}
+		}
+		nodeNames := make(map[string]string, len(nodes))
+		nodeTaskTypes := make(map[string]string, len(nodes))
+		for i := range nodes {
+			nodeNames[nodes[i].NodeKey] = nodes[i].NodeName
+			if len(nodes[i].AIConfig) > 0 {
+				var cfg aiConfigView
+				if err := json.Unmarshal(nodes[i].AIConfig, &cfg); err == nil {
+					nodeTaskTypes[nodes[i].NodeKey] = cfg.TaskType
+				}
+			}
+		}
+		for i := range aiTasks {
+			aiTasks[i].NodeName = nodeNames[aiTasks[i].NodeKey]
+			aiTasks[i].TaskType = nodeTaskTypes[aiTasks[i].NodeKey]
+		}
+	}
+	return &InstanceDetail{Inst: inst, CurrentNode: currentNode, Tasks: tasks, Records: records, AITasks: aiTasks}, nil
 }
 
 // ensureVisible 校验当前登录人是否有权查看该实例详情： | ensureVisible checks whether the current login user has permission to view the instance details:
@@ -150,6 +180,9 @@ func (s *Service) CancelInstance(ctx context.Context, claims *authx.Claims, id i
 
 	err = s.repo.WithTx(ctx, func(ctx context.Context, tx dbx.Querier) error {
 		if err := s.repo.CancelAllPendingTasks(ctx, tx, tenantID, inst.ID); err != nil {
+			return err
+		}
+		if _, err := s.repo.CancelPendingAITasks(ctx, tx, tenantID, inst.ID, time.Now()); err != nil {
 			return err
 		}
 		operatorID := claims.UserID

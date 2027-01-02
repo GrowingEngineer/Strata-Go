@@ -31,6 +31,8 @@ type NodeInput struct {
 	// 前端无法区分「坐标就是 0」与「没有坐标」。 | The front end cannot distinguish between "coordinate is 0" and "no coordinate".
 	PositionX int `json:"position_x"`
 	PositionY int `json:"position_y"`
+	// AIConfig 是 AI 节点配置，仅 node_type=AI 时允许且必须提供。 | AIConfig is the AI node config, allowed and required only when node_type=AI.
+	AIConfig json.RawMessage `json:"ai_config,omitempty"`
 }
 
 // EdgeInput 是创建流程定义时的连线入参。 | EdgeInput is a connected input parameter when creating a flow definition.
@@ -276,6 +278,16 @@ func buildDefinitionNodes(inputs []NodeInput, edgeInputs []EdgeInput) ([]model.P
 		if nodeType == model.NodeTypeApproval && len(in.AssigneeValue) == 0 {
 			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "approval node %s must configure assignee_value", nodeKey)
 		}
+		var aiConfig json.RawMessage
+		if nodeType == model.NodeTypeAI {
+			trimmed := strings.TrimSpace(string(in.AIConfig))
+			if trimmed == "" || trimmed == "null" {
+				return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "AI node %s must configure ai_config", nodeKey)
+			}
+			aiConfig = in.AIConfig
+		} else if len(strings.TrimSpace(string(in.AIConfig))) > 0 && strings.TrimSpace(string(in.AIConfig)) != "null" {
+			return nil, nil, errcode.Newf(errcode.CodeInvalidArgument, "non-AI node %s cannot configure ai_config", nodeKey)
+		}
 
 		nodes = append(nodes, model.ProcessNode{
 			NodeKey:       nodeKey,
@@ -291,6 +303,7 @@ func buildDefinitionNodes(inputs []NodeInput, edgeInputs []EdgeInput) ([]model.P
 			SortNo:        sortNo,
 			PositionX:     in.PositionX,
 			PositionY:     in.PositionY,
+			AIConfig:      aiConfig,
 		})
 	}
 
@@ -335,6 +348,15 @@ func translateRepoErr(err error, message string) error {
 	}
 }
 
+// formFieldExists 判断表单 schema 是否声明了指定顶层字段。 | formFieldExists reports whether the form schema declares the given top-level field.
+func formFieldExists(schema *FormSchema, name string) bool {
+	if schema == nil {
+		return false
+	}
+	_, ok := schema.Properties[name]
+	return ok
+}
+
 // optionalString 把空字符串转为 nil，保持可空列语义。 | optionalString converts an empty string to nil, maintaining nullable column semantics.
 func optionalString(v string) *string {
 	trimmed := strings.TrimSpace(v)
@@ -359,15 +381,31 @@ func (s *Service) validateDef(ctx context.Context, q dbx.Querier, tenantID int64
 	nodes []model.ProcessNode, edges []model.ProcessEdge) error {
 	var hasStart, hasEnd, hasApproval bool
 	keys := make(map[string]struct{}, len(nodes))
+	aiResultVars := make(map[string]string)
 	for i := range nodes {
-		keys[nodes[i].NodeKey] = struct{}{}
-		switch nodes[i].NodeType {
+		node := &nodes[i]
+		keys[node.NodeKey] = struct{}{}
+		switch node.NodeType {
 		case model.NodeTypeStart:
 			hasStart = true
 		case model.NodeTypeEnd:
 			hasEnd = true
 		case model.NodeTypeApproval:
 			hasApproval = true
+		case model.NodeTypeAI:
+			// 校验 ai_config 并登记结果变量，供后续 CONDITION 引用。 | Validate ai_config and register the result variable for later CONDITION references.
+			cfg, err := validateAIConfig(node.NodeKey, node.AIConfig, s.opts.AIAllowedModels)
+			if err != nil {
+				return err
+			}
+			if _, dup := aiResultVars[cfg.ResultVar]; dup {
+				return errcode.Newf(errcode.CodeInvalidArgument, "AI result variable %s is defined more than once", cfg.ResultVar)
+			}
+			aiResultVars[cfg.ResultVar] = node.NodeKey
+		default:
+			if len(strings.TrimSpace(string(node.AIConfig))) > 0 && strings.TrimSpace(string(node.AIConfig)) != "null" {
+				return errcode.Newf(errcode.CodeInvalidArgument, "non-AI node %s cannot configure ai_config", node.NodeKey)
+			}
 		}
 	}
 	if !hasStart {
@@ -385,6 +423,15 @@ func (s *Service) validateDef(ctx context.Context, q dbx.Querier, tenantID int64
 		return err
 	}
 	allowedVars := ConditionVars(schema)
+	for varName, nodeKey := range aiResultVars {
+		if _, builtin := builtinVars[varName]; builtin {
+			return errcode.Newf(errcode.CodeInvalidArgument, "Result variable %s of AI node %s conflicts with a built-in variable", nodeKey, varName)
+		}
+		if formFieldExists(schema, varName) {
+			return errcode.Newf(errcode.CodeInvalidArgument, "Result variable %s of AI node %s conflicts with a form field", nodeKey, varName)
+		}
+		allowedVars[varName] = struct{}{}
+	}
 
 	defaults := make(map[string]int, len(nodes))
 	for i := range edges {

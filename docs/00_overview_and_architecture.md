@@ -42,13 +42,14 @@ No Java and no Nacos; service registration and configuration discovery are handl
 | bi | `app/bi` | 8088 | `biz_bi` + ClickHouse `bi` | Metric definitions, queries, series/compare/detail, dashboard rendering, overview |
 | etl | `app/etl` | 8089 | `biz_bi` + ClickHouse `bi` | Built-in extraction jobs, watermarks, run logs, scheduled execution |
 | basedata | `app/basedata` | 8090 | `strata_base` | Dictionaries, unified serial numbers, audit log, API call log query and statistics |
+| ai | `app/ai` | 8091 | `strata_ai` (also reads/writes `strata_wf.wf_ai_task`) | Workflow AI nodes (vLLM calls and callbacks), MCP tool gateway (PAT, tool registry, delegated identity, R1 write confirmation), quotas and audit |
 | outbox | `app/outbox` | — | `sys_outbox` in every business database | Polls outbox tables and publishes to Kafka (`OUTBOX_MODE=kafka`) |
 
 Infrastructure containers (`deploy/docker-compose.yml`, all bound to `127.0.0.1`):
 
 | Component | Port | Container name | Notes |
 | --- | --- | --- | --- |
-| MySQL | 3306 | strata-mysql | 9 business databases |
+| MySQL | 3306 | strata-mysql | 10 business databases |
 | Redis | 6379 | strata-redis | Sessions, idempotency keys |
 | etcd | 2379 | strata-etcd | Configuration discovery |
 | Kafka | 9092 | strata-kafka | Dual listeners: INTERNAL `kafka:9092` (inside containers) / HOST `127.0.0.1:9092` (host) |
@@ -109,19 +110,20 @@ Code size (excluding test files):
 
 ## 4. Data Model Overview
 
-MySQL: 9 databases, 66 tables in total (measured via `information_schema`):
+MySQL: 10 databases, 73 tables in total (measured via `information_schema`):
 
 | Database | Tables | Main tables |
 | --- | --- | --- |
 | `strata_iam` | 13 | `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client`, `sys_outbox`, `sys_idempotent` |
 | `strata_base` | 7 | `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log`, `sys_outbox`, `sys_idempotent` |
-| `strata_wf` | 11 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `sys_outbox`, `sys_idempotent` |
+| `strata_wf` | 12 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `wf_ai_task`, `sys_outbox`, `sys_idempotent` |
 | `strata_file` | 3 | `sys_file`, `sys_outbox`, `sys_idempotent` |
 | `strata_notify` | 5 | `notify_template`, `notify_message`, `notify_send_log`, `sys_outbox`, `sys_idempotent` |
 | `biz_oa` | 4 | `oa_leave`, `oa_document`, `sys_outbox`, `sys_idempotent` |
 | `biz_finance` | 12 | `fin_account`, `fin_period`, `fin_budget`, `fin_budget_exec`, `fin_invoice`, `fin_expense`, `fin_expense_item`, `fin_payment`, `fin_voucher`, `fin_voucher_entry`, `sys_outbox`, `sys_idempotent` |
 | `biz_operation` | 6 | `op_contract`, `op_project`, `op_target`, `op_biz_data`, `sys_outbox`, `sys_idempotent` |
 | `biz_bi` | 5 | `bi_metric_def`, `bi_dashboard`, `etl_job`, `sys_outbox`, `sys_idempotent` |
+| `strata_ai` | 6 | `ai_tool`, `ai_tool_call`, `ai_pending_action`, `ai_pat`, `sys_outbox`, `sys_idempotent` |
 
 ClickHouse database `bi`, 4 tables: `bi_detail` (detail), `bi_agg` (pre-aggregates), `etl_watermark` (watermarks), `etl_run_log` (run logs).
 
@@ -169,6 +171,22 @@ bi service reads bi_agg / bi_detail → /query, /query/series, /query/compare, /
 
 Metric and dashboard definitions live in MySQL `biz_bi`; all queries pass parameter allow-list validation (metric code, aggregation, granularity, source table, column names), and invalid input uniformly returns 400/40001.
 
+### 5.5 AI Nodes and MCP Tool Flow
+
+```
+workflow definition with an AI node (ai_config) -> approval advances into the AI node
+  1. workflow writes wf_ai_task(PENDING) + sys_outbox (strata.ai.workflow.request.v1, task_id only) in one transaction
+  2. ai consumes -> fetches context via workflow internal endpoint -> calls intranet vLLM (OpenAI-compatible) for schema-constrained output
+  3. ai calls back /internal/workflow/ai-tasks/{id}/result -> workflow CAS-writes result, wf_process_var and an AI_SUGGEST record
+  4. routing follows edge conditions (e.g. ai_risk.level == "HIGH"); the 30s sweeper applies fail_open fallback on timeout
+
+External agent / MCP client -> POST /api/v1/ai/mcp (Authorization: Bearer plat_pat_xxx)
+  -> gateway validates the PAT prefix and forwards (only /api/v1/ai/mcp is allowed) -> ai verifies hash, expiry and scopes
+  -> ai calls IAM /internal/iam/claims for fresh roles and data scope -> tools/list / tools/call
+  -> R0 tools execute immediately via a 60s ai_actor JWT (audited in ai_tool_call and gateway sys_api_log)
+  -> R1 tools create ai_pending_action(PENDING_CONFIRM); the user confirms in web #/strata/ai-actions before any business write
+```
+
 ## 6. Shared Conventions
 
 Response envelope: `{"code":0,"message":"ok","data":{...}}`; pagination uniformly uses `{list,total,page,page_size,total_page}`.
@@ -185,6 +203,7 @@ Error codes (`pkg/errcode`):
 | 40401 | 404 | Resource not found |
 | 40901 | 409 | Conflict (duplicate, state not allowed) |
 | 41201 | 412 | Precondition not met (e.g. duplicate posting, duplicate voucher generation, job disabled) |
+| 41001 | 410 | Resource expired (e.g. pending action expired) |
 | 42901 | 429 | Rate limited |
 | 50001 | 500 | Internal error |
 

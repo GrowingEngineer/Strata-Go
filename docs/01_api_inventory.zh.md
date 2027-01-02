@@ -2,7 +2,7 @@
 
 # 企业一体化平台 · 接口总清单
 
-> 自动提取自源码路由注册语句（`HandleFunc`），共 **174 个路由**（不含各服务 `/healthz`）。
+> 自动提取自源码路由注册语句（`HandleFunc`），共 **185 个路由**（不含各服务 `/healthz` 与 `/internal/*` 内部接口）。
 > 所有业务接口统一前缀 `/api/v1/<service>`，经 gateway `http://127.0.0.1:8080` 访问；直连服务端口亦可，但需自行携带 JWT。
 > 除 `/api/v1/iam/auth/login` 外，其余接口均需 `Authorization: Bearer <token>`。
 
@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 网关（gateway） | 8080 | 1 | `—` |
 | 身份权限（iam） | 8081 | 23 | `/api/v1/iam` |
-| 流程引擎（workflow） | 8082 | 21 | `/api/v1/workflow` |
+| 流程引擎（workflow） | 8082 | 22 | `/api/v1/workflow` |
 | 基础数据（basedata） | 8090 | 16 | `/api/v1/basedata` |
 | 文件（file） | 8085 | 8 | `/api/v1/file` |
 | 通知（notify） | 8086 | 9 | `/api/v1/notify` |
@@ -21,9 +21,10 @@
 | 经营（operation） | 8087 | 25 | `/api/v1/operation` |
 | 指标分析（bi） | 8088 | 16 | `/api/v1/bi` |
 | 数据集成（etl） | 8089 | 8 | `/api/v1/etl` |
-| **合计** | — | **174** | — |
+| AI 服务（ai） | 8091 | 10 | `/api/v1/ai` |
+| **合计** | — | **185** | — |
 
-健康检查：11 个 HTTP 服务均提供 `GET /healthz`；gateway 另提供 `GET /gateway/routes`（当前路由表）与 `GET /metrics`。
+健康检查：12 个 HTTP 服务均提供 `GET /healthz`；gateway 另提供 `GET /gateway/routes`（当前路由表）与 `GET /metrics`。
 
 ---
 
@@ -67,6 +68,7 @@
 | --- | --- |
 | GET | `/api/v1/workflow/ccs` |
 | POST | `/api/v1/workflow/ccs/{id}/read` |
+| POST | `/api/v1/workflow/ai-tasks/{id}/retry` |
 | GET | `/api/v1/workflow/defs` |
 | POST | `/api/v1/workflow/defs` |
 | GET | `/api/v1/workflow/defs/{id}` |
@@ -255,3 +257,20 @@
 | POST | `/api/v1/etl/jobs/{id}/run` |
 | GET | `/api/v1/etl/jobs/{id}/watermark` |
 | GET | `/api/v1/etl/summary` |
+
+## AI 服务（ai，端口 8091）
+
+| 方法 | 路径 |
+| --- | --- |
+| POST | `/api/v1/ai/mcp` |
+| GET | `/api/v1/ai/actions` |
+| GET | `/api/v1/ai/actions/{id}` |
+| POST | `/api/v1/ai/actions/{id}/confirm` |
+| POST | `/api/v1/ai/actions/{id}/reject` |
+| GET | `/api/v1/ai/pats` |
+| POST | `/api/v1/ai/pats` |
+| DELETE | `/api/v1/ai/pats/{id}` |
+| GET | `/api/v1/ai/tools` |
+| PUT | `/api/v1/ai/tools/{name}` |
+
+> 说明：`POST /api/v1/ai/mcp` 仅接受 PAT（`plat_pat_*`），JWT 调用返回 401 `MCP_REQUIRES_PAT`；其余接口走 JWT 会话（工具管理仅 `admin`/`super_admin`）。服务间内部接口不列入上表：`POST /internal/iam/claims`（iam）、`POST /internal/workflow/ai-tasks/{id}/context` 与 `/result`（workflow），均要求 `X-Internal-Token`。

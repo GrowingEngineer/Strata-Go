@@ -24,6 +24,7 @@ const (
 	CodeNotFound           Code = 40401
 	CodeConflict           Code = 40901
 	CodeFailedPrecondition Code = 41201
+	CodeGone               Code = 41001
 	CodeResourceExhausted  Code = 42901
 	CodeInternal           Code = 50001
 	CodeNotImplemented     Code = 50101
@@ -66,6 +67,8 @@ func (c Code) Message() string {
 		return "Resource not found"
 	case CodeConflict:
 		return "Resource conflict"
+	case CodeGone:
+		return "Resource expired or does not exist"
 	case CodeFailedPrecondition:
 		return "Precondition failed"
 	case CodeResourceExhausted:
@@ -103,6 +106,8 @@ func (c Code) HTTPStatus() int {
 		return http.StatusNotFound
 	case CodeConflict:
 		return http.StatusConflict
+	case CodeGone:
+		return http.StatusGone
 	case CodeFailedPrecondition:
 		return http.StatusPreconditionFailed
 	case CodeResourceExhausted:
@@ -135,7 +140,7 @@ func (c Code) GRPCCode() int32 {
 		return grpcNotFound
 	case CodeConflict:
 		return grpcAlreadyExists
-	case CodeFailedPrecondition:
+	case CodeGone, CodeFailedPrecondition:
 		return grpcFailedPrecondition
 	case CodeResourceExhausted:
 		return grpcResourceExhausted

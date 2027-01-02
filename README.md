@@ -13,7 +13,7 @@ A Go back-end integrated management strata for an enterprise of roughly 500 peop
 | Decision | Conclusion |
 |---|---|
 | Language | Go (`go.mod` requires Go 1.26.5, single module `strata`) |
-| Primary database | MySQL 8.0, one independent database per service, 9 databases / 66 tables in total (`schema/mysql_schema.sql` 63 tables + `schema/03_notify.sql` 3 incremental tables) |
+| Primary database | MySQL 8.0, one independent database per service, 10 databases / 73 tables in total (`schema/mysql_schema.sql` 70 tables + `schema/03_notify.sql` 3 incremental tables) |
 | Organization model | Single tenant, multiple organizations within the group (organization tree closure table + data-permission isolation) |
 | Deployment | Docker Compose (data persisted on a dedicated host data disk) |
 | Clients | PC only, no mobile reserved; notifications limited to in-app messages + e-mail |
@@ -31,7 +31,7 @@ Core domain    iam (unified auth / org / permissions)   workflow (the only appro
                                     │
 Business       oa (documents / leave)   finance (expense / budget / voucher / GL)   operation (contracts / projects / operations)
                                     │
-Capability     notify (in-app messages / e-mail)   file (MinIO attachments)   outbox (transactional message dispatcher)
+Capability     notify (in-app messages / e-mail)   file (MinIO attachments)   outbox (transactional message dispatcher)   ai (AI nodes / MCP tool gateway)
                                     │
 Data domain    Kafka + Debezium CDC → etl → ClickHouse (bi_detail / bi_agg) → bi (metric API, read-only)
 ```
@@ -48,8 +48,8 @@ Naming conventions (see `docs/naming_and_conventions.md`):
 
 | Object | Rule |
 |---|---|
-| MySQL | `strata_iam`, `strata_wf`, `strata_base`, `strata_file`, `strata_notify`, `biz_oa`, `biz_finance`, `biz_operation`, `biz_bi`; every database has its own `sys_outbox` and `sys_idempotent` |
-| Kafka Topic | `strata.<domain>.<event>.v1`, where `<domain>` matches the directory name under `app/`. Built in code by `pkg/mqx.TopicFor` from `KAFKA_TOPIC_PREFIX` (default `strata`); currently `strata.workflow.process.completed.v1` and `strata.workflow.task.created.v1` |
+| MySQL | `strata_iam`, `strata_wf`, `strata_base`, `strata_file`, `strata_notify`, `strata_ai`, `biz_oa`, `biz_finance`, `biz_operation`, `biz_bi`; every database has its own `sys_outbox` and `sys_idempotent` |
+| Kafka Topic | `strata.<domain>.<event>.v1`, where `<domain>` matches the directory name under `app/`. Built in code by `pkg/mqx.TopicFor` from `KAFKA_TOPIC_PREFIX` (default `strata`); currently `strata.workflow.process.completed.v1`, `strata.workflow.task.created.v1` and `strata.ai.workflow.request.v1` |
 | MinIO Bucket | `strata-file` (attachments), `strata-archive` (archive and exports) |
 | ClickHouse | Database `bi`; tables `bi_detail` (detail) and `bi_agg` (aggregates) |
 
@@ -89,6 +89,7 @@ What is actually implemented is mainly the **Go standard library + environment-v
 | `operation` | `net/http` | `authx`, `config`, `datascope`, `dbx`, `decimals`, `errcode`, `idgen`, `mqx`, `otelx`, `remote` | MySQL, Kafka, synchronous calls to workflow/finance |
 | `bi` | `net/http` | `authx`, `config`, `datascope`, `dbx`, `decimals`, `errcode`, `idgen`, `otelx`, `clickhouse-go/v2` | MySQL, ClickHouse |
 | `etl` | `net/http` | `authx`, `config`, `dbx`, `errcode`, `idgen`, `otelx`, `clickhouse-go/v2` | MySQL, ClickHouse |
+| `ai` | `net/http` | `authx`, `config`, `dbx`, `errcode`, `idgen`, `mqx`, `otelx`, `remote` | MySQL, Redis, Kafka, vLLM (OpenAI-compatible), IAM/workflow internal endpoints |
 
 **Gap versus the architecture document**: chapter 10 of `docs/system_architecture_design.md` plans go-zero, ent, Casbin, franz-go and asynq, none of which is in place (the actual stack is the lightweight Go standard library); etcd-based configuration and service registration in `pkg/config` is likewise unimplemented — the etcd container runs but no service calls it.
 
@@ -107,11 +108,12 @@ The table below reflects the actual repository code (not the planning documents)
 | `file` | `strata_file` | 8085 | Implemented | Attachment upload/presign/download/delete/complete, two MinIO buckets |
 | `notify` | `strata_notify` | 8086 | Implemented | Message templates, in-app message send/query/read, process-event consumption (SMTP settings left empty, pending integration) |
 | `outbox` | — | — | Implemented | Standalone transactional message dispatcher (works with `pkg/outbox`: scans each database for pending events, retries) |
-| `operation` | `biz_operation` | 8085 | Implemented | Contract management and receipts, projects and costs, operation targets and achievement rate, business-volume ledger and aggregates, operation overview (`/overview`) and status summary (`/summary`), bidirectional events with finance |
-| `bi` | `biz_bi` | 8086 | Implemented | Metric definitions, dashboard definitions and rendering, metric query/trends/compare/detail, home overview (ClickHouse + MySQL) |
-| `etl` | none (ClickHouse) | 8087 | Implemented | Sync job definitions, execution and run logs, watermark management, summary queries; writes ClickHouse `bi_detail` / `bi_agg` |
+| `operation` | `biz_operation` | 8087 | Implemented | Contract management and receipts, projects and costs, operation targets and achievement rate, business-volume ledger and aggregates, operation overview (`/overview`) and status summary (`/summary`), bidirectional events with finance |
+| `bi` | `biz_bi` | 8088 | Implemented | Metric definitions, dashboard definitions and rendering, metric query/trends/compare/detail, home overview (ClickHouse + MySQL) |
+| `etl` | none (ClickHouse) | 8089 | Implemented | Sync job definitions, execution and run logs, watermark management, summary queries; writes ClickHouse `bi_detail` / `bi_agg` |
+| `ai` | `strata_ai` | 8091 | Implemented | Workflow AI nodes (Kafka consumption, vLLM calls, schema validation, callbacks, timeout fallback), MCP tool gateway (PAT, tool registry, delegated identity, R1 write confirmation), quotas and audit |
 
-> Note: `bi` and `notify` share the default port 8086, and `file` and `operation` share 8085. Inside Docker Compose each service runs in its own container so there is no conflict; when starting several services locally with `make run`, set `<SVC>_HTTP_PORT` explicitly to avoid clashes.
+> Note: default ports are now spread across 8080-8091 as defined in `deploy/.env`; inside Docker Compose each service runs in its own container, so ports never clash.
 
 ## 5. Directory Structure
 
@@ -121,10 +123,10 @@ strata/
 ├── go.mod / go.work         # Go 1.26.5 single-module workspace
 ├── api/                     # protobuf contracts managed by buf (iam/workflow/oa/finance/operation/bi v1)
 ├── gen/go/                  # generated pb code
-├── app/<service>/           # 12 services: cmd entry + internal (httpapi/service/repo/model)
+├── app/<service>/           # 13 services (12 HTTP services + outbox dispatcher): cmd entry + internal (httpapi/service/repo/model)
 ├── pkg/                     # shared libraries: authx, datascope, config, dbx, decimals, errcode,
 │                            #         idgen, mqx, otelx, outbox, remote, session
-├── schema/                  # mysql_schema.sql (single DDL source for 9 databases / 63 tables), increments, seed_dev.sql
+├── schema/                  # mysql_schema.sql (single DDL source for 10 databases / 70 tables), ai_seed.sql (AI tool seeds), increments, seed_dev.sql
 ├── deploy/                  # docker-compose.yml, .env, mysql/init, clickhouse, monitoring, certs
 ├── docs/                    # architecture design, phase plan, naming conventions, prototype
 ├── backup/                  # business-data snapshots (see backup/README.md)
@@ -146,7 +148,7 @@ strata/
    docker compose --env-file .env up -d --build
    ```
 
-   On first start MySQL runs the scripts under `deploy/mysql/init/` in order: `01_schema.sql` (same SHA1 as `schema/mysql_schema.sql`, creates 9 databases / 63 tables), `02_grants.sql` (grants the `strata` account access to the remaining 8 databases, avoiding ERROR 1142), `03_notify.sql` (same SHA1 as `schema/03_notify.sql`, adds the 3 business tables of `strata_notify`, 66 tables in total).
+   On first start MySQL runs the scripts under `deploy/mysql/init/` in order: `01_schema.sql` (same SHA1 as `schema/mysql_schema.sql`, creates 10 databases / 70 tables), `02_grants.sql` (grants the `strata` account access to the remaining 9 databases, avoiding ERROR 1142), `03_notify.sql` (same SHA1 as `schema/03_notify.sql`, adds the 3 business tables of `strata_notify`, 73 tables in total), `04_ai_seed.sql` (same content as `schema/ai_seed.sql`, seeds 17 built-in AI tools).
 3. Optionally start observability components (Prometheus / Grafana / Loki / Tempo):
 
    ```bash
@@ -167,7 +169,7 @@ strata/
    make vet && make fmt    # static checks and formatting
    make run SVC=iam        # start a single service locally
    make gen-proto          # generate protobuf into gen/go with buf
-   make list               # list the 11 services managed by the Makefile (excluding outbox)
+   make list               # list the 12 services managed by the Makefile (excluding outbox)
    ```
 
 6. Health checks: `GET http://localhost:8080/healthz`; effective gateway routes: `GET http://localhost:8080/gateway/routes`; every business service exposes `GET /healthz`, and most expose `/metrics`.
@@ -188,6 +190,7 @@ All business requests go through the gateway `http://localhost:8080` with paths 
 3. **Starting an approval**: after defining and publishing processes and forms in `workflow`, OA leave goes `POST /api/v1/oa/leaves` → `POST /api/v1/oa/leaves/{id}/submit`; approvers fetch tasks via `GET /api/v1/workflow/tasks/todo` and call `POST /api/v1/workflow/tasks/{id}/approve` or `/reject`. The completion event flows outbox → Kafka back to the OA document status and triggers an in-app notification.
 4. **Finance closed loop**: `POST /api/v1/finance/expenses` creates an expense claim and submits it for approval → budget consumed → `POST /api/v1/finance/expenses/{id}/voucher` generates a balanced voucher → `POST /api/v1/finance/vouchers/{id}/post` posts it → `POST /api/v1/finance/periods/{year}/{month}/close` closes and locks the period; `GET /api/v1/finance/reports/trial-balance` returns the trial balance.
 5. **Shared capabilities**: dictionaries and serials via `/api/v1/basedata/dicts` and `/api/v1/basedata/serials/{biz_type}/next`; attachments via `/api/v1/file/files`; in-app messages via `/api/v1/notify/messages`.
+6. **AI capabilities**: the process designer can add an `AI` node with `ai_config` (model, prompt template, output JSON schema, tools, timeout and `fail_open`); external agents use a PAT against `POST /api/v1/ai/mcp`; R1 writes are confirmed by the owning user in web `#/strata/ai-actions`; see `docs/04_ai_agent_design.md`.
 6. **Front end**: `web/` is the Vue 3 + Vite + TypeScript + Element Plus implementation, documented in `web/README.md`; `docs/prototype/index.html` is the static prototype overview for reviewing interactions and API plans.
 
 ## 8. Roadmap and Acceptance Milestones

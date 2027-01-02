@@ -29,6 +29,9 @@ func New(svc *service.Service) *Handler { return &Handler{svc: svc} }
 func (h *Handler) Routes() http.Handler {
 	public := http.NewServeMux()
 	public.HandleFunc("GET /healthz", h.healthz)
+	// 内部接口（仅 ai 服务调用，X-Internal-Token 校验，不经网关）。 | Internal endpoints (called only by the ai service, X-Internal-Token checked, not via gateway).
+	public.HandleFunc("POST /internal/workflow/ai-tasks/{id}/context", h.internalAITaskContext)
+	public.HandleFunc("POST /internal/workflow/ai-tasks/{id}/result", h.internalAITaskResult)
 
 	protected := http.NewServeMux()
 	// 流程定义 | Process Definition
@@ -56,6 +59,8 @@ func (h *Handler) Routes() http.Handler {
 	protected.HandleFunc("GET /api/v1/workflow/defs/{id}/form", h.getDefForm)
 	protected.HandleFunc("POST /api/v1/workflow/forms", h.createForm)
 	protected.HandleFunc("GET /api/v1/workflow/forms", h.listForms)
+	// AI 节点任务重试（管理员） | AI node task retry (administrator)
+	protected.HandleFunc("POST /api/v1/workflow/ai-tasks/{id}/retry", h.retryAITask)
 
 	public.Handle("/api/v1/workflow/", h.svc.Authenticator().Middleware(protected))
 	return i18n.Middleware(public)

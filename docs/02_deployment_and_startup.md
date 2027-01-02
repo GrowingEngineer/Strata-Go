@@ -23,11 +23,11 @@ AIGC:
 | Docker | Docker Desktop running (local path `/Applications/Docker.app/Contents/Resources/bin`, must be on PATH) | `docker ps` |
 | Go | 1.26.5 | `go version` |
 | Network proxy | `GOPROXY=https://goproxy.cn,direct` is recommended for the first dependency download | `go env GOPROXY` |
-| Ports | 8080-8090 free; 3306/6379/2379/9092/8123/9000/9005/9090/3000/3100/4317 unused | `lsof -nP -iTCP:8080 -sTCP:LISTEN` |
+| Ports | 8080-8091 free; 3306/6379/2379/9092/8123/9000/9005/9090/3000/3100/4317 unused | `lsof -nP -iTCP:8080 -sTCP:LISTEN` |
 
 ## 2. Configuration: `deploy/.env`
 
-108 variables in total (v1.2 added 29: 24 notify external channels + 5 file reaper settings). `scripts/start-all.sh` sources the file and injects it into each process. Groups:
+118 variables in total (v1.2 added 29: 24 notify external channels + 5 file reaper settings; v1.3 added 11 AI-related variables). `scripts/start-all.sh` sources the file and injects it into each process. Groups:
 
 ### 2.1 Runtime and Secrets
 
@@ -43,9 +43,9 @@ AIGC:
 
 ### 2.2 Data Sources
 
-`DB_DRIVER`, `DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME`, plus 9 DSNs:
+`DB_DRIVER`, `DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME`, plus 10 DSNs:
 
-`DB_DSN_IAM`, `DB_DSN_WORKFLOW`, `DB_DSN_OA`, `DB_DSN_FINANCE`, `DB_DSN_OPERATION`, `DB_DSN_BASEDATA`, `DB_DSN_FILE`, `DB_DSN_NOTIFY`, `DB_DSN_BI`, `DB_DSN_ETL`
+`DB_DSN_IAM`, `DB_DSN_WORKFLOW`, `DB_DSN_OA`, `DB_DSN_FINANCE`, `DB_DSN_OPERATION`, `DB_DSN_BASEDATA`, `DB_DSN_FILE`, `DB_DSN_NOTIFY`, `DB_DSN_BI`, `DB_DSN_ETL`, `DB_DSN_AI` (`strata_ai`)
 
 Format: `strata:Strata@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
 
@@ -78,6 +78,22 @@ Note: the operation service code still reads the port variable named `FINANCE_HT
 `KAFKA_CLIENT_ID`/`KAFKA_GROUP_ID`/`KAFKA_WRITE_TIMEOUT`, `OUTBOX_MODE=kafka`, `OUTBOX_INTERVAL=2s`, `OUTBOX_BATCH_SIZE=50`, `OUTBOX_ONCE=false`;
 `ETL_INTERVAL_SECONDS=60`, `ETL_BOOTSTRAP_TENANT_ID`, `NOTIFY_EVENT_DEFAULT_RECEIVER`, `FINANCE_AUTO_CONSUME`;
 `OTEL_ENABLED=false`, `OTEL_ENDPOINT`, `OTEL_SAMPLE_RATIO`, `GRAFANA_PASSWORD`.
+
+### 2.6.1 AI Agent (new in v1.3, 11 items)
+
+| Variable | Default | Notes |
+|---|---|---|
+| `INTERNAL_API_TOKEN` | empty | Token for service-to-service `/internal/*` endpoints (`X-Internal-Token`), shared by ai / iam / workflow; when empty, all internal endpoints return 401 |
+| `AI_VLLM_BASE_URL` | empty | Intranet vLLM endpoint (OpenAI-compatible `/v1/chat/completions`); when empty, AI node tasks fail with a not-configured error |
+| `AI_VLLM_MODEL` | empty | Default model name |
+| `AI_VLLM_API_KEY` | empty | Optional vLLM API key |
+| `AI_VLLM_ALLOWED_MODELS` | empty | Model allowlist (comma-separated, empty means unrestricted); workflow validates `ai_config.model`, the ai consumer rejects models outside the list |
+| `AI_VLLM_TIMEOUT_MS` | 30000 | Per-request LLM timeout (ms) |
+| `AI_MAX_TOKENS` | 1024 | Max generated tokens per request |
+| `AI_TOOL_RESULT_MAX_BYTES` | 32768 | Max bytes of a tool result fed back to the model (truncated beyond) |
+| `AI_WEB_BASE_URL` | `http://localhost:5173` | Web base URL used to build `confirm_url` for pending actions (`#/strata/ai-actions`) |
+
+The remaining 2 items are `DB_DSN_AI` in 2.2 and `AI_HTTP_PORT` in 2.4. Compose additionally injects `KAFKA_GROUP_ID=ai-workflow-request`, `GATEWAY_BASE_URL`, `IAM_BASE_URL` and `WORKFLOW_BASE_URL` into `ai`; `workflow` and `iam` receive the same `INTERNAL_API_TOKEN`.
 
 ### 2.7 notify External Channels (new, 24 items)
 
@@ -132,19 +148,21 @@ On first start MySQL automatically runs `deploy/mysql/init/`:
 
 | File | Purpose |
 | --- | --- |
-| `01_schema.sql` (1119 lines) | Full DDL for 9 databases / 63 tables (same SHA1 as `schema/mysql_schema.sql`) |
-| `02_grants.sql` (18 lines) | Grants the `strata` account access to all 9 databases (with `_` escaped) |
-| `03_notify.sql` (64 lines) | Incremental notify tables (66 tables together with 01) |
+| `01_schema.sql` (1262 lines) | Full DDL for 10 databases / 70 tables (same SHA1 as `schema/mysql_schema.sql`) |
+| `02_grants.sql` (19 lines) | Grants the `strata` account access to all 10 databases (with `_` escaped) |
+| `03_notify.sql` (64 lines) | Incremental notify tables (73 tables together with 01) |
+| `04_ai_seed.sql` (113 lines) | Seed for the 17 built-in tools in `strata_ai.ai_tool` (idempotent, same content as `schema/ai_seed.sql`) |
 
 ClickHouse runs `deploy/clickhouse/init/01_bi.sql` on first start (86 lines, creates database `bi` and 4 tables).
 
 > ⚠️ **Data directory status**: `DATA_ROOT` in `deploy/.env` already points to the new directory `strata-data`, but running containers are still mounted on the old path `/Users/chenghong/workSpace/strata-data` (check with `docker inspect strata-mysql`). Switching requires `docker compose down` and recreating containers with the new `DATA_ROOT`; this is a data migration, so back up `strata-data/mysql` first.
 
-All incremental scripts under `schema/` have been merged into the baseline `schema/mysql_schema.sql` (`sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_cc.idx_inst`, `sys_outbox.idx_topic`, `wf_process_node` coordinate columns, `biz_bi.etl_job`): a new database only needs `init/01_schema.sql` + `03_notify.sql` to get the full 66 tables, and existing databases can rerun the baseline to add missing columns/indexes (all use `IF NOT EXISTS`).
+All incremental scripts under `schema/` have been merged into the baseline `schema/mysql_schema.sql` (`sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_cc.idx_inst`, `sys_outbox.idx_topic`, `wf_process_node` coordinate columns, `biz_bi.etl_job`): a new database only needs `init/01_schema.sql` + `03_notify.sql` + `04_ai_seed.sql` to get the full 73 tables and 17 AI tool seeds (existing databases also need `ALTER TABLE strata_wf.wf_process_node ADD COLUMN ai_config JSON ...`, because `CREATE TABLE IF NOT EXISTS` does not add columns), and existing databases can rerun the baseline to add missing columns/indexes (all use `IF NOT EXISTS`).
 
 ```
 schema/mysql_schema.sql               # baseline (same as init/01_schema.sql, rerunnable)
 schema/03_notify.sql                  # notify tables increment (idempotent)
+schema/ai_seed.sql                    # AI tool seeds (same as deploy/mysql/init/04_ai_seed.sql)
 schema/04_bi_clickhouse.sql           # ClickHouse database bi, 4 tables (same as deploy/clickhouse/init/01_bi.sql)
 schema/seed_dev.sql                   # development seed data (admin account, base dictionaries)
 # The following are historical incremental scripts, already merged into the baseline, kept for auditing old database upgrades:
@@ -156,19 +174,19 @@ schema/05_bi_mysql.sql                # biz_bi metadata tables (including etl_jo
 ## 4. Starting Services (containerized, current default)
 
 All Go services are packaged into one image `strata-go:local` and orchestrated by compose together with the middleware,
-**21 containers** in total: 6 middleware + 11 HTTP services + 4 outboxd dispatchers.
+**22 containers** in total: 6 middleware + 12 HTTP services + 4 outboxd dispatchers.
 
 ```bash
 cd /Users/chenghong/GolandProjects/strata
 
-# 1. Cross-compile 12 linux/arm64 static binaries into go/bin/ (a few seconds)
+# 1. Cross-compile 13 linux/arm64 static binaries into go/bin/ (12 HTTP services + outbox, a few seconds)
 bash go/build.sh
 
-# 2. Build the runtime image (once only, shared by all 12 services)
+# 2. Build the runtime image (once only, shared by all 13 binaries)
 cd deploy
 docker compose --env-file .env build
 
-# 3. Start everything (middleware + 11 services + 4 outboxd)
+# 3. Start everything (middleware + 12 services + 4 outboxd)
 docker compose --env-file .env up -d
 
 # 4. Restart a single service
@@ -179,9 +197,9 @@ Each service's startup parameters are injected by the compose `environment` sect
 
 | Convention | Notes |
 |---|---|
-| Shared image + `command` | All 12 binaries live under `/app/bin/` in the same image; each service uses `command` to pick which one to start |
+| Shared image + `command` | All 13 binaries live under `/app/bin/` in the same image; each service uses `command` to pick which one to start |
 | Service-name addressing | Inside containers always use service names (`mysql:3306`, `workflow:8082`), never `127.0.0.1` |
-| `IDGEN_NODE_ID` | Unique per service (gateway=1 … basedata=11) to avoid snowflake ID collisions across containers |
+| `IDGEN_NODE_ID` | Unique per service (gateway=1 … basedata=11, ai=12) to avoid snowflake ID collisions across containers |
 | `CLICKHOUSE_DSN` | Must be the full DSN `clickhouse://default:@clickhouse:9000/bi` |
 | `MINIO_ENDPOINT` | `minio:9000` inside containers (mapped to 9005 on the host) |
 | `outboxd` | One container per database, each pointed at its own database via `OUTBOX_DB_DSN` |
@@ -193,7 +211,7 @@ Port mapping: `gateway` is exposed as `8080:8080`; all other services use `127.0
 
 ```bash
 make build                    # compile into temp/bin
-make run-all                  # start 11 services + outbox dispatcher in the background
+make run-all                  # start 12 services + outbox dispatcher in the background
 bash scripts/start-all.sh iam finance   # start only the given services
 ```
 
@@ -204,7 +222,7 @@ In this mode artifacts go to `temp/bin/`, `temp/logs/`, `temp/run/`.
 
 ```bash
 # Container mode
-docker compose --env-file .env ps          # container status (expect 21 Up, business services healthy)
+docker compose --env-file .env ps          # container status (expect 22 Up, business services healthy)
 docker compose --env-file .env stop        # stop
 docker compose --env-file .env down        # stop and remove containers (volumes untouched)
 
@@ -213,7 +231,7 @@ make health
 bash scripts/health.sh
 ```
 
-Expected output: all 11 services return 200, and MySQL/Redis/Kafka/ClickHouse/MinIO/etcd/Tempo are all reachable.
+Expected output: all 12 services return 200, and MySQL/Redis/Kafka/ClickHouse/MinIO/etcd/Tempo are all reachable.
 Tempo now exposes `127.0.0.1:3200` (`/status` returns the version).
 
 ## 6. Makefile Targets
@@ -240,4 +258,6 @@ Tempo now exposes `127.0.0.1:3200` (`/status` returns the version).
 | Contract process code mismatch after submit | `WF_PROCESS_CODE_CONTRACT` differs from the published definition code | Fixed to `op_contract`; keep env in sync when the definition changes |
 | `make health` reports Tempo 3200 | Tempo does not expose a health endpoint | Ignore, or probe the OTLP port 4317 |
 | MySQL connection refused | `strata` account not granted or wrong DSN password | Rerun `deploy/mysql/init/02_grants.sql` |
+| AI node task stays PENDING / FAILED | `AI_VLLM_BASE_URL`/`AI_VLLM_MODEL` missing, `ai` container cannot reach vLLM, or `INTERNAL_API_TOKEN` mismatch | Check `docker logs strata-ai`; `GET /healthz` on each service includes `ai`; on 401 for internal endpoints check `INTERNAL_API_TOKEN` |
+| MCP call returns 401 `MCP_REQUIRES_PAT` | JWT used on `/api/v1/ai/mcp`, or PAT invalid/expired/revoked | Use a `plat_pat_` PAT; the plaintext is shown only once at creation |
 *Content generated by AI, for reference only.*

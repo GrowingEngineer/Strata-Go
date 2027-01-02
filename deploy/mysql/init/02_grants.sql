@@ -9,6 +9,7 @@ GRANT ALL PRIVILEGES ON `strata\_iam`.* TO 'strata'@'%';
 GRANT ALL PRIVILEGES ON `strata\_base`.* TO 'strata'@'%';
 GRANT ALL PRIVILEGES ON `strata\_file`.* TO 'strata'@'%';
 GRANT ALL PRIVILEGES ON `strata\_notify`.* TO 'strata'@'%';
+GRANT ALL PRIVILEGES ON `strata\_ai`.* TO 'strata'@'%';
 GRANT ALL PRIVILEGES ON `strata\_wf`.* TO 'strata'@'%';
 GRANT ALL PRIVILEGES ON `biz\_oa`.* TO 'strata'@'%';
 GRANT ALL PRIVILEGES ON `biz\_finance`.* TO 'strata'@'%';

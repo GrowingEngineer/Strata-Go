@@ -98,14 +98,14 @@ Boundary red lines:
 2. Data needed across services is obtained through gRPC synchronous queries or read-only replicas synchronized by Kafka events.
 3. There is only one source of permissions: iam + Casbin; business services must not create their own permission tables.
 
-### 3.1 Database List (9 databases)
+### 3.1 Database List (10 databases)
 
-The former shared `strata_common` database is gone; on the "one database per service" rule the schema is split into 9 databases, all with charset `utf8mb4` / `utf8mb4_0900_ai_ci`. The single DDL source is `schema/mysql_schema.sql`; `deploy/mysql/init/01_schema.sql` is its synchronized copy.
+The former shared `strata_common` database is gone; on the "one database per service" rule the schema is split into 10 databases, all with charset `utf8mb4` / `utf8mb4_0900_ai_ci`. The single DDL source is `schema/mysql_schema.sql`; `deploy/mysql/init/01_schema.sql` is its synchronized copy.
 
 | No. | Database | Owning service | Tables | Main tables |
 |---|---|---|---|---|
 | 1 | `strata_iam` | iam | 13 | `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client` + 2 transactional tables |
-| 2 | `strata_wf` | workflow | 11 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc` + 2 transactional tables |
+| 2 | `strata_wf` | workflow | 12 | `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `wf_ai_task` + 2 transactional tables |
 | 3 | `biz_oa` | oa | 4 | `oa_leave`, `oa_document` + 2 transactional tables |
 | 4 | `biz_finance` | finance | 12 | `fin_account`, `fin_period`, `fin_budget`, `fin_budget_exec`, `fin_invoice`, `fin_expense`, `fin_expense_item`, `fin_payment`, `fin_voucher`, `fin_voucher_entry` + 2 transactional tables |
 | 5 | `biz_operation` | operation | 6 | `op_contract`, `op_project`, `op_target`, `op_biz_data` + 2 transactional tables |
@@ -114,12 +114,12 @@ The former shared `strata_common` database is gone; on the "one database per ser
 | 8 | `strata_file` | file | 3 | `sys_file` + 2 transactional tables |
 | 9 | `strata_notify` | notify | 2 (+3) | `sys_outbox`, `sys_idempotent`; `notify_template`/`notify_message`/`notify_send_log` live in `schema/03_notify.sql` |
 
-Total: 9 databases, 63 tables (66 including the 3 added by `03_notify.sql`).
+Total: 10 databases, 70 tables (73 including the 3 added by `03_notify.sql`).
 
 Ownership of `sys_outbox` and `sys_idempotent` (the two shared tables that used to live in `strata_common`):
 
 - These two tables carry **local transactional messages** (business write and message insert commit in one local transaction) and **consumer idempotency** (deduplication by message key); they must sit in the same transaction scope of the same MySQL instance as the business data they protect — across databases it would degrade into a distributed transaction.
-- Hence "one copy per database": each of the 9 databases has its own `sys_outbox` and `sys_idempotent`, 18 tables in total, with identical names (no database prefix) and identical structure, read and written by each service's `pkg/outbox` through its own connection.
+- Hence "one copy per database": each of the 10 databases has its own `sys_outbox` and `sys_idempotent`, 20 tables in total, with identical names (no database prefix) and identical structure, read and written by each service's `pkg/outbox` through its own connection.
 - Each outbox dispatcher scans only its own database's pending records, retries failed deliveries with exponential backoff and then dead-letters them; the idempotency table deduplicates by business keys such as `bizId + processInstanceId + result`, each database independently.
 
 ### 3.2 Naming Conventions (Kafka / MinIO / ClickHouse)
@@ -514,22 +514,22 @@ Initially they can be merged onto a single machine and split when needed.
 
 ### 11.5 Container Orchestration Implementation (in place 2026-12-26)
 
-All Go services are containerized and orchestrated together with the middleware by `deploy/docker-compose.yml`, **21 containers** in total:
-6 middleware (mysql / redis / etcd / kafka / clickhouse / minio) + 11 HTTP services + 4 outboxd dispatchers.
+All Go services are containerized and orchestrated together with the middleware by `deploy/docker-compose.yml`, **22 containers** in total:
+6 middleware (mysql / redis / etcd / kafka / clickhouse / minio) + 12 HTTP services + 4 outboxd dispatchers.
 
 | Design point | Implementation |
 |---|---|
 | Image strategy | One image `strata-go:local` (about 373 MB) containing all 12 static binaries; each service picks one via `command`, avoiding 12 compilations |
 | Build method | Host cross-compile (`bash go/build.sh`, `CGO_ENABLED=0` → linux/arm64) + `alpine:3.20` runtime; measured 3.5 s; no Go module download inside containers |
 | Service discovery | compose service-name DNS: `mysql:3306`, `workflow:8082`, `minio:9000`, `clickhouse:9000`; never `127.0.0.1` inside containers |
-| Gateway routing | Overrides code defaults explicitly via `<SVC>_BASE_URL` (the default `http://127.0.0.1:<port>` points at the container itself); all 10 routes target service names |
-| Snowflake IDs | `IDGEN_NODE_ID` unique per service (gateway=1 … basedata=11), preventing collisions from the default node 1 |
+| Gateway routing | Overrides code defaults explicitly via `<SVC>_BASE_URL` (the default `http://127.0.0.1:<port>` points at the container itself); all 11 routes (including `ai`) target service names |
+| Snowflake IDs | `IDGEN_NODE_ID` unique per service (gateway=1 … basedata=11, ai=12), preventing collisions from the default node 1 |
 | Port exposure | `gateway` exposes `8080:8080`; the rest map `127.0.0.1:<port>:<port>` for host debugging only |
 | Health checks | Each service's `healthcheck` uses `wget --spider /healthz`, 15s interval, 5 retries, 20s start grace |
 | Runtime identity | Runs as non-root user `app` inside the image |
 | Build context | `.dockerignore` excludes `app/ pkg/ web/ strata-data/ temp/`, avoiding packaging nearly 1 GB per build (only `go/bin/` is kept) |
 
-Measured result (2026-12-26): all 21 containers Up, all 11 HTTP services return 200, all infrastructure reachable,
+Measured result (2026-12-26 baseline; after adding `ai` and `strata_ai` on 2027-01-02: 22 containers, 12 HTTP services, 11 gateway routes, all 200): all 21 containers Up, all 11 HTTP services return 200, all infrastructure reachable,
 all `strata_wf.sys_outbox` rows `SENT`, and a newly created leave request is written back **1.0 second** after approval.
 
 ## 12. Implementation Plan

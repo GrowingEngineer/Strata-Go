@@ -17,16 +17,19 @@ type Options struct {
 	TokenIssuer string
 	TokenSecret string
 	TokenTTL    time.Duration
+	// InternalToken 是内部接口 X-Internal-Token 共享密钥（/internal/iam/claims 校验）。 | InternalToken is the shared secret for the internal endpoint header X-Internal-Token (checked by /internal/iam/claims).
+	InternalToken string
 }
 
 // Service 是 IAM 业务服务。 | Service is an IAM business service.
 type Service struct {
-	repo       *repo.Repo
-	tree       *orgtree.Tree
-	sess       *session.Store
-	auth       *authx.Authenticator
-	tenantCode string
-	ttl        time.Duration
+	repo          *repo.Repo
+	tree          *orgtree.Tree
+	sess          *session.Store
+	auth          *authx.Authenticator
+	tenantCode    string
+	ttl           time.Duration
+	internalToken string
 }
 
 // New 创建 IAM 业务服务。 | Newly create IAM business service.
@@ -50,12 +53,13 @@ func New(opts Options, store *repo.Repo, tree *orgtree.Tree, sess *session.Store
 		return nil, err
 	}
 	return &Service{
-		repo:       store,
-		tree:       tree,
-		sess:       sess,
-		auth:       auth,
-		tenantCode: tenantCode,
-		ttl:        ttl,
+		repo:          store,
+		tree:          tree,
+		sess:          sess,
+		auth:          auth,
+		tenantCode:    tenantCode,
+		ttl:           ttl,
+		internalToken: opts.InternalToken,
 	}, nil
 }
 
@@ -67,3 +71,6 @@ func (s *Service) Repo() *repo.Repo { return s.repo }
 
 // Tree 返回组织树服务。 | Tree returns the organizational tree service.
 func (s *Service) Tree() *orgtree.Tree { return s.tree }
+
+// InternalToken 返回内部接口共享密钥，供 HTTP 层做常量时间比对。 | InternalToken returns the shared secret for internal endpoints for constant-time comparison in the HTTP layer.
+func (s *Service) InternalToken() string { return s.internalToken }

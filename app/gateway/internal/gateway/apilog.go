@@ -188,7 +188,14 @@ func insertAPILogs(ctx context.Context, db dbx.DB, batch []APILogEntry) error {
 
 // shouldCaptureAPILog 判断请求是否需要采集接口日志：探活与指标端点不记录，避免噪音。 | shouldCaptureAPILog reports whether a request should be captured: health and metrics endpoints are skipped to avoid noise.
 func shouldCaptureAPILog(path string) bool {
-	return path != "/healthz" && path != "/metrics"
+	if path == "/healthz" || path == "/metrics" {
+		return false
+	}
+	// 内部接口不经过网关采集，显式跳过 /internal/ 前缀。 | Internal endpoints are not captured by the gateway; explicitly skip the /internal/ prefix.
+	if strings.HasPrefix(path, "/internal/") {
+		return false
+	}
+	return true
 }
 
 // replayBody 把预读的请求体前缀与剩余流拼接回 r.Body，保持原 Close 语义。 | replayBody stitches the peeked request body prefix back with the remaining stream for r.Body, preserving Close semantics.

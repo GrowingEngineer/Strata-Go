@@ -91,20 +91,21 @@ AIGC:
 | `notify` | 站内信、邮件、待办推送（PC 端） | 不管理待办状态 | strata_notify |
 | `file` | 附件上传、预览、水印、MinIO 存储 | — | strata_file |
 | `basedata` | 数据字典、统一单号生成、系统参数、接口调用日志查询与统计 | — | strata_base |
+| `ai` | 流程 AI 节点（vLLM 调用与回调）、MCP 工具网关（PAT、工具注册表、委派身份、R1 写操作待确认）、配额与审计 | 不做审批决策 | strata_ai |
 
 边界红线：
 1. 一个服务一个独立 database，禁止跨库查询与 join。
 2. 跨服务所需数据通过 gRPC 同步查询或 Kafka 事件同步只读副本。
 3. 权限只有一个来源：iam + Casbin，业务服务不得自建权限表。
 
-### 3.1 数据库清单（9 库）
+### 3.1 数据库清单（10 库）
 
-已取消原 `strata_common` 共享库，按「一服务一库」拆分为 9 个库，字符集统一 `utf8mb4` / `utf8mb4_0900_ai_ci`。DDL 唯一来源为 `schema/mysql_schema.sql`，`deploy/mysql/init/01_schema.sql` 为其同步副本。
+已取消原 `strata_common` 共享库，按「一服务一库」拆分为 10 个库，字符集统一 `utf8mb4` / `utf8mb4_0900_ai_ci`。DDL 唯一来源为 `schema/mysql_schema.sql`，`deploy/mysql/init/01_schema.sql` 为其同步副本。
 
 | 序号 | 库名 | 归属服务 | 业务表数 | 主要表 |
 |---|---|---|---|---|
 | 1 | `strata_iam` | iam | 13 | `iam_tenant`、`iam_org`、`iam_org_closure`、`iam_user`、`iam_user_org`、`iam_role`、`iam_user_role`、`iam_permission`、`iam_role_permission`、`iam_data_scope`、`iam_sso_client` + 2 张事务表 |
-| 2 | `strata_wf` | workflow | 11 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc` + 2 张事务表 |
+| 2 | `strata_wf` | workflow | 12 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc`、`wf_ai_task` + 2 张事务表 |
 | 3 | `biz_oa` | oa | 4 | `oa_leave`、`oa_document` + 2 张事务表 |
 | 4 | `biz_finance` | finance | 12 | `fin_account`、`fin_period`、`fin_budget`、`fin_budget_exec`、`fin_invoice`、`fin_expense`、`fin_expense_item`、`fin_payment`、`fin_voucher`、`fin_voucher_entry` + 2 张事务表 |
 | 5 | `biz_operation` | operation | 6 | `op_contract`、`op_project`、`op_target`、`op_biz_data` + 2 张事务表 |
@@ -112,13 +113,14 @@ AIGC:
 | 7 | `strata_base` | basedata | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log` + 2 张事务表 |
 | 8 | `strata_file` | file | 3 | `sys_file` + 2 张事务表 |
 | 9 | `strata_notify` | notify | 2（+3） | `sys_outbox`、`sys_idempotent`；`notify_template`/`notify_message`/`notify_send_log` 见 `schema/03_notify.sql` |
+| 10 | `strata_ai` | ai | 6 | `ai_tool`、`ai_tool_call`、`ai_pending_action`、`ai_pat` + 2 张事务表 |
 
-合计 9 库、63 张表（含 `03_notify.sql` 增量 3 张为 66 张）。
+合计 10 库、70 张表（含 `03_notify.sql` 增量 3 张为 73 张）。
 
 `sys_outbox` 与 `sys_idempotent` 的归属约定（原 `strata_common` 中的两张公共表）：
 
 - 这两张表承担的是**本地事务消息**（业务写入与消息落库在同一本地事务内提交）与**消费幂等**（按消息去重键判重），必须与被保护的业务数据处于同一 MySQL 实例的同一事务域内，跨库就退化为分布式事务。
-- 因此按「一库一份」部署：上述 9 个库各建一份 `sys_outbox`、`sys_idempotent`，共 18 张，表名不加库前缀，结构完全一致，由各服务的 `pkg/outbox` 连接本库读写。
+- 因此按「一库一份」部署：上述 10 个库各建一份 `sys_outbox`、`sys_idempotent`，共 20 张，表名不加库前缀，结构完全一致，由各服务的 `pkg/outbox` 连接本库读写。
 - 同一份 outbox 投递器只扫描本库待发表，投递失败按指数退避重试后进死信；幂等表按 `bizId + processInstanceId + result` 之类业务幂等键去重，各库独立判重互不干扰。
 
 ### 3.2 命名口径（Kafka / MinIO / ClickHouse）
@@ -513,22 +515,22 @@ etcd 若后续接入，仅承担动态业务参数与配置热更新，不接管
 
 ### 11.5 容器编排实现（2026-12-26 落地）
 
-全部 Go 服务已容器化，与中间件统一由 `deploy/docker-compose.yml` 编排，共 **21 个容器**：
-6 个中间件（mysql / redis / etcd / kafka / clickhouse / minio）+ 11 个 HTTP 服务 + 4 个 outboxd 投递器。
+全部 Go 服务已容器化，与中间件统一由 `deploy/docker-compose.yml` 编排，共 **22 个容器**：
+6 个中间件（mysql / redis / etcd / kafka / clickhouse / minio）+ 12 个 HTTP 服务 + 4 个 outboxd 投递器。
 
 | 设计点 | 实现 |
 |---|---|
-| 镜像策略 | 单一镜像 `strata-go:local`（约 373MB）内含 12 个静态二进制，各服务以 `command` 指定启动哪一个，避免 12 次重复编译 |
+| 镜像策略 | 单一镜像 `strata-go:local` 内含 13 个静态二进制，各服务以 `command` 指定启动哪一个，避免 13 次重复编译 |
 | 构建方式 | 宿主机交叉编译（`bash go/build.sh`，`CGO_ENABLED=0` → linux/arm64）+ `alpine:3.20` 运行时，构建实测 3.5 秒；不依赖容器内拉取 Go 模块 |
 | 服务发现 | compose 服务名 DNS：`mysql:3306`、`workflow:8082`、`minio:9000`、`clickhouse:9000`；容器内禁用 `127.0.0.1` |
-| 网关路由 | 通过 `<SVC>_BASE_URL` 显式覆盖代码默认值（默认 `http://127.0.0.1:<port>` 在容器内指向自身），10 条路由全部指向服务名 |
-| 雪花 ID | `IDGEN_NODE_ID` 逐服务唯一（gateway=1 … basedata=11），规避多容器默认节点号 1 撞号 |
+| 网关路由 | 通过 `<SVC>_BASE_URL` 显式覆盖代码默认值（默认 `http://127.0.0.1:<port>` 在容器内指向自身），11 条路由（含 `ai`）全部指向服务名 |
+| 雪花 ID | `IDGEN_NODE_ID` 逐服务唯一（gateway=1 … basedata=11、ai=12），规避多容器默认节点号 1 撞号 |
 | 端口暴露 | `gateway` 为 `8080:8080` 对外；其余 `127.0.0.1:<port>:<port>` 仅宿主机调试可达 |
 | 健康检查 | 各服务 `healthcheck` 用 `wget --spider /healthz`，15s 间隔、5 次重试、20s 启动宽限 |
 | 运行身份 | 镜像内以非 root 用户 `app` 运行 |
 | 构建上下文 | `.dockerignore` 排除 `app/ pkg/ web/ strata-data/ temp/`，避免每次构建打包近 1GB（仅保留 `go/bin/`） |
 
-实测结论（2026-12-26）：21 个容器全部 Up，11 个 HTTP 服务全部 200，基础设施全部可达，
+实测结论（2026-12-26 基线；2027-01-02 增补 `ai` 服务与 `strata_ai` 后为 22 个容器、12 个 HTTP 服务、11 条网关路由，全部 200）：21 个容器全部 Up，11 个 HTTP 服务全部 200，基础设施全部可达，
 `strata_wf.sys_outbox` 投递状态全为 `SENT`，新建请假单审批回写耗时 **1.0 秒**。
 
 ## 12. 实施计划

@@ -13,7 +13,7 @@
 | 决策 | 结论 |
 |---|---|
 | 开发语言 | Go（`go.mod` 要求 Go 1.26.5，单模块 `strata`） |
-| 主库 | MySQL 8.0，一服务一独立库，共 9 库 66 表（`schema/mysql_schema.sql` 63 表 + `schema/03_notify.sql` 增量 3 表） |
+| 主库 | MySQL 8.0，一服务一独立库，共 10 库 73 表（`schema/mysql_schema.sql` 70 表 + `schema/03_notify.sql` 增量 3 表） |
 | 组织模型 | 单租户、集团内多组织（组织树闭包表 + 数据权限隔离） |
 | 部署方式 | Docker Compose（数据落宿主独立数据盘） |
 | 客户端 | 仅 PC 端，不预留移动端；通知仅站内信 + 邮件 |
@@ -31,7 +31,7 @@
                                     │
 业务域    oa(公文/请假)   finance(报销/预算/凭证/总账)   operation(合同/项目/经营)
                                     │
-能力域    notify(站内信/邮件)   file(MinIO 附件)   outbox(事务消息投递器)
+能力域    notify(站内信/邮件)   file(MinIO 附件)   outbox(事务消息投递器)   ai(AI 节点 / MCP 工具网关)
                                     │
 数据域    Kafka + Debezium CDC → etl → ClickHouse(bi_detail / bi_agg) → bi(指标 API，只读)
 ```
@@ -48,8 +48,8 @@
 
 | 对象 | 规则 |
 |---|---|
-| MySQL | `strata_iam`、`strata_wf`、`strata_base`、`strata_file`、`strata_notify`、`biz_oa`、`biz_finance`、`biz_operation`、`biz_bi`；每库各一份 `sys_outbox`、`sys_idempotent` |
-| Kafka Topic | `strata.<域>.<事件>.v1`，`<域>` 与 `app/` 目录同名；代码由 `pkg/mqx.TopicFor` 按 `KAFKA_TOPIC_PREFIX`（默认 `strata`）拼装，当前为 `strata.workflow.process.completed.v1` 与 `strata.workflow.task.created.v1` |
+| MySQL | `strata_iam`、`strata_wf`、`strata_base`、`strata_file`、`strata_notify`、`strata_ai`、`biz_oa`、`biz_finance`、`biz_operation`、`biz_bi`；每库各一份 `sys_outbox`、`sys_idempotent` |
+| Kafka Topic | `strata.<域>.<事件>.v1`，`<域>` 与 `app/` 目录同名；代码由 `pkg/mqx.TopicFor` 按 `KAFKA_TOPIC_PREFIX`（默认 `strata`）拼装，当前为 `strata.workflow.process.completed.v1`、`strata.workflow.task.created.v1` 与 `strata.ai.workflow.request.v1` |
 | MinIO Bucket | `strata-file`（附件）、`strata-archive`（归档与导出） |
 | ClickHouse | 库 `bi`，表 `bi_detail`（明细）、`bi_agg`（聚合） |
 
@@ -89,6 +89,7 @@
 | `operation` | `net/http` | `authx`、`config`、`datascope`、`dbx`、`decimals`、`errcode`、`idgen`、`mqx`、`otelx`、`remote` | MySQL、Kafka、workflow/finance 同步调用 |
 | `bi` | `net/http` | `authx`、`config`、`datascope`、`dbx`、`decimals`、`errcode`、`idgen`、`otelx`、`clickhouse-go/v2` | MySQL、ClickHouse |
 | `etl` | `net/http` | `authx`、`config`、`dbx`、`errcode`、`idgen`、`otelx`、`clickhouse-go/v2` | MySQL、ClickHouse |
+| `ai` | `net/http` | `authx`、`config`、`dbx`、`errcode`、`idgen`、`mqx`、`otelx`、`remote` | MySQL、Redis、Kafka、vLLM（OpenAI 兼容）、IAM/workflow 内部接口 |
 
 **与架构文档的差距**：`docs/system_architecture_design.zh.md` 第 10 章规划的 go-zero、ent、Casbin、franz-go、asynq 尚未落地（实际为 Go 标准库轻量栈）；`pkg/config` 的 etcd 配置读取与服务注册同样未实现，etcd 容器已启动但未被任何服务调用。
 
@@ -107,11 +108,12 @@
 | `file` | `strata_file` | 8085 | 已实现 | 附件上传/预签名/下载/删除/上传完成，MinIO 双桶 |
 | `notify` | `strata_notify` | 8086 | 已实现 | 消息模板、站内信发送/查询/已读、流程事件消费（SMTP 邮件配置留空待接） |
 | `outbox` | 无 | — | 已实现 | 独立事务消息投递器（与 `pkg/outbox` 配合，按库扫描待发事件、重试） |
-| `operation` | `biz_operation` | 8085 | 已实现 | 合同管理与收款、项目与成本、经营目标与达成率、业务量台账与聚合、经营总览（`/overview`）与状态汇总（`/summary`）、与财务双向事件 |
-| `bi` | `biz_bi` | 8086 | 已实现 | 指标口径定义、看板定义与渲染、指标取数/趋势/对比/明细、首页总览（ClickHouse + MySQL） |
-| `etl` | 无（ClickHouse） | 8087 | 已实现 | 同步任务定义、任务执行与运行日志、水位管理、汇总查询，写入 ClickHouse `bi_detail`/`bi_agg` |
+| `operation` | `biz_operation` | 8087 | 已实现 | 合同管理与收款、项目与成本、经营目标与达成率、业务量台账与聚合、经营总览（`/overview`）与状态汇总（`/summary`）、与财务双向事件 |
+| `bi` | `biz_bi` | 8088 | 已实现 | 指标口径定义、看板定义与渲染、指标取数/趋势/对比/明细、首页总览（ClickHouse + MySQL） |
+| `etl` | 无（ClickHouse） | 8089 | 已实现 | 同步任务定义、任务执行与运行日志、水位管理、汇总查询，写入 ClickHouse `bi_detail`/`bi_agg` |
+| `ai` | `strata_ai` | 8091 | 已实现 | 流程 AI 节点（Kafka 消费、vLLM 调用、结构化校验、回调、超时兜底）、MCP 工具网关（PAT、工具注册表、委派身份、R1 写操作待确认）、配额与审计 |
 
-> 注意：`bi` 与 `notify` 默认端口同为 8086，`file` 与 `operation` 同为 8085。Docker Compose 中各服务在独立容器内不冲突；若用 `make run` 本地直起多个服务，需通过 `<SVC>_HTTP_PORT` 显式错开。
+> 注意：各服务默认端口已按 `deploy/.env` 实际口径错开（8080–8091）；Docker Compose 中各服务在独立容器内，端口互不冲突。
 
 ## 五、目录结构
 
@@ -121,10 +123,10 @@ strata/
 ├── go.mod / go.work         # Go 1.26.5 单模块工作区
 ├── api/                     # buf 管理的 protobuf 契约（iam/workflow/oa/finance/operation/bi 各 v1）
 ├── gen/go/                  # 生成的 pb 代码
-├── app/<service>/           # 12 个服务：cmd 入口 + internal（httpapi/service/repo/model）
+├── app/<service>/           # 13 个服务（12 个 HTTP 服务 + outbox 投递器）：cmd 入口 + internal（httpapi/service/repo/model）
 ├── pkg/                     # 公共库：authx、datascope、config、dbx、decimals、errcode、
 │                            #         idgen、mqx、otelx、outbox、remote、session
-├── schema/                  # mysql_schema.sql（9 库 63 表唯一 DDL 来源）、增量脚本、seed_dev.sql
+├── schema/                  # mysql_schema.sql（10 库 70 表唯一 DDL 来源）、ai_seed.sql（AI 工具种子）、增量脚本、seed_dev.sql
 ├── deploy/                  # docker-compose.yml、.env、mysql/init、clickhouse、monitoring、certs
 ├── docs/                    # 架构说明书、阶段计划、命名口径、prototype 静态原型
 ├── backup/                  # 业务数据备份快照（说明见 backup/README.zh.md）
@@ -146,7 +148,7 @@ strata/
    docker compose --env-file .env up -d --build
    ```
 
-   首次启动 MySQL 会按序执行 `deploy/mysql/init/` 下的脚本：`01_schema.sql`（与 `schema/mysql_schema.sql` 同 SHA1，建 9 库 63 表）、`02_grants.sql`（为 `strata` 账号补授其余 8 个库的权限，避免 ERROR 1142）、`03_notify.sql`（与 `schema/03_notify.sql` 同 SHA1，增量补建 `strata_notify` 的 3 张业务表，合计 66 表）。
+   首次启动 MySQL 会按序执行 `deploy/mysql/init/` 下的脚本：`01_schema.sql`（与 `schema/mysql_schema.sql` 同 SHA1，建 10 库 70 表）、`02_grants.sql`（为 `strata` 账号补授其余 9 个库的权限，避免 ERROR 1142）、`03_notify.sql`（与 `schema/03_notify.sql` 同 SHA1，增量补建 `strata_notify` 的 3 张业务表，合计 73 表）、`04_ai_seed.sql`（与 `schema/ai_seed.sql` 同内容，写入 17 个内置 AI 工具种子）。
 3. 可选启动可观测组件（Prometheus / Grafana / Loki / Tempo）：
 
    ```bash
@@ -167,7 +169,7 @@ strata/
    make vet && make fmt    # 静态检查与格式化
    make run SVC=iam        # 本地直起单个服务
    make gen-proto          # buf 生成 protobuf 到 gen/go
-   make list               # 列出 Makefile 管理的 11 个服务（不含 outbox）
+   make list               # 列出 Makefile 管理的 12 个服务（不含 outbox）
    ```
 
 6. 健康检查：`GET http://localhost:8080/healthz`；查看网关生效路由：`GET http://localhost:8080/gateway/routes`；各业务服务均提供 `GET /healthz`，大部分提供 `/metrics`。
@@ -188,6 +190,7 @@ strata/
 3. **发起审批**：在 `workflow` 定义并发布流程与表单后，OA 请假 `POST /api/v1/oa/leaves` → `POST /api/v1/oa/leaves/{id}/submit`；审批人在 `GET /api/v1/workflow/tasks/todo` 领取待办，调用 `POST /api/v1/workflow/tasks/{id}/approve` 或 `/reject`。审批完成事件经 outbox → Kafka 回写 OA 单据状态，并触发站内信通知。
 4. **财务闭环**：`POST /api/v1/finance/expenses` 创建报销单并提交审批 → 预算占用 → `POST /api/v1/finance/expenses/{id}/voucher` 生成借贷平衡凭证 → `POST /api/v1/finance/vouchers/{id}/post` 过账 → `POST /api/v1/finance/periods/{year}/{month}/close` 期间结账锁定；`GET /api/v1/finance/reports/trial-balance` 查看试算平衡表。
 5. **基础能力**：字典与单号走 `/api/v1/basedata/dicts`、`/api/v1/basedata/serials/{biz_type}/next`；附件走 `/api/v1/file/files`；站内信走 `/api/v1/notify/messages`。
+6. **AI 能力**：流程设计器可添加 `AI` 节点并配置 `ai_config`（模型、提示词模板、输出 JSON Schema、工具、超时与 `fail_open`）；外部 Agent 使用 PAT 访问 `POST /api/v1/ai/mcp`；R1 写操作在 Web 页面 `#/strata/ai-actions` 由本人确认；详见 `docs/04_ai_agent_design.zh.md`。
 6. **前端工程**：`web/` 为 Vue 3 + Vite + TypeScript + Element Plus 前端实现，独立说明见 `web/README.zh.md`；`docs/prototype/index.html` 为静态原型总览，可用于核对交互与接口规划。
 
 ## 八、实施路线与验收里程碑

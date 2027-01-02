@@ -23,11 +23,11 @@ AIGC:
 | Docker | Docker Desktop 运行中（本机路径 `/Applications/Docker.app/Contents/Resources/bin`，须在 PATH） | `docker ps` |
 | Go | 1.26.5 | `go version` |
 | 网络代理 | 首次拉依赖建议 `GOPROXY=https://goproxy.cn,direct` | `go env GOPROXY` |
-| 端口 | 8080-8090 空闲；3306/6379/2379/9092/8123/9000/9005/9090/3000/3100/4317 未被占用 | `lsof -nP -iTCP:8080 -sTCP:LISTEN` |
+| 端口 | 8080-8091 空闲；3306/6379/2379/9092/8123/9000/9005/9090/3000/3100/4317 未被占用 | `lsof -nP -iTCP:8080 -sTCP:LISTEN` |
 
 ## 2. 配置：`deploy/.env`
 
-共 108 个变量（v1.2 新增 29 项：notify 外部通道 24 项 + file 回收 5 项），`scripts/start-all.sh` 会整体 source 后注入各进程。分组说明：
+共 118 个变量（v1.2 新增 29 项：notify 外部通道 24 项 + file 回收 5 项；v1.3 新增 AI 相关变量 11 项），`scripts/start-all.sh` 会整体 source 后注入各进程。分组说明：
 
 ### 2.1 运行与密钥
 
@@ -43,9 +43,9 @@ AIGC:
 
 ### 2.2 数据源
 
-`DB_DRIVER`、`DB_MAX_OPEN_CONNS`、`DB_MAX_IDLE_CONNS`、`DB_CONN_MAX_LIFETIME`，以及 9 条 DSN：
+`DB_DRIVER`、`DB_MAX_OPEN_CONNS`、`DB_MAX_IDLE_CONNS`、`DB_CONN_MAX_LIFETIME`，以及 10 条 DSN：
 
-`DB_DSN_IAM`、`DB_DSN_WORKFLOW`、`DB_DSN_OA`、`DB_DSN_FINANCE`、`DB_DSN_OPERATION`、`DB_DSN_BASEDATA`、`DB_DSN_FILE`、`DB_DSN_NOTIFY`、`DB_DSN_BI`、`DB_DSN_ETL`
+`DB_DSN_IAM`、`DB_DSN_WORKFLOW`、`DB_DSN_OA`、`DB_DSN_FINANCE`、`DB_DSN_OPERATION`、`DB_DSN_BASEDATA`、`DB_DSN_FILE`、`DB_DSN_NOTIFY`、`DB_DSN_BI`、`DB_DSN_ETL`、`DB_DSN_AI`（`strata_ai`）
 
 格式：`strata:Strata@2026@tcp(127.0.0.1:3306)/<db>?charset=utf8mb4&parseTime=true&loc=Local`
 
@@ -60,7 +60,7 @@ gateway 额外读取可选的 `DB_DSN`（指向 `strata_base`）：配置且数�
 
 ### 2.4 端口
 
-`GATEWAY_HTTP_PORT=8080`、`IAM_HTTP_PORT=8081`、`WORKFLOW_HTTP_PORT=8082`、`OA_HTTP_PORT=8083`、`FINANCE_HTTP_PORT=8084`、`FILE_HTTP_PORT=8085`、`NOTIFY_HTTP_PORT=8086`、`OPERATION_HTTP_PORT=8087`、`BI_HTTP_PORT=8088`、`ETL_HTTP_PORT=8089`、`BASEDATA_HTTP_PORT=8090`。
+`GATEWAY_HTTP_PORT=8080`、`IAM_HTTP_PORT=8081`、`WORKFLOW_HTTP_PORT=8082`、`OA_HTTP_PORT=8083`、`FINANCE_HTTP_PORT=8084`、`FILE_HTTP_PORT=8085`、`NOTIFY_HTTP_PORT=8086`、`OPERATION_HTTP_PORT=8087`、`BI_HTTP_PORT=8088`、`ETL_HTTP_PORT=8089`、`BASEDATA_HTTP_PORT=8090`、`AI_HTTP_PORT=8091`。
 注意：operation 服务代码内读取的端口变量名沿用 `FINANCE_HTTP_PORT`（`app/operation/cmd/main.go:49`），`scripts/start-all.sh` 会把 `OPERATION_HTTP_PORT` 的值导出为 `FINANCE_HTTP_PORT` 后再启动。单独手工启动 operation 时必须显式设置 `FINANCE_HTTP_PORT=8087`，否则会与 finance 抢占 8084。
 
 ### 2.5 服务互联与流程
@@ -78,6 +78,22 @@ gateway 额外读取可选的 `DB_DSN`（指向 `strata_base`）：配置且数�
 `KAFKA_CLIENT_ID`/`KAFKA_GROUP_ID`/`KAFKA_WRITE_TIMEOUT`、`OUTBOX_MODE=kafka`、`OUTBOX_INTERVAL=2s`、`OUTBOX_BATCH_SIZE=50`、`OUTBOX_ONCE=false`；
 `ETL_INTERVAL_SECONDS=60`、`ETL_BOOTSTRAP_TENANT_ID`、`NOTIFY_EVENT_DEFAULT_RECEIVER`、`FINANCE_AUTO_CONSUME`；
 `OTEL_ENABLED=false`、`OTEL_ENDPOINT`、`OTEL_SAMPLE_RATIO`、`GRAFANA_PASSWORD`。
+
+### 2.6.1 AI Agent（v1.3 新增，共 11 项）
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `INTERNAL_API_TOKEN` | 空 | 服务间 `/internal/*` 接口令牌（`X-Internal-Token`），ai / iam / workflow 共用；留空时内部接口一律 401 |
+| `AI_VLLM_BASE_URL` | 空 | 内网 vLLM（OpenAI 兼容 `/v1/chat/completions`）地址；留空时 AI 节点任务失败并提示未配置 |
+| `AI_VLLM_MODEL` | 空 | 默认模型名 |
+| `AI_VLLM_API_KEY` | 空 | vLLM 鉴权（可选） |
+| `AI_VLLM_ALLOWED_MODELS` | 空 | 允许的模型白名单（逗号分隔，留空不限制）；workflow 校验 `ai_config.model`，ai 消费者按白名单拒绝 |
+| `AI_VLLM_TIMEOUT_MS` | 30000 | 单次 LLM 请求超时（毫秒） |
+| `AI_MAX_TOKENS` | 1024 | 单次生成的最大 token 数 |
+| `AI_TOOL_RESULT_MAX_BYTES` | 32768 | 工具结果回传模型前的最大字节数（超出截断） |
+| `AI_WEB_BASE_URL` | `http://localhost:5173` | 待确认动作 `confirm_url` 的 Web 基址（`#/strata/ai-actions`） |
+
+其余 2 项为 2.2 的 `DB_DSN_AI` 与 2.4 的 `AI_HTTP_PORT`。`ai` 容器另由 compose 注入 `KAFKA_GROUP_ID=ai-workflow-request`、`GATEWAY_BASE_URL`、`IAM_BASE_URL`、`WORKFLOW_BASE_URL`；`workflow` 与 `iam` 也注入同一 `INTERNAL_API_TOKEN`。
 
 ### 2.7 notify 外部通道（新增，共 24 项）
 
@@ -132,19 +148,21 @@ docker ps            # 期望 10 个容器 Up：mysql redis etcd kafka clickhous
 
 | 文件 | 作用 |
 | --- | --- |
-| `01_schema.sql`（1119 行） | 9 库 63 表全量 DDL（与 `schema/mysql_schema.sql` 同 SHA1） |
-| `02_grants.sql`（18 行） | `strata` 账号对 9 库授权（含 `_` 转义） |
-| `03_notify.sql`（64 行） | notify 三表增量（与 01 合计 66 表） |
+| `01_schema.sql`（1262 行） | 10 库 70 表全量 DDL（与 `schema/mysql_schema.sql` 同 SHA1） |
+| `02_grants.sql`（19 行） | `strata` 账号对 10 库授权（含 `_` 转义） |
+| `03_notify.sql`（64 行） | notify 三表增量（与 01 合计 73 表） |
+| `04_ai_seed.sql`（113 行） | `strata_ai.ai_tool` 17 个内置工具种子（幂等，与 `schema/ai_seed.sql` 同内容） |
 
 ClickHouse 首次启动执行 `deploy/clickhouse/init/01_bi.sql`（86 行，建 `bi` 库及 4 表）。
 
 > ⚠️ **数据目录现状**：`deploy/.env` 的 `DATA_ROOT` 已指向新目录 `strata-data`，但当前运行中的容器仍挂在旧路径 `/Users/chenghong/workSpace/strata-data`（`docker inspect strata-mysql` 可查）。切换需 `docker compose down` 后用新 `DATA_ROOT` 重建容器，属于数据迁移动作，须先备份 `strata-data/mysql` 再执行。
 
-`schema/` 下的增量脚本已全部并入基线 `schema/mysql_schema.sql`（`sys_file` 直传/软删字段、`wf_process_inst.origin_inst_id`、`wf_process_cc.idx_inst`、`sys_outbox.idx_topic`、`wf_process_node` 坐标列、`biz_bi.etl_job`）：新建库执行 `init/01_schema.sql` + `03_notify.sql` 即可得到完整 66 表，旧库可重复执行基线补齐缺失列/索引（均带 `IF NOT EXISTS`）。
+`schema/` 下的增量脚本已全部并入基线 `schema/mysql_schema.sql`（`sys_file` 直传/软删字段、`wf_process_inst.origin_inst_id`、`wf_process_cc.idx_inst`、`sys_outbox.idx_topic`、`wf_process_node` 坐标列、`biz_bi.etl_job`）：新建库执行 `init/01_schema.sql` + `03_notify.sql` + `04_ai_seed.sql` 即可得到完整 73 表与 17 个 AI 工具种子（存量库还需执行 `ALTER TABLE strata_wf.wf_process_node ADD COLUMN ai_config JSON ...`，因 `CREATE TABLE IF NOT EXISTS` 不会补列），旧库可重复执行基线补齐缺失列/索引（均带 `IF NOT EXISTS`）。
 
 ```
 schema/mysql_schema.sql               # 基线（等同 init/01_schema.sql，可重复执行）
 schema/03_notify.sql                  # notify 三表增量（幂等）
+schema/ai_seed.sql                    # AI 工具种子（等同 deploy/mysql/init/04_ai_seed.sql）
 schema/04_bi_clickhouse.sql           # ClickHouse bi 库 4 表（等同 deploy/clickhouse/init/01_bi.sql）
 schema/seed_dev.sql                   # 开发种子数据（admin 账号、基础字典）
 # 以下为历史增量脚本，内容已并入基线，仅供核对旧库升级记录：
@@ -156,19 +174,19 @@ schema/05_bi_mysql.sql                # biz_bi 元数据表（含 etl_job，已�
 ## 4. 启动服务（容器化，当前默认方式）
 
 全部 Go 服务已打包进统一镜像 `strata-go:local`，与中间件一起由 compose 编排，
-共 **21 个容器**：6 个中间件 + 11 个 HTTP 服务 + 4 个 outboxd 投递器。
+共 **22 个容器**：6 个中间件 + 12 个 HTTP 服务 + 4 个 outboxd 投递器。
 
 ```bash
 cd /Users/chenghong/GolandProjects/strata
 
-# 1. 交叉编译 12 个 linux/arm64 静态二进制到 go/bin/（秒级）
+# 1. 交叉编译 13 个 linux/arm64 静态二进制到 go/bin/（12 个 HTTP 服务 + outbox，秒级）
 bash go/build.sh
 
-# 2. 构建运行镜像（只构建一次，12 个服务共用）
+# 2. 构建运行镜像（只构建一次，13 个二进制共用同一镜像）
 cd deploy
 docker compose --env-file .env build
 
-# 3. 启动全部（中间件 + 11 服务 + 4 outboxd）
+# 3. 启动全部（中间件 + 12 服务 + 4 outboxd）
 docker compose --env-file .env up -d
 
 # 4. 单服务重启
@@ -179,9 +197,9 @@ docker compose --env-file .env up -d --no-deps --force-recreate oa
 
 | 约定 | 说明 |
 |---|---|
-| 统一镜像 + `command` | 12 个二进制在同一镜像 `/app/bin/` 下，各服务用 `command` 指定启动哪一个 |
+| 统一镜像 + `command` | 13 个二进制在同一镜像 `/app/bin/` 下，各服务用 `command` 指定启动哪一个 |
 | 服务名寻址 | 容器内一律用服务名（`mysql:3306`、`workflow:8082`），禁用 `127.0.0.1` |
-| `IDGEN_NODE_ID` | 逐服务唯一（gateway=1 … basedata=11），避免雪花 ID 跨容器撞号 |
+| `IDGEN_NODE_ID` | 逐服务唯一（gateway=1 … basedata=11、ai=12），避免雪花 ID 跨容器撞号 |
 | `CLICKHOUSE_DSN` | 须写完整 DSN `clickhouse://default:@clickhouse:9000/bi` |
 | `MINIO_ENDPOINT` | 容器内 `minio:9000`（宿主机映射的是 9005） |
 | `outboxd` | 一库一容器，用 `OUTBOX_DB_DSN` 指向各自库 |
@@ -193,7 +211,7 @@ docker compose --env-file .env up -d --no-deps --force-recreate oa
 
 ```bash
 make build                    # 编译到 temp/bin
-make run-all                  # 后台启动 11 服务 + outbox 投递器
+make run-all                  # 后台启动 12 服务 + outbox 投递器
 bash scripts/start-all.sh iam finance   # 只启动指定服务
 ```
 
@@ -204,7 +222,7 @@ bash scripts/start-all.sh iam finance   # 只启动指定服务
 
 ```bash
 # 容器模式
-docker compose --env-file .env ps          # 容器状态（期望 21 个 Up，业务服务 healthy）
+docker compose --env-file .env ps          # 容器状态（期望 22 个 Up，业务服务 healthy）
 docker compose --env-file .env stop        # 停止
 docker compose --env-file .env down        # 停止并删除容器（不动数据卷）
 
@@ -213,7 +231,7 @@ make health
 bash scripts/health.sh
 ```
 
-期望输出：11 个服务全部 200，基础设施 MySQL/Redis/Kafka/ClickHouse/MinIO/etcd/Tempo 全部可达。
+期望输出：12 个服务全部 200，基础设施 MySQL/Redis/Kafka/ClickHouse/MinIO/etcd/Tempo 全部可达。
 Tempo 已暴露 `127.0.0.1:3200`（`/status` 可查版本）。
 
 ## 6. Makefile 目标
@@ -240,4 +258,6 @@ Tempo 已暴露 `127.0.0.1:3200`（`/status` 可查版本）。
 | 合同提交后流程码不匹配 | `WF_PROCESS_CODE_CONTRACT` 与已发布定义 code 不一致 | 已修为 `op_contract`，改定义时同步 env |
 | `make health` 报 Tempo 3200 | Tempo 未暴露健康端点 | 忽略，或用 4317 探测 OTLP 端口 |
 | MySQL 连接被拒 | `strata` 账号未授权或 DSN 密码错 | 重跑 `deploy/mysql/init/02_grants.sql` |
+| AI 节点任务长时间 PENDING / FAILED | 未配置 `AI_VLLM_BASE_URL`/`AI_VLLM_MODEL`，或 `ai` 容器无法访问 vLLM、`INTERNAL_API_TOKEN` 不一致 | 查 `docker logs strata-ai`；`GET /healthz` 各服务均含 `ai`；待确认动作接口 401 先核对 `INTERNAL_API_TOKEN` |
+| MCP 调用返回 401 `MCP_REQUIRES_PAT` | 用 JWT 调 `/api/v1/ai/mcp`，或 PAT 非法/过期/已吊销 | 用 `plat_pat_` 开头的 PAT；PAT 仅在创建时显示一次明文 |
 *（内容由AI生成，仅供参考）*

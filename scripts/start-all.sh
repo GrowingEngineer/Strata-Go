@@ -26,7 +26,7 @@ export PATH="/opt/homebrew/bin:/opt/homebrew/opt/go/bin:/usr/local/bin:$PATH"
 export GOPROXY="${GOPROXY:-https://goproxy.cn,direct}"
 
 # 启动顺序：基础能力 -> 业务域 -> 聚合层 -> 投递器 | Startup order: Basic capabilities -> Business domain -> Aggregation layer -> Dispatcher
-ALL_SERVICES=(basedata iam workflow notify file oa finance operation bi etl gateway)
+ALL_SERVICES=(basedata iam workflow notify file oa finance operation bi etl ai gateway)
 
 want=("$@")
 if [ ${#want[@]} -eq 0 ]; then
@@ -46,6 +46,7 @@ port_of() {
     bi) echo "${BI_HTTP_PORT:-8088}" ;;
     etl) echo "${ETL_HTTP_PORT:-8089}" ;;
     basedata) echo "${BASEDATA_HTTP_PORT:-8090}" ;;
+    ai) echo "${AI_HTTP_PORT:-8091}" ;;
     *) echo "" ;;
   esac
 }
@@ -82,6 +83,8 @@ start_one() {
     export KAFKA_CLIENT_ID="${KAFKA_CLIENT_ID:-strata}"
     export KAFKA_GROUP_ID="${KAFKA_GROUP_ID:-strata-dev}"
     export GATEWAY_BASE_URL WORKFLOW_DIRECT_URL
+    export IAM_BASE_URL="${IAM_BASE_URL:-http://127.0.0.1:8081}"
+    export WORKFLOW_BASE_URL="${WORKFLOW_BASE_URL:-http://127.0.0.1:8082}"
     export IDGEN_NODE_ID
     export REDIS_ADDR REDIS_PASSWORD REDIS_DB
     export MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_USE_SSL MINIO_BUCKET_FILE MINIO_BUCKET_ARCHIVE
@@ -96,6 +99,8 @@ start_one() {
     export ETL_INTERVAL_SECONDS ETL_BOOTSTRAP_TENANT_ID
     export NOTIFY_EVENT_DEFAULT_RECEIVER GATEWAY_RATE_QPS
     export OTEL_ENABLED OTEL_ENDPOINT OTEL_SAMPLE_RATIO
+    export INTERNAL_API_TOKEN
+    export AI_VLLM_BASE_URL AI_VLLM_MODEL AI_VLLM_API_KEY AI_VLLM_ALLOWED_MODELS AI_VLLM_TIMEOUT_MS AI_MAX_TOKENS AI_TOOL_RESULT_MAX_BYTES AI_WEB_BASE_URL
     case "$svc" in
       gateway) export GATEWAY_HTTP_PORT="$port" ;;
       iam) export IAM_HTTP_PORT="$port" ;;
@@ -108,6 +113,7 @@ start_one() {
       bi) export BI_HTTP_PORT="$port" ;;
       etl) export ETL_HTTP_PORT="$port" ;;
       basedata) export BASEDATA_HTTP_PORT="$port" ;;
+      ai) export AI_HTTP_PORT="$port" ;;
     esac
     nohup "$BIN_DIR/$svc" >"$LOG_DIR/$svc.log" 2>&1 &
     echo $! >"$PID_DIR/$svc.pid"

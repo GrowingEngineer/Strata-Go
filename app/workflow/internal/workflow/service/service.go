@@ -24,6 +24,10 @@ type Options struct {
 	TokenIssuer string
 	TokenSecret string
 	TokenTTL    time.Duration
+	// InternalToken 是内部接口 X-Internal-Token 共享密钥（AI 任务上下文/结果回调）。 | InternalToken is the shared secret for internal endpoint header X-Internal-Token (AI task context/result callbacks).
+	InternalToken string
+	// AIAllowedModels 是 AI 节点 ai_config.model 允许的模型白名单，为空表示不限制。 | AIAllowedModels is the allowlist for ai_config.model on AI nodes; empty means unrestricted.
+	AIAllowedModels []string
 }
 
 // Service 是流程中心的服务入口。 | Service is the entry point for process center services.
@@ -31,6 +35,7 @@ type Service struct {
 	repo  *repo.Repo
 	auth  *authx.Authenticator
 	scope OrgFilterProvider
+	opts  Options
 }
 
 // New 装配流程服务。仓储与数据权限解析器必须显式注入。 | New assembles the process service. Repository and data permission resolver must be explicitly injected.
@@ -49,7 +54,7 @@ func New(opts Options, store *repo.Repo, scope OrgFilterProvider) (*Service, err
 	if err != nil {
 		return nil, err
 	}
-	return &Service{repo: store, auth: auth, scope: scope}, nil
+	return &Service{repo: store, auth: auth, scope: scope, opts: opts}, nil
 }
 
 // Authenticator 返回令牌校验器，供 HTTP 层中间件使用。 | Authenticator returns a token validator for use by HTTP layer middleware.
@@ -57,6 +62,9 @@ func (s *Service) Authenticator() *authx.Authenticator { return s.auth }
 
 // Repo 返回仓储，供健康检查等装配代码使用。 | Repo returns to the warehouse for use in assembly codes such as health checks.
 func (s *Service) Repo() *repo.Repo { return s.repo }
+
+// InternalToken 返回内部接口共享密钥，供 HTTP 层做常量时间比对。 | InternalToken returns the shared secret for internal endpoints for constant-time comparison in the HTTP layer.
+func (s *Service) InternalToken() string { return s.opts.InternalToken }
 
 // Resolve 代理数据权限解析，使服务自身满足 authx.ScopeResolver。 | Resolve proxy data permission parsing, enabling the service itself to meet authx. ScopeResolver。
 func (s *Service) Resolve(ctx context.Context, claims *authx.Claims) (authx.OrgFilter, error) {

@@ -10,26 +10,29 @@ import (
 // 种子流程与中文界面创建的节点名以中文落库，英文界面按此表翻译；英文界面创建的英文节点名由反向映射回译中文。 | Node names from seeded processes or created in the Chinese UI are stored in Chinese and translated by this map in the English UI; English node names created in the English UI are translated back to Chinese by the reverse map.
 // 未收录的自定义节点名无法翻译，按原文展示。 | Custom node names not covered here cannot be translated and are displayed as-is.
 var nodeNameZhToEn = map[string]string{
-	"开始":     "Start",
-	"结束":     "End",
-	"发起":     "Initiate",
-	"主管":     "Manager",
-	"一级主管":   "First-Level Manager",
-	"二级主管":   "Second-Level Manager",
-	"主管审批":   "Manager Approval",
-	"直属主管审批": "Direct Manager Approval",
-	"部门经理":   "Department Manager",
-	"部门审批":   "Department Approval",
-	"财务审批":   "Finance Approval",
-	"财务总监":   "Finance Director",
-	"财务复核":   "Finance Review",
-	"总经理审批":  "General Manager Approval",
-	"总监审批":   "Director Approval",
-	"人事审批":   "HR Approval",
-	"合同审批":   "Contract Approval",
-	"抄送财务":   "CC to Finance",
-	"审批":     "Approve",
-	"普通审批":   "Normal Approval",
+	"开始":      "Start",
+	"结束":      "End",
+	"发起":      "Initiate",
+	"主管":      "Manager",
+	"一级主管":    "First-Level Manager",
+	"二级主管":    "Second-Level Manager",
+	"主管审批":    "Manager Approval",
+	"直属主管审批":  "Direct Manager Approval",
+	"部门经理":    "Department Manager",
+	"部门审批":    "Department Approval",
+	"财务审批":    "Finance Approval",
+	"财务总监":    "Finance Director",
+	"财务复核":    "Finance Review",
+	"总经理审批":   "General Manager Approval",
+	"总监审批":    "Director Approval",
+	"人事审批":    "HR Approval",
+	"合同审批":    "Contract Approval",
+	"抄送财务":    "CC to Finance",
+	"审批":      "Approve",
+	"普通审批":    "Normal Approval",
+	"AI 风险检查": "AI Risk Check",
+	"AI 摘要":   "AI Summary",
+	"AI 智能体":  "AI Agent",
 }
 
 // nodeNameEnToZh 是英文节点名到中文译文的映射，由 nodeNameZhToEn 反转构建。 | nodeNameEnToZh is the English-to-Chinese node name map built by reversing nodeNameZhToEn.
@@ -76,6 +79,9 @@ func localizeInstanceDetail(locale i18n.Locale, detail *service.InstanceDetail) 
 	localizeTasks(locale, detail.Tasks)
 	for i := range detail.Records {
 		detail.Records[i].NodeName = localizeNodeName(locale, detail.Records[i].NodeName)
+	}
+	for i := range detail.AITasks {
+		detail.AITasks[i].NodeName = localizeNodeName(locale, detail.AITasks[i].NodeName)
 	}
 }
 

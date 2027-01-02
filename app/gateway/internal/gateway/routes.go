@@ -26,6 +26,7 @@ var defaultServicePorts = map[string]int{
 	"notify":    8086,
 	"file":      8085,
 	"basedata":  8090,
+	"ai":        8091,
 }
 
 // ServicePorts 返回默认端口表副本。 | ServicePorts returns a copy of the default port table.
@@ -39,7 +40,7 @@ func ServicePorts() map[string]int {
 
 // serviceNames 返回稳定的服务名顺序。 | serviceNames returns a stable order of service names.
 func serviceNames() []string {
-	return []string{"iam", "workflow", "oa", "finance", "operation", "bi", "etl", "notify", "file", "basedata"}
+	return []string{"iam", "workflow", "oa", "finance", "operation", "bi", "etl", "notify", "file", "basedata", "ai"}
 }
 
 // RouteInfo 描述一条生效路由。 | RouteInfo describes an active route.

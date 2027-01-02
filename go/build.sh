@@ -22,7 +22,7 @@ TARGET_OS="${GOOS:-linux}"
 TARGET_ARCH="${GOARCH:-arm64}"
 
 # 服务名与 cmd 目录同名；outbox 编译产物叫 outboxd | Service name same as cmd directory; outbox compilation artifact called outboxd
-ALL_SERVICES=(gateway iam workflow oa finance operation bi etl notify file basedata outbox)
+ALL_SERVICES=(gateway iam workflow oa finance operation bi etl notify file basedata ai outbox)
 
 if [ "${#@}" -gt 0 ]; then
   TARGETS=("$@")

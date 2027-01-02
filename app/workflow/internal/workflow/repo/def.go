@@ -13,7 +13,7 @@ import (
 const defColumns = `id, tenant_id, proc_key, name, version, form_code, owner_system, status, remark, create_time, update_time`
 
 const nodeColumns = `id, tenant_id, def_id, node_key, node_name, node_type, multi_mode, assignee_type,
-	assignee_value, timeout_hours, timeout_action, service_topic, allow_reject, sort_no, position_x, position_y`
+	assignee_value, timeout_hours, timeout_action, service_topic, allow_reject, sort_no, position_x, position_y, ai_config`
 
 const edgeColumns = `id, def_id, source_key, target_key, condition_expr, priority`
 
@@ -159,12 +159,12 @@ func (r *Repo) CreateNode(ctx context.Context, q dbx.Querier, node *model.Proces
 	if _, err := r.pick(q).ExecContext(ctx,
 		`INSERT INTO wf_process_node (id, tenant_id, def_id, node_key, node_name, node_type, multi_mode,
 			assignee_type, assignee_value, timeout_hours, timeout_action, service_topic, allow_reject, sort_no,
-			position_x, position_y)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			position_x, position_y, ai_config)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		node.ID, node.TenantID, node.DefID, node.NodeKey, node.NodeName, node.NodeType,
 		argOrNilStr(node.MultiMode), argOrNilStr(node.AssigneeType), rawArg(node.AssigneeValue),
 		argOrNilInt(node.TimeoutHours), argOrNilStr(node.TimeoutAction), argOrNilStr(node.ServiceTopic),
-		node.AllowReject, node.SortNo, node.PositionX, node.PositionY); err != nil {
+		node.AllowReject, node.SortNo, node.PositionX, node.PositionY, rawArg(node.AIConfig)); err != nil {
 		return wrapErr(err)
 	}
 	return nil
@@ -252,11 +252,11 @@ func scanDef(row rowScanner) (*model.ProcessDef, error) {
 func scanNode(row rowScanner) (*model.ProcessNode, error) {
 	node := &model.ProcessNode{}
 	var multiMode, assigneeType, timeoutAction, serviceTopic sql.NullString
-	var assigneeValue []byte
+	var assigneeValue, aiConfig []byte
 	var timeoutHours sql.NullInt64
 	if err := row.Scan(&node.ID, &node.TenantID, &node.DefID, &node.NodeKey, &node.NodeName,
 		&node.NodeType, &multiMode, &assigneeType, &assigneeValue, &timeoutHours, &timeoutAction,
-		&serviceTopic, &node.AllowReject, &node.SortNo, &node.PositionX, &node.PositionY); err != nil {
+		&serviceTopic, &node.AllowReject, &node.SortNo, &node.PositionX, &node.PositionY, &aiConfig); err != nil {
 		return nil, wrapErr(err)
 	}
 	node.MultiMode = nullStr(multiMode)
@@ -265,5 +265,6 @@ func scanNode(row rowScanner) (*model.ProcessNode, error) {
 	node.TimeoutHours = nullInt32(timeoutHours)
 	node.TimeoutAction = nullStr(timeoutAction)
 	node.ServiceTopic = nullStr(serviceTopic)
+	node.AIConfig = rawJSON(aiConfig)
 	return node, nil
 }

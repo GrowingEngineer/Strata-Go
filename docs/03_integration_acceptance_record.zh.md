@@ -13,6 +13,8 @@ AIGC:
 
 # 企业一体化平台 · 联调验收记录
 
+> **2027-01-02 增补**：AI Agent V1（M1–M4）已实施完成，平台现为 12 个 HTTP 服务（8080–8091）、10 个 MySQL 库 73 张表、185 条路由；AI 联调验收记录见第 8 节。以下第 1–7 节保留 2026-12-24 ~ 12-25 的历史基线。
+
 > 记录时间：2026-12-24 ~ 2026-12-25　环境：本机 macOS + Docker 中间件 + 11 个 HTTP 服务（8080-8090）
 > 结论：**11 个服务全部健康；37 步全链路实测中非预期失败 0 项**（1 项脚本缺陷已修正重跑，1 项为预期反例）。
 > 原始数据：`temp/chain4/result.tsv`（逐步骤状态码）、`temp/chain4/c*.json`（各步响应体）、`temp/chain_e2e_v4.sh`（脚本）
@@ -154,3 +156,50 @@ AIGC:
 | 11 | `web/node_modules` 仍在 Git 仓库 | ⬜ 未解决 | 12073 个文件约 158MB，克隆体积偏大 | 确认后 `git rm -r --cached web/node_modules` 并提交；`.gitignore` 规则已就位 |
 *（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*
+
+## 8. 增补：AI Agent V1 验收（2027-01-02）
+
+### 8.1 验收环境
+
+| 项 | 值 |
+| --- | --- |
+| 服务 | 12 个 HTTP 服务（8080–8091，新增 `ai` 8091）；22 个容器（6 中间件 + 12 服务 + 4 outboxd） |
+| 数据库 | MySQL 10 库 73 表（新增 `strata_ai` 6 表与 `strata_wf.wf_ai_task`）；`strata_wf.wf_process_node.ai_config` 列 |
+| 路由 | 185 条（174 + workflow 重试 1 + ai 10；不含 `/internal/*`） |
+| 模型 | 本地 mock vLLM（OpenAI 兼容 `/v1/chat/completions`，`deploy/.env` 仅在联调时指向 `http://host.docker.internal:18080`、模型 `mock-llm`；上线前须替换为内网 vLLM 地址与模型） |
+| 静态检查 | `gofmt -l app pkg` 空；`go build ./app/... ./pkg/...`、`go vet ./app/... ./pkg/...`、`go test ./app/... ./pkg/...` 全部通过；`vue-tsc --noEmit`、`npm run build` 通过；`schema/mysql_schema.sql` 与 `deploy/mysql/init/01_schema.sql` SHA1 一致（`ed32f75d...`） |
+
+### 8.2 接口 E2E（M1–M3，48/48 通过）
+
+| 分组 | 关键验证点 | 结果 |
+| --- | --- | --- |
+| 网关与 PAT | `/api/v1/ai` 路由转发；PAT 创建返回 `plat_pat_` 前缀 + 43 位随机串（仅创建时显示明文）；列表不返回明文；非法/过期/吊销 PAT 与 JWT 访问 MCP 均 401；PAT 访问非 MCP 接口 401 `MCP_REQUIRES_PAT` | ✅ |
+| MCP JSON-RPC | `initialize`、`notifications/initialized`（202）、`ping`、`tools/list`、`tools/call`（`strata_me` 返回 `structuredContent.user.username`）；未知方法 `-32601`；`ai_tool_call` 落库 SUCCESS；委派调用的 `sys_api_log` 操作人为 `admin` | ✅ |
+| 工具可见性 | 员工 PAT 13 个工具（无 admin-only、无 R1）；管理员 17 个；带 `tools:write` 的 PAT 15 个（含 R1）；角色白名单与停用开关对 `tools/list` 生效；管理员不受白名单限制 | ✅ |
+| 数据权限 | 管理员工单 R0 查询返回 2 条、员工 0 条（`datascope` 生效）；admin-only 工具被拒并审计 DENIED | ✅ |
+| R1 写确认 | `strata_create_leave_draft` 返回 `PENDING_CONFIRM` 与 `confirm_url`；确认前无业务单据；他人确认 403；本人确认后 EXECUTED 且仅生成 1 条 `oa_leave`；`strata_create_expense_draft` 确认成功（`EX20270102-...`）；重复确认幂等；reject 写 REJECTED 审计且再确认 409；过期 confirm/reject 返回 410 `EXPIRED` | ✅ |
+| 工具管理与配额 | `GET /ai/tools` 管理员 17 个、非管理员 403；角色白名单与启停生效；Redis 每分钟 30 次工具调用配额在第 30 次触发 | ✅ |
+
+### 8.3 流程 AI 节点 E2E（M2，37/37 通过）
+
+| 分组 | 关键验证点 | 结果 |
+| --- | --- | --- |
+| 定义校验 | 仅含 AI 节点无 APPROVAL 的定义被拒；非 AI 节点携带 `ai_config` 被拒；AI 节点 `ai_config` 正确持久化并回显 | ✅ |
+| Kafka + vLLM 回调 | 审批通过进入 AI 节点 → `wf_ai_task` PENDING → ai 消费并调 mock vLLM → 回调 DONE；记录 `node_name`/`task_type`/`model`/`prompt_tokens`=120/`completion_tokens`=24；结构化结果 `{level:"HIGH",summary}` 存入 `wf_process_var`；`AI_SUGGEST` 记录；按 `ai_risk.level == "HIGH"` 路由到财务总监节点 | ✅ |
+| 幂等与安全 | 重复回调 `applied=false` 不重复流转/覆盖结果；旧 attempt 迟到回调被忽略；无/错 `X-Internal-Token` 返回 401 | ✅ |
+| 驳回重提 | 财务总监驳回回退至上一审批节点（跨过 AI 节点）；再次通过创建 `attempt=2` 并重新计算路由；`AI_SUGGEST` 记录按 attempt 累加 | ✅ |
+| 超时 fail_open | 回拨 `wf_ai_task.update_time` 后 30s 扫描置 FAILED（`timeout`），写 fallback 记录并走默认分支到普通审批节点 | ✅ |
+| 失败与重试 | `fail_open=false` + 上游 500 → FAILED 且实例停留在 AI 节点、无待办；非管理员 retry 403；管理员 retry 生成 `attempt=2` PENDING → 完成后推进到审批节点 | ✅ |
+| Agent 节点 | `tools:["strata_me"]` + `max_tool_steps:3` 完成 DONE；`ai_tool_call` 记录 `source=WORKFLOW`、`source_ref=task_id`、actor=发起人；委派调用在 `sys_api_log` 可见（`admin`/200）；结果写入 `wf_process_var` | ✅ |
+
+### 8.4 前端与文档
+
+- 新增 `#/strata/ai-actions` 页面（待确认动作 / PAT / 工具管理三个页签）与顶栏待确认角标；审批详情展示 AI 建议卡片与管理员重试按钮；流程设计器支持 AI 节点面板（`ai_config` 校验、输出 Schema、工具、超时与 fail_open）。
+- 文档口径同步：12 服务、10 库 73 表、185 路由、22 容器；`docs/04_ai_agent_design*.md` 状态改为已实施；`schema/ai_seed.sql` 与 `deploy/mysql/init/04_ai_seed.sql` 内容一致。
+
+### 8.5 遗留与说明
+
+- 仅实施 `strata` 仓库；`Strata-Go` / `Strata-Web` 未同步（按既定决策）。
+- `deploy/.env` 中的 `AI_VLLM_BASE_URL/MODEL` 联调时指向本地 mock vLLM，生产须改为内网 vLLM 地址、模型与密钥。
+- `ai` 服务 Kafka 消费者按单条顺序处理工作流任务；若需更高吞吐可水平扩展 `ai` 实例（同消费组）。
+- `ai_tool_call` / `wf_ai_task` 保留策略（初拟 180 天）与模型白名单、Token 配额默认值待运维确认。

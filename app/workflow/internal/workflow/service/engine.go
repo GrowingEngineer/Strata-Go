@@ -104,6 +104,8 @@ func (g *flowGraph) hasApprovalNode() bool {
 // next 依据出边计算下一节点：按 priority 升序逐条求值，条件为真即命中； | next: calculate the next node based on the outward edge: evaluate each node in ascending order of priority; if true, it is a hit;
 // 条件为空视为默认分支；求值失败直接返回错误，绝不静默走默认分支。 | If the condition is null, it is considered the default branch; If evaluation fails, it returns an error directly; it will never silently follow the default branch.
 func (s *Service) next(ctx context.Context, g *flowGraph, fromKey string, env map[string]any) (string, error) {
+	// 为尚未产出结果的 AI 节点变量补齐零值默认，避免 fail_open 后条件访问缺失字段失败。 | Fill zero-value defaults for AI node variables without results to avoid missing-field condition failures after fail_open.
+	applyAIDefaults(g, env)
 	edges := g.outEdges[fromKey]
 	if len(edges) == 0 {
 		return "", nil
@@ -143,16 +145,32 @@ func (s *Service) next(ctx context.Context, g *flowGraph, fromKey string, env ma
 	return defaultKey, nil
 }
 
-// previousApprovalKey 返回指向 nodeKey 的最近一个审批节点，用于驳回回退。 | previousApprovalKey returns the most recent approval node pointing to nodeKey, used for rollback.
+// previousApprovalKey 返回 nodeKey 上游最近的审批节点，用于驳回回退。 | previousApprovalKey returns the nearest upstream approval node of nodeKey, used for rollback.
+// 自动节点（AI、条件、抄送、开始等）不参与人工处理，回溯时直接跳过， | Automatic nodes (AI, condition, CC, start, etc.) have no human handling and are skipped while walking back,
+// 以便在审批节点之间插入 AI 节点后驳回仍回退到上一审批节点。 | so inserting an AI node between approval nodes keeps rejection rolling back to the previous approval node.
 func (g *flowGraph) previousApprovalKey(nodeKey string) string {
-	for sourceKey, edges := range g.outEdges {
-		for i := range edges {
-			if edges[i].TargetKey != nodeKey {
+	inEdges := make(map[string][]string, len(g.nodes))
+	for i := range g.nodes {
+		sourceKey := g.nodes[i].NodeKey
+		for j := range g.outEdges[sourceKey] {
+			target := g.outEdges[sourceKey][j].TargetKey
+			inEdges[target] = append(inEdges[target], sourceKey)
+		}
+	}
+	visited := map[string]bool{nodeKey: true}
+	queue := []string{nodeKey}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		for _, sourceKey := range inEdges[current] {
+			if visited[sourceKey] {
 				continue
 			}
+			visited[sourceKey] = true
 			if node, ok := g.byKey[sourceKey]; ok && node.IsApproval() {
 				return sourceKey
 			}
+			queue = append(queue, sourceKey)
 		}
 	}
 	return ""
@@ -178,6 +196,33 @@ func buildEnv(inst *model.ProcessInst, vars map[string]json.RawMessage) map[stri
 		env[key] = decodeAny(raw)
 	}
 	return env
+}
+
+// applyAIDefaults 为图中所有 AI 节点的结果变量预置零值默认（仅在环境里尚不存在该变量时）， | applyAIDefaults pre-populates zero-value defaults for all AI node result variables in the graph (only when the variable is not yet present in the environment),
+// 使 fail_open 或尚未产出结果时条件表达式访问 ai_risk.level 等字段不会因缺少键而报错。 | so condition expressions accessing fields like ai_risk.level do not fail on missing keys after fail_open or before results exist.
+func applyAIDefaults(g *flowGraph, env map[string]any) {
+	if g == nil || env == nil {
+		return
+	}
+	for i := range g.nodes {
+		node := &g.nodes[i]
+		if node.NodeType != model.NodeTypeAI {
+			continue
+		}
+		cfg, err := parseAIConfig(node.AIConfig)
+		if err != nil {
+			continue
+		}
+		key := cfg.EffectiveResultVar(node.NodeKey)
+		if _, exists := env[key]; exists {
+			continue
+		}
+		def := schemaDefault(cfg.OutputSchema)
+		if def == nil {
+			def = map[string]any{}
+		}
+		env[key] = def
+	}
 }
 
 // decodeObject 把 JSON 对象解析为 map，非对象返回 nil。 | decodeObject parses JSON objects as maps, and returns nil as non-objects.
@@ -380,6 +425,10 @@ func (s *Service) advanceFrom(ctx context.Context, q dbx.Querier, inst *model.Pr
 			}
 		case model.NodeTypeEnd:
 			return s.finishInst(ctx, q, inst, g, model.InstStatusApproved)
+		case model.NodeTypeAI:
+			// AI 节点创建任务并写 outbox 事件，等待 ai 服务回调后推进，不在本事务内自动通过。 | AI node creates a task and writes the outbox event; progression waits for the ai service callback and is not auto-passed in this transaction.
+			_, err := s.enterAINode(ctx, q, inst, node)
+			return err
 		case model.NodeTypeStart, model.NodeTypeCondition, model.NodeTypeParallel, model.NodeTypeService:
 			opinion := "自动通过：" + node.NodeType
 			if node.NodeType == model.NodeTypeService && node.ServiceTopic != nil {

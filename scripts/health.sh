@@ -23,6 +23,7 @@ declare -a ROWS=(
   "bi:${BI_HTTP_PORT:-8088}"
   "etl:${ETL_HTTP_PORT:-8089}"
   "basedata:${BASEDATA_HTTP_PORT:-8090}"
+  "ai:${AI_HTTP_PORT:-8091}"
 )
 
 printf '%-10s %-6s %-6s %s\n' SERVICE PORT HTTP BODY
@@ -52,7 +53,7 @@ check_tcp Tempo 3200
 
 echo
 if [ "$down" -eq 0 ]; then
-  echo "结论：11 个 HTTP 服务全部健康"
+  echo "结论：12 个 HTTP 服务全部健康"
 else
   echo "结论：$down 个服务不健康"
   exit 1

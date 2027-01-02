@@ -180,6 +180,17 @@ var apiFunctions = map[string]string{
 	"PUT /api/v1/operation/contracts/{id}":                "Update contract",
 	"PUT /api/v1/operation/projects/{id}":                 "Update project",
 	"PUT /api/v1/operation/targets/{id}":                  "Update business target",
+	"DELETE /api/v1/ai/pats/{id}":                         "Revoke personal access token",
+	"GET /api/v1/ai/actions":                              "List AI pending actions",
+	"GET /api/v1/ai/actions/{id}":                         "Get AI pending action detail",
+	"GET /api/v1/ai/pats":                                 "List personal access tokens",
+	"GET /api/v1/ai/tools":                                "List AI tools",
+	"POST /api/v1/ai/actions/{id}/confirm":                "Confirm AI pending action",
+	"POST /api/v1/ai/actions/{id}/reject":                 "Reject AI pending action",
+	"POST /api/v1/ai/mcp":                                 "Call MCP tool",
+	"POST /api/v1/ai/pats":                                "Create personal access token",
+	"POST /api/v1/workflow/ai-tasks/{id}/retry":           "Retry AI task",
+	"PUT /api/v1/ai/tools/{name}":                         "Update AI tool",
 }
 
 // isIDLikeSegment 判断路径段是否形如主键（纯数字或 UUID）。 | isIDLikeSegment reports whether a path segment looks like a primary key (digits or UUID).

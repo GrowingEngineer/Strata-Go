@@ -28,6 +28,7 @@ func New(svc *service.Service) *Handler { return &Handler{svc: svc} }
 func (h *Handler) Routes() http.Handler {
 	public := http.NewServeMux()
 	public.HandleFunc("POST /api/v1/iam/auth/login", h.login)
+	public.HandleFunc("POST /internal/iam/claims", h.internalClaims)
 	public.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "service": "iam"})
 	})

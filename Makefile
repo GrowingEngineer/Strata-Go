@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 GO       ?= go
 BUF      ?= buf
-SERVICES := basedata iam workflow oa finance operation bi etl notify file gateway outbox
+SERVICES := basedata iam workflow oa finance operation bi etl notify file ai gateway outbox
 
 .PHONY: help build test tidy fmt fmt-check vet gen-proto clean run list run-all stop-all health
 

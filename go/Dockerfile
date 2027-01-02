@@ -3,7 +3,7 @@
 # 构建上下文：strata 根目录（context: ..），因为需要 go/bin/ 下的编译产物。 | Build context: strata root directory (context: ..), as compiled artifacts under go/bin/ are needed.
 #   docker build -f go/Dockerfile -t strata-go:local ..
 #
-# 镜像内含 12 个二进制（11 个 HTTP 服务 + outboxd 事务消息投递器）， | The image contains 12 binaries (11 HTTP services + outboxd transactional message dispatcher),
+# 镜像内含 13 个二进制（12 个 HTTP 服务 + outboxd 事务消息投递器）， | The image contains 13 binaries (12 HTTP services + outboxd transactional message dispatcher),
 # 由 compose 中每个服务通过 command 指定启动哪一个，共用同一镜像， | In compose, each service specifies which one to start using via command, sharing the same image,
 # 只构建一次、只占一份体积。 | Build only once, occupying only one portion of volume.
 #
@@ -22,7 +22,7 @@ ENV TZ=Asia/Shanghai \
 
 WORKDIR /app
 
-# 12 个静态二进制，一次 COPY 完成 | 12 static binaries, COPY once
+# 13 个静态二进制，一次 COPY 完成 | 13 static binaries, COPY once
 COPY go/bin/gateway  /app/bin/gateway
 COPY go/bin/iam      /app/bin/iam
 COPY go/bin/workflow /app/bin/workflow
@@ -34,6 +34,7 @@ COPY go/bin/etl      /app/bin/etl
 COPY go/bin/notify   /app/bin/notify
 COPY go/bin/file     /app/bin/file
 COPY go/bin/basedata /app/bin/basedata
+COPY go/bin/ai       /app/bin/ai
 COPY go/bin/outboxd  /app/bin/outboxd
 
 RUN chmod +x /app/bin/* && addgroup -S app 2>/dev/null; adduser -S -G app app 2>/dev/null; \

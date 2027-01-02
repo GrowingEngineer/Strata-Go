@@ -11,7 +11,7 @@
 name: strata
 
 x-app-common: &app-common
-  # 全部 Go 服务共用同一镜像：镜像内含 12 个静态二进制（11 个 HTTP 服务 + outboxd）， | All Go services share the same image: the image contains 12 static binaries (11 HTTP services + outboxd),
+  # 全部 Go 服务共用同一镜像：镜像内含 13 个静态二进制（12 个 HTTP 服务 + outboxd）， | All Go services share the same image: the image contains 13 static binaries (12 HTTP services + outboxd),
   # 各服务通过 command 指定启动哪一个，只构建一次、只占一份体积。 | Each service specifies which one to start using command, builds only once, and occupies only one share of the volume.
   # 构建前置：平台根目录执行 bash go/build.sh，生成 go/bin/ 下的 linux 二进制。 | Pre-build: execute bash go/build.sh in the strata root directory to generate Linux binaries under go/bin/.
   image: strata-go:local
@@ -213,6 +213,7 @@ services:
       etl: { condition: service_started }
       notify: { condition: service_started }
       file: { condition: service_started }
+      ai: { condition: service_started }
       etcd: { condition: service_healthy }
     ports:
       - "8080:8080"
@@ -232,6 +233,7 @@ services:
       BI_BASE_URL: http://bi:8088
       ETL_BASE_URL: http://etl:8089
       BASEDATA_BASE_URL: http://basedata:8090
+      AI_BASE_URL: http://ai:8091
     volumes:
       - ./certs:/etc/strata/jwt:ro
     healthcheck:
@@ -256,6 +258,8 @@ services:
       IDGEN_NODE_ID: 2
       DB_NAME: strata_iam
       DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_iam?charset=utf8mb4&parseTime=true&loc=Local
+      # 内部接口令牌：ai / workflow 回调 /internal/* 时携带 X-Internal-Token | Internal API token carried by ai/workflow callbacks to /internal/*
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
     volumes:
       - ./certs:/etc/strata/jwt:ro
     healthcheck:
@@ -281,6 +285,9 @@ services:
       DB_NAME: strata_wf
       DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_wf?charset=utf8mb4&parseTime=true&loc=Local
       IAM_BASE_URL: http://iam:8081
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      # 工作流 AI 节点模型白名单（逗号分隔，留空不限制） | Workflow AI node model allowlist (comma separated, empty means unrestricted)
+      AI_VLLM_ALLOWED_MODELS: ${AI_VLLM_ALLOWED_MODELS:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/healthz"]
       interval: 15s
@@ -511,6 +518,42 @@ services:
       DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_base?charset=utf8mb4&parseTime=true&loc=Local
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  ai:
+    <<: *app-common
+    command: ["/app/bin/ai"]
+    container_name: strata-ai
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:8091:8091"
+    environment:
+      <<: *app-env
+      IDGEN_NODE_ID: 12
+      DB_NAME: strata_ai
+      DB_DSN: ${MYSQL_USER:-strata}:${MYSQL_PASSWORD}@tcp(mysql:3306)/strata_ai?charset=utf8mb4&parseTime=true&loc=Local
+      GATEWAY_BASE_URL: http://gateway:8080
+      IAM_BASE_URL: http://iam:8081
+      WORKFLOW_BASE_URL: http://workflow:8082
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      # 内网 vLLM（OpenAI 兼容）：留空则 AI 任务失败并要求管理员配置 | Intranet vLLM (OpenAI compatible): empty makes AI tasks fail until configured
+      AI_VLLM_BASE_URL: ${AI_VLLM_BASE_URL:-}
+      AI_VLLM_MODEL: ${AI_VLLM_MODEL:-}
+      AI_VLLM_API_KEY: ${AI_VLLM_API_KEY:-}
+      AI_VLLM_TIMEOUT_MS: ${AI_VLLM_TIMEOUT_MS:-30000}
+      AI_MAX_TOKENS: ${AI_MAX_TOKENS:-1024}
+      AI_VLLM_ALLOWED_MODELS: ${AI_VLLM_ALLOWED_MODELS:-}
+      AI_TOOL_RESULT_MAX_BYTES: ${AI_TOOL_RESULT_MAX_BYTES:-32768}
+      AI_WEB_BASE_URL: ${AI_WEB_BASE_URL:-http://localhost:5173}
+      KAFKA_GROUP_ID: ai-workflow-request
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8091/healthz"]
       interval: 15s
       timeout: 5s
       retries: 5

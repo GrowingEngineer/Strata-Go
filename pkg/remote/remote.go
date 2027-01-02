@@ -244,6 +244,8 @@ func statusToCode(status int) errcode.Code {
 		return errcode.CodeNotFound
 	case http.StatusConflict:
 		return errcode.CodeConflict
+	case http.StatusGone:
+		return errcode.CodeGone
 	case http.StatusPreconditionFailed:
 		return errcode.CodeFailedPrecondition
 	case http.StatusTooManyRequests:

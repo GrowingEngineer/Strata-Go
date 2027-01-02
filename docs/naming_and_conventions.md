@@ -19,16 +19,16 @@ Status: the three open conventions have been settled with default values and can
 
 ---
 
-## 1. Convention 1: Database Split (one database per service, 9 in total)
+## 1. Convention 1: Database Split (one database per service, 10 in total)
 
 ### 1.1 Decision
 
-The former shared `strata_common` database is removed and split into 9 databases on the "one service, one independent database" rule, all with charset `utf8mb4` / `utf8mb4_0900_ai_ci`.
+The former shared `strata_common` database is removed and split into 10 databases on the "one service, one independent database" rule, all with charset `utf8mb4` / `utf8mb4_0900_ai_ci`.
 
 | No. | Database | Owning service | Tables | Notes |
 |---|---|---|---|---|
 | 1 | `strata_iam` | iam | 13 | Name and table structure unchanged |
-| 2 | `strata_wf` | workflow | 11 | Name and table structure unchanged |
+| 2 | `strata_wf` | workflow | 12 | Name and table structure unchanged (V1 adds `wf_ai_task`; `wf_process_node` adds the `ai_config` column) |
 | 3 | `biz_oa` | oa | 4 | Name and table structure unchanged |
 | 4 | `biz_finance` | finance | 12 | Name and table structure unchanged |
 | 5 | `biz_operation` | operation | 6 | Name and table structure unchanged |
@@ -36,8 +36,9 @@ The former shared `strata_common` database is removed and split into 9 databases
 | 7 | `strata_base` | basedata | 7 | **New**: receives `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, plus the new `sys_api_log` |
 | 8 | `strata_file` | file | 3 | **New**: receives `sys_file` |
 | 9 | `strata_notify` | notify | 2 | **New empty database**: only `sys_outbox` and `sys_idempotent`; business tables to be added in P5 |
+| 10 | `strata_ai` | ai | 6 | **New in V1**: `ai_tool`, `ai_tool_call`, `ai_pending_action`, `ai_pat` + 2 transactional tables |
 
-Total: 9 databases, 63 tables (`schema/03_notify.sql` adds 3 business tables to `strata_notify`, 66 in total). `sys_api_log` (API call logs) is a newly added table that lives directly in `strata_base`.
+Total: 10 databases, 70 tables (`schema/03_notify.sql` adds 3 business tables to `strata_notify`, 73 in total). `sys_api_log` (API call logs) is a newly added table that lives directly in `strata_base`.
 
 ### 1.2 Migration Mapping (former strata_common → new databases)
 
@@ -48,8 +49,8 @@ Total: 9 databases, 63 tables (`schema/03_notify.sql` adds 3 business tables to 
 | `sys_serial` | strata_common | strata_base |
 | `sys_audit_log` | strata_common | strata_base |
 | `sys_file` | strata_common | strata_file |
-| `sys_outbox` | strata_common | one copy per database (9 tables in total) |
-| `sys_idempotent` | strata_common | one copy per database (9 tables in total) |
+| `sys_outbox` | strata_common | one copy per database (10 tables in total) |
+| `sys_idempotent` | strata_common | one copy per database (10 tables in total) |
 
 The `CREATE DATABASE` statement for `strata_common` and its table ownership have been removed from the DDL; the database no longer appears in any script.
 
@@ -58,19 +59,20 @@ The `CREATE DATABASE` statement for `strata_common` and its table ownership have
 - **Local transaction boundary**: the value of an outbox is that "business write + message record" commit inside **one local transaction** (Transactional Outbox pattern). If the outbox lived in a shared database, the business write and the message insert would span databases, turning the transaction into a distributed one and directly violating the §9 red line "no two-phase commit".
 - **Idempotency deduplication stays local**: `sys_idempotent` deduplicates by the consumer's own key; living in the same database as the consumer's business tables lets "deduplicate + business write" happen in one transaction, avoiding inconsistency between dedup and write under concurrency.
 - **Fault isolation**: a shared database becoming unavailable would take down message delivery for every service at once; with separate databases a single failure only affects its own service.
-- **Cost**: 18 identically named tables (no database prefix in table names, identical structure), read and written by `pkg/outbox` through the owning service's data source; operational statistics must be aggregated per database. This redundancy is deliberately accepted.
+- **Cost**: 20 identically named tables (no database prefix in table names, identical structure), read and written by `pkg/outbox` through the owning service's data source; operational statistics must be aggregated per database. This redundancy is deliberately accepted.
 
 ### 1.4 Tables per Database
 
 - `strata_iam` (13): `iam_tenant`, `iam_org`, `iam_org_closure`, `iam_user`, `iam_user_org`, `iam_role`, `iam_user_role`, `iam_permission`, `iam_role_permission`, `iam_data_scope`, `iam_sso_client`, `sys_outbox`, `sys_idempotent`
-- `strata_wf` (11): `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `sys_outbox`, `sys_idempotent`
+- `strata_wf` (12): `wf_form_def`, `wf_process_def`, `wf_process_node`, `wf_process_edge`, `wf_process_inst`, `wf_process_var`, `wf_process_task`, `wf_process_record`, `wf_process_cc`, `wf_ai_task`, `sys_outbox`, `sys_idempotent`
 - `biz_oa` (4): `oa_leave`, `oa_document`, `sys_outbox`, `sys_idempotent`
 - `biz_finance` (12): `fin_account`, `fin_period`, `fin_budget`, `fin_budget_exec`, `fin_invoice`, `fin_expense`, `fin_expense_item`, `fin_payment`, `fin_voucher`, `fin_voucher_entry`, `sys_outbox`, `sys_idempotent`
 - `biz_operation` (6): `op_contract`, `op_project`, `op_target`, `op_biz_data`, `sys_outbox`, `sys_idempotent`
-- `biz_bi` (4): `bi_metric_def`, `bi_dashboard`, `sys_outbox`, `sys_idempotent`
+- `biz_bi` (5): `bi_metric_def`, `bi_dashboard`, `etl_job`, `sys_outbox`, `sys_idempotent`
 - `strata_base` (7): `sys_dict`, `sys_dict_item`, `sys_serial`, `sys_audit_log`, `sys_api_log`, `sys_outbox`, `sys_idempotent`
 - `strata_file` (3): `sys_file`, `sys_outbox`, `sys_idempotent`
 - `strata_notify` (2): `sys_outbox`, `sys_idempotent`
+- `strata_ai` (6): `ai_tool`, `ai_tool_call`, `ai_pending_action`, `ai_pat`, `sys_outbox`, `sys_idempotent`
 
 ---
 
@@ -81,7 +83,7 @@ The `CREATE DATABASE` statement for `strata_common` and its table ownership have
 Uniform format: `strata.<domain>.<event>.v1`
 
 - Fixed prefix `strata`, matching the `KAFKA_TOPIC_PREFIX` environment variable.
-- `<domain>` takes the same name as the directory under `app/`, exactly these 10: `iam`, `workflow`, `oa`, `finance`, `operation`, `bi`, `etl`, `notify`, `file`, `basedata`.
+- `<domain>` takes the same name as the directory under `app/`, exactly these 11: `iam`, `workflow`, `oa`, `finance`, `operation`, `bi`, `etl`, `notify`, `file`, `basedata`, `ai`.
 - `<event>` is a dot-separated lowercase past-tense phrase describing a fact that has already happened (e.g. `process.completed`, `voucher.posted`).
 - The version suffix `.v1` is mandatory; a structurally incompatible change bumps `.v2` and runs both versions in parallel before retiring the old one.
 
@@ -98,6 +100,7 @@ Uniform format: `strata.<domain>.<event>.v1`
 | In-app/e-mail notification dispatched | `strata.notify.message.dispatch.v1` |
 | CDC change event (etl ingestion) | `strata.etl.cdc.changed.v1` |
 | Dictionary change broadcast | `strata.basedata.dict.changed.v1` |
+| Workflow AI node task request | `strata.ai.workflow.request.v1` |
 
 ### 2.3 Constraints
 
@@ -145,8 +148,8 @@ Only these two tables are exposed as external query entry points; temporary and 
 
 ## 5. Current Implementation Status
 
-- DDL: `schema/mysql_schema.sql` holds 9 databases / 63 tables (including `sys_api_log`, `biz_bi.etl_job`, the `sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_node` coordinate columns and `sys_outbox.idx_topic` in every database). All statements use `IF NOT EXISTS` and are rerunnable; `deploy/mysql/init/01_schema.sql` is an identical copy (same SHA1), and `03_notify.sql` adds 3 tables for 66 in total.
+- DDL: `schema/mysql_schema.sql` holds 10 databases / 70 tables (including `sys_api_log`, `biz_bi.etl_job`, the `sys_file` direct-upload/soft-delete columns, `wf_process_inst.origin_inst_id`, `wf_process_node` coordinate columns and `ai_config`, `wf_ai_task`, the 6 `strata_ai` tables and `sys_outbox.idx_topic` in every database). All statements use `IF NOT EXISTS` and are rerunnable; `deploy/mysql/init/01_schema.sql` is an identical copy (same SHA1), and `03_notify.sql` adds 3 tables for 73 in total; `04_ai_seed.sql` (identical copy `schema/ai_seed.sql`) seeds 17 built-in AI tools.
 - Deployment: `deploy/docker-compose.yml` now maps notify→`strata_notify`, file→`strata_file`, basedata→`strata_base`, adds `MINIO_BUCKET_ARCHIVE` for file, `KAFKA_TOPIC_PREFIX` to the shared anchor and `CLICKHOUSE_DB` for bi; `docker compose config` validates.
-- Kafka: peer topics are assembled by `pkg/mqx.TopicFor` as `<KAFKA_TOPIC_PREFIX>.<domain>.<event>.v1`; `workflow` publishes `strata.workflow.process.completed.v1` and `strata.workflow.task.created.v1`, and oa/finance/operation/notify subscribe to the same names, consistent with chapter 2.
+- Kafka: peer topics are assembled by `pkg/mqx.TopicFor` as `<KAFKA_TOPIC_PREFIX>.<domain>.<event>.v1`; `workflow` publishes `strata.workflow.process.completed.v1`, `strata.workflow.task.created.v1` and `strata.ai.workflow.request.v1` (AI node task requests); ai consumes the latter, and oa/finance/operation/notify subscribe to the same names, consistent with chapter 2.
 - In place: `strata_notify` business tables (`03_notify.sql`), `strata-archive` bucket initialization (ensured by the file service at startup) and the ClickHouse `bi` DDL (`schema/04_bi_clickhouse.sql` = `deploy/clickhouse/init/01_bi.sql`).
 *Content generated by AI, for reference only.*

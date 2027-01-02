@@ -42,13 +42,14 @@
 | bi | `app/bi` | 8088 | `biz_bi` + ClickHouse `bi` | 指标定义、查询、序列/对比/明细、看板渲染、总览 |
 | etl | `app/etl` | 8089 | `biz_bi` + ClickHouse `bi` | 内置抽取任务、水位、运行日志、定时调度 |
 | basedata | `app/basedata` | 8090 | `strata_base` | 字典、统一取号、审计日志、接口调用日志查询与统计 |
+| ai | `app/ai` | 8091 | `strata_ai`（另读写 `strata_wf.wf_ai_task`） | 流程 AI 节点（vLLM 调用与回调）、MCP 工具网关（PAT、工具注册表、委派身份、R1 写操作待确认）、配额与审计 |
 | outbox | `app/outbox` | — | 各业务库 `sys_outbox` | 轮询 outbox 表投递 Kafka（`OUTBOX_MODE=kafka`） |
 
 基础设施容器（`deploy/docker-compose.yml`，均绑定 `127.0.0.1`）：
 
 | 组件 | 端口 | 容器名 | 说明 |
 | --- | --- | --- | --- |
-| MySQL | 3306 | strata-mysql | 9 个业务库 |
+| MySQL | 3306 | strata-mysql | 10 个业务库 |
 | Redis | 6379 | strata-redis | 会话、幂等键 |
 | etcd | 2379 | strata-etcd | 配置发现 |
 | Kafka | 9092 | strata-kafka | 双 listener：INTERNAL `kafka:9092`（容器内）/ HOST `127.0.0.1:9092`（宿主机） |
@@ -109,19 +110,20 @@ docs/                      # 本文档集
 
 ## 4. 数据模型总览
 
-MySQL 9 库共 66 张表（实测 `information_schema`）：
+MySQL 10 库共 73 张表（实测 `information_schema`）：
 
 | 库 | 表数 | 主要表 |
 | --- | --- | --- |
 | `strata_iam` | 13 | `iam_tenant`、`iam_org`、`iam_org_closure`、`iam_user`、`iam_user_org`、`iam_role`、`iam_user_role`、`iam_permission`、`iam_role_permission`、`iam_data_scope`、`iam_sso_client`、`sys_outbox`、`sys_idempotent` |
 | `strata_base` | 7 | `sys_dict`、`sys_dict_item`、`sys_serial`、`sys_audit_log`、`sys_api_log`、`sys_outbox`、`sys_idempotent` |
-| `strata_wf` | 11 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc`、`sys_outbox`、`sys_idempotent` |
+| `strata_wf` | 12 | `wf_form_def`、`wf_process_def`、`wf_process_node`、`wf_process_edge`、`wf_process_inst`、`wf_process_var`、`wf_process_task`、`wf_process_record`、`wf_process_cc`、`wf_ai_task`、`sys_outbox`、`sys_idempotent` |
 | `strata_file` | 3 | `sys_file`、`sys_outbox`、`sys_idempotent` |
 | `strata_notify` | 5 | `notify_template`、`notify_message`、`notify_send_log`、`sys_outbox`、`sys_idempotent` |
 | `biz_oa` | 4 | `oa_leave`、`oa_document`、`sys_outbox`、`sys_idempotent` |
 | `biz_finance` | 12 | `fin_account`、`fin_period`、`fin_budget`、`fin_budget_exec`、`fin_invoice`、`fin_expense`、`fin_expense_item`、`fin_payment`、`fin_voucher`、`fin_voucher_entry`、`sys_outbox`、`sys_idempotent` |
 | `biz_operation` | 6 | `op_contract`、`op_project`、`op_target`、`op_biz_data`、`sys_outbox`、`sys_idempotent` |
 | `biz_bi` | 5 | `bi_metric_def`、`bi_dashboard`、`etl_job`、`sys_outbox`、`sys_idempotent` |
+| `strata_ai` | 6 | `ai_tool`、`ai_tool_call`、`ai_pending_action`、`ai_pat`、`sys_outbox`、`sys_idempotent` |
 
 ClickHouse `bi` 库 4 表：`bi_detail`（明细）、`bi_agg`（预聚合）、`etl_watermark`（水位）、`etl_run_log`（运行日志）。
 
@@ -169,6 +171,22 @@ bi 服务读 bi_agg / bi_detail → /query、/query/series、/query/compare、/q
 
 指标、看板定义存 MySQL `biz_bi`；查询全部走参数白名单校验（指标码、聚合方式、粒度、源表、列名），非法输入统一 400/40001。
 
+### 5.5 AI 节点与 MCP 工具链路
+
+```
+workflow 定义含 AI 节点（ai_config）→ 审批推进进入 AI 节点
+  1. workflow 事务内写 wf_ai_task(PENDING) + sys_outbox（strata.ai.workflow.request.v1，仅 task_id）
+  2. ai 服务消费 → 调 workflow 内部接口取上下文 → 调内网 vLLM（OpenAI 兼容）按 output_schema 产出结构化结果
+  3. ai 回调 /internal/workflow/ai-tasks/{id}/result → workflow 按 CAS 落 result、写 wf_process_var 与 AI_SUGGEST 记录
+  4. 按流程连线条件（如 ai_risk.level == "HIGH"）路由到后续审批节点；超时 30s 扫描按 fail_open 兜底
+
+外部 Agent / MCP 客户端 → POST /api/v1/ai/mcp（Authorization: Bearer plat_pat_xxx）
+  → 网关校验 PAT 前缀并原样转发（仅 /api/v1/ai/mcp 放行）→ ai 服务校验 PAT 哈希、有效期、scope
+  → 调 IAM /internal/iam/claims 取最新角色与数据范围 → tools/list / tools/call
+  → R0 工具直接以 60s ai_actor JWT 委派调用下游（写 ai_tool_call 与网关 sys_api_log）
+  → R1 工具落 ai_pending_action(PENDING_CONFIRM)，用户在 Web #/strata/ai-actions 确认后才真正写业务单据
+```
+
 ## 6. 统一约定
 
 响应体：`{"code":0,"message":"ok","data":{...}}`；分页统一 `{list,total,page,page_size,total_page}`。
@@ -185,6 +203,7 @@ bi 服务读 bi_agg / bi_detail → /query、/query/series、/query/compare、/q
 | 40401 | 404 | 资源不存在 |
 | 40901 | 409 | 冲突（重复、状态不允许） |
 | 41201 | 412 | 前置条件不满足（如重复过账、重复生成凭证、任务已停用） |
+| 41001 | 410 | 资源已过期（如待确认动作过期） |
 | 42901 | 429 | 触发限流 |
 | 50001 | 500 | 内部错误 |
 

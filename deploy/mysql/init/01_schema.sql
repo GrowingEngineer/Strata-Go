@@ -4,9 +4,9 @@
 -- 主键：雪花 ID BIGINT UNSIGNED | Primary key: Snowflake ID BIGINT UNSIGNED
 -- 通用字段：tenant_id / created_by / updated_by / create_time / update_time / deleted | Common fields: tenant_id / created_by / updated_by / create_time / update_time / deleted
 -- ============================================================
--- 库划分口径：一服务一库，共 9 库，取消 strata_common 共享库 | Database partitioning standards: one service, one database, totaling 9 databases, cancel strata_common shared database
+-- 库划分口径：一服务一库，共 10 库，取消 strata_common 共享库 | Database partitioning standards: one service, one database, totaling 10 databases, cancel strata_common shared database
 --   1) strata_iam     11 表  （+2 事务消息/幂等 = 13） | 1) strata_iam 11 tables (+2 transactional messages/idempotent = 13)
---   2) strata_wf       9 表  （+2 = 11） | 2) strata_wf 9 tables (+2 = 11)
+--   2) strata_wf      10 表 （+2 = 12） | 2) strata_wf 10 tables (+2 = 12)
 --   3) biz_oa            2 表  （+2 = 4） | 3) biz_oa 2 table (+2 = 4)
 --   4) biz_finance      10 表  （+2 = 12） | 4) biz_finance 10 tables (+2 = 12)
 --   5) biz_operation     4 表  （+2 = 6） | 5) biz_operation 4 tables (+2 = 6)
@@ -14,11 +14,12 @@
 --   7) strata_base     5 表  （sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log，+2 = 7） | 7) strata_base 5 tables (sys_dict / sys_dict_item / sys_serial / sys_audit_log / sys_api_log, +2 = 7)
 --   8) strata_file     1 表  （sys_file，+2 = 3） | 8) strata_file 1 table (sys_file, +2 = 3)
 --   9) strata_notify   0 表  （通知服务专用库，表结构待 P5 补充，+2 = 2） | 9) strata_notify 0 tables (notification service dedicated database, table structure to be added in P5, +2 = 2)
--- 表总数：63（业务与基础表 45 + 事务消息 sys_outbox / 幂等 sys_idempotent 各 9 份 = 18） | Total tables: 63 (45 business and basic tables + transaction messages sys_outbox / idempotent sys_idempotent 9 copies each = 18)
--- 另有通知服务 3 张业务表见 schema/03_notify.sql（部署时由 init/03_notify.sql 增量创建，合计 66 表） | Additionally, three business tables for notification services are shown in schema/03_notify.sql (created incrementally by init/03_notify.sql at deployment, totaling 66 tables)
+--  10) strata_ai       6 表  （ai_tool / ai_tool_call / ai_pending_action / ai_pat / sys_outbox / sys_idempotent） | 10) strata_ai 6 tables (ai_tool / ai_tool_call / ai_pending_action / ai_pat / sys_outbox / sys_idempotent)
+-- 表总数：70（业务与基础表 52 + 事务消息 sys_outbox / 幂等 sys_idempotent 各 10 份 = 20） | Total tables: 70 (52 business and basic tables + transaction messages sys_outbox / idempotent sys_idempotent 10 copies each = 20)
+-- 另有通知服务 3 张业务表见 schema/03_notify.sql（部署时由 init/03_notify.sql 增量创建，合计 73 表） | Additionally, three business tables for notification services are shown in schema/03_notify.sql (created incrementally by init/03_notify.sql at deployment, totaling 73 tables)
 --
 -- sys_outbox / sys_idempotent 说明：事务消息与消费幂等要求与业务写在同一个本地事务中， | sys_outbox / sys_idempotent explanation: transactional messages and consumption idempotency requirements are written in the same local transaction as business
--- 跨库无法保证原子性，故 9 个库各建一份，结构完全一致、表名不加库前缀。 | Atomicity across databases cannot be guaranteed, so each of the 9 databases builds a copy, structures completely identical, table names without database prefix.
+-- 跨库无法保证原子性，故 10 个库各建一份，结构完全一致、表名不加库前缀。 | Atomicity across databases cannot be guaranteed, so each of the 10 databases builds a copy, structures completely identical, table names without database prefix.
 -- 全脚本幂等：库表均带 IF NOT EXISTS。 | Full script idempotent: Database and table are all labeled IF NOT EXISTS.
 -- ============================================================
 
@@ -251,7 +252,7 @@ CREATE TABLE IF NOT EXISTS `wf_process_node` (
   `def_id`        BIGINT UNSIGNED NOT NULL,
   `node_key`      VARCHAR(64)     NOT NULL,
   `node_name`     VARCHAR(128)    NOT NULL,
-  `node_type`     VARCHAR(20)     NOT NULL COMMENT 'START/APPROVAL/CC/CONDITION/PARALLEL/PARALLEL_JOIN/SERVICE/TIMEOUT/END',
+  `node_type`     VARCHAR(20)     NOT NULL COMMENT 'START/APPROVAL/CC/CONDITION/PARALLEL/PARALLEL_JOIN/SERVICE/TIMEOUT/AI/END',
   `multi_mode`    VARCHAR(8)               DEFAULT NULL COMMENT 'ANY或签/ALL会签/SEQ依次',
   `assignee_type` VARCHAR(32)              DEFAULT NULL COMMENT 'USER/USER_LIST/ORG_LEADER/UP_LEVEL/ROLE_IN_ORG/ROLE_IN_SCOPE/INITIATOR_LEADER',
   `assignee_value` JSON                   DEFAULT NULL,
@@ -262,6 +263,7 @@ CREATE TABLE IF NOT EXISTS `wf_process_node` (
   `sort_no`       INT             NOT NULL DEFAULT 0,
   `position_x`    INT             NOT NULL DEFAULT 0 COMMENT '画布横坐标',
   `position_y`    INT             NOT NULL DEFAULT 0 COMMENT '画布纵坐标',
+  `ai_config`     JSON                     DEFAULT NULL COMMENT 'AI 节点配置（仅 node_type=AI）',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_def_node` (`def_id`, `node_key`)
 ) ENGINE=InnoDB COMMENT='流程节点';
@@ -368,6 +370,29 @@ CREATE TABLE IF NOT EXISTS `wf_process_cc` (
   KEY `idx_user` (`tenant_id`, `user_id`, `read_flag`),
   KEY `idx_inst` (`inst_id`)
 ) ENGINE=InnoDB COMMENT='抄送';
+
+-- AI 节点任务：工作流进入 AI 节点时写入 PENDING 任务，ai 服务消费事件后回调结果 | AI node task: written as PENDING when the workflow enters an AI node; the ai service consumes the event and calls back with the result
+CREATE TABLE IF NOT EXISTS `wf_ai_task` (
+  `id`                 BIGINT UNSIGNED NOT NULL,
+  `tenant_id`          BIGINT UNSIGNED NOT NULL,
+  `inst_id`            BIGINT UNSIGNED NOT NULL,
+  `node_key`           VARCHAR(64)     NOT NULL,
+  `attempt`            INT             NOT NULL DEFAULT 1,
+  `status`             VARCHAR(16)     NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/DONE/FAILED/CANCELED',
+  `fail_open`          TINYINT(1)      NOT NULL DEFAULT 1,
+  `timeout_seconds`    INT             NOT NULL DEFAULT 30,
+  `model`              VARCHAR(64)              DEFAULT NULL,
+  `prompt_tokens`      INT             NOT NULL DEFAULT 0,
+  `completion_tokens`  INT             NOT NULL DEFAULT 0,
+  `duration_ms`        INT             NOT NULL DEFAULT 0,
+  `result`             JSON                     DEFAULT NULL,
+  `error_msg`          VARCHAR(512)             DEFAULT NULL,
+  `create_time`        DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time`        DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_task` (`inst_id`, `node_key`, `attempt`),
+  KEY `idx_ai_task_status` (`status`, `update_time`)
+) ENGINE=InnoDB COMMENT='流程 AI 节点任务';
 
 -- 本库事务消息发件箱与消费幂等表（与 strata_wf 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as strata_wf local transactions, structure consistent with other databases)
 CREATE TABLE IF NOT EXISTS `sys_outbox` (
@@ -1089,6 +1114,124 @@ CREATE DATABASE IF NOT EXISTS `strata_notify` DEFAULT CHARACTER SET utf8mb4 COLL
 USE `strata_notify`;
 
 -- 本库事务消息发件箱与消费幂等表（与 strata_notify 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as strata_notify local transactions, structure consistent with other databases)
+CREATE TABLE IF NOT EXISTS `sys_outbox` (
+  `id`              BIGINT UNSIGNED NOT NULL,
+  `tenant_id`       BIGINT UNSIGNED NOT NULL,
+  `event_id`        VARCHAR(64)     NOT NULL,
+  `topic`           VARCHAR(128)    NOT NULL,
+  `event_type`      VARCHAR(64)     NOT NULL,
+  `payload`         JSON            NOT NULL,
+  `status`          VARCHAR(16)     NOT NULL DEFAULT 'NEW' COMMENT 'NEW/SENT/FAILED',
+  `retry_count`     INT             NOT NULL DEFAULT 0,
+  `next_retry_time` DATETIME(3)              DEFAULT NULL,
+  `create_time`     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time`     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_event` (`event_id`),
+  KEY `idx_status_retry` (`status`, `next_retry_time`),
+  KEY `idx_topic` (`topic`, `create_time`)
+) ENGINE=InnoDB COMMENT='事务消息发件箱';
+
+CREATE TABLE IF NOT EXISTS `sys_idempotent` (
+  `id`          BIGINT UNSIGNED NOT NULL,
+  `idem_key`    VARCHAR(128)    NOT NULL,
+  `biz_type`    VARCHAR(32)     NOT NULL,
+  `create_time` DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_idem` (`idem_key`)
+) ENGINE=InnoDB COMMENT='消费幂等表';
+
+
+-- ============================================================
+-- 十、AI 服务库 strata_ai（工具注册表、工具调用、待确认动作、PAT） | 10. AI Service Library strata_ai (tool registry, tool calls, pending actions, PAT)
+-- ============================================================
+-- 注：MySQL 8.0 的 CREATE DATABASE 不支持库级 COMMENT，故以本注释作为库说明 | Note: MySQL 8.0 CREATE DATABASE does not support database-level COMMENT, so this note serves as database description
+CREATE DATABASE IF NOT EXISTS `strata_ai` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE `strata_ai`;
+
+CREATE TABLE IF NOT EXISTS `ai_tool` (
+  `id`             BIGINT UNSIGNED NOT NULL,
+  `name`           VARCHAR(64)     NOT NULL,
+  `title`          VARCHAR(128)    NOT NULL,
+  `description`    VARCHAR(512)    NOT NULL,
+  `method`         VARCHAR(8)      NOT NULL,
+  `path`           VARCHAR(255)    NOT NULL,
+  `input_schema`   JSON            NOT NULL,
+  `risk_level`     VARCHAR(8)      NOT NULL DEFAULT 'R0' COMMENT 'R0/R1/R2',
+  `required_roles` JSON                     DEFAULT NULL,
+  `scopes`         JSON                     DEFAULT NULL,
+  `idempotent`     TINYINT(1)      NOT NULL DEFAULT 0,
+  `enabled`        TINYINT(1)      NOT NULL DEFAULT 1,
+  `sort_no`        INT             NOT NULL DEFAULT 0,
+  `create_time`    DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time`    DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_tool_name` (`name`)
+) ENGINE=InnoDB COMMENT='AI 工具注册表';
+
+CREATE TABLE IF NOT EXISTS `ai_tool_call` (
+  `id`             BIGINT UNSIGNED NOT NULL,
+  `tool_name`      VARCHAR(64)     NOT NULL,
+  `actor_user_id`  BIGINT UNSIGNED NOT NULL,
+  `actor_username` VARCHAR(64)              DEFAULT NULL,
+  `source`         VARCHAR(16)     NOT NULL COMMENT 'MCP/WORKFLOW',
+  `source_ref`     VARCHAR(64)              DEFAULT NULL,
+  `args_summary`   TEXT                     DEFAULT NULL,
+  `result_summary` TEXT                     DEFAULT NULL,
+  `status`         VARCHAR(16)     NOT NULL COMMENT 'SUCCESS/FAILED/PENDING_CONFIRM/DENIED/REJECTED',
+  `http_status`    INT             NOT NULL DEFAULT 0,
+  `duration_ms`    INT             NOT NULL DEFAULT 0,
+  `error_msg`      VARCHAR(512)             DEFAULT NULL,
+  `trace_id`       VARCHAR(64)              DEFAULT NULL,
+  `create_time`    DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `idx_ai_call_tool_time` (`tool_name`, `create_time`),
+  KEY `idx_ai_call_actor_time` (`actor_user_id`, `create_time`)
+) ENGINE=InnoDB COMMENT='AI 工具调用记录';
+
+CREATE TABLE IF NOT EXISTS `ai_pending_action` (
+  `id`              BIGINT UNSIGNED NOT NULL,
+  `actor_user_id`   BIGINT UNSIGNED NOT NULL,
+  `actor_username`  VARCHAR(64)              DEFAULT NULL,
+  `tool_name`       VARCHAR(64)     NOT NULL,
+  `args`            JSON            NOT NULL,
+  `summary`         VARCHAR(512)    NOT NULL,
+  `status`          VARCHAR(16)     NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/CONFIRMED/EXECUTED/FAILED/REJECTED/EXPIRED',
+  `source`          VARCHAR(16)     NOT NULL DEFAULT 'MCP',
+  `source_ref`      VARCHAR(64)              DEFAULT NULL,
+  `idempotency_key` VARCHAR(64)              DEFAULT NULL,
+  `result_summary`  TEXT                     DEFAULT NULL,
+  `error_msg`       VARCHAR(512)             DEFAULT NULL,
+  `expires_at`      DATETIME(3)     NOT NULL,
+  `confirmed_at`    DATETIME(3)              DEFAULT NULL,
+  `executed_at`     DATETIME(3)              DEFAULT NULL,
+  `create_time`     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time`     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_action_idem` (`idempotency_key`),
+  KEY `idx_ai_action_actor` (`actor_user_id`, `status`, `create_time`)
+) ENGINE=InnoDB COMMENT='AI 待确认动作';
+
+CREATE TABLE IF NOT EXISTS `ai_pat` (
+  `id`            BIGINT UNSIGNED NOT NULL,
+  `user_id`       BIGINT UNSIGNED NOT NULL,
+  `company_id`    BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `name`          VARCHAR(64)     NOT NULL,
+  `token_prefix`  VARCHAR(16)     NOT NULL,
+  `token_hash`    CHAR(64)        NOT NULL,
+  `scopes`        JSON            NOT NULL,
+  `status`        VARCHAR(16)     NOT NULL DEFAULT 'ACTIVE' COMMENT 'ACTIVE/REVOKED',
+  `expires_at`    DATETIME(3)     NOT NULL,
+  `last_used_at`  DATETIME(3)              DEFAULT NULL,
+  `last_used_ip`  VARCHAR(64)              DEFAULT NULL,
+  `revoked_at`    DATETIME(3)              DEFAULT NULL,
+  `create_time`   DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_pat_prefix` (`token_prefix`),
+  KEY `idx_ai_pat_user` (`user_id`, `status`)
+) ENGINE=InnoDB COMMENT='AI 个人访问令牌';
+
+-- 本库事务消息发件箱与消费幂等表（与 strata_ai 本地事务同库，结构与其他库一致） | Local transactional message outbox and consumption idempotency table (same database as strata_ai local transactions, structure consistent with other databases)
 CREATE TABLE IF NOT EXISTS `sys_outbox` (
   `id`              BIGINT UNSIGNED NOT NULL,
   `tenant_id`       BIGINT UNSIGNED NOT NULL,

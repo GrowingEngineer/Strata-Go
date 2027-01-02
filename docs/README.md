@@ -15,7 +15,7 @@ AIGC:
 
 This directory is the single documentation entry point for the `strata` project. Project root: `/Users/chenghong/GolandProjects/strata`.
 
-The strata serves group-level internal management and covers identity and permissions, process approval, master data, files, notifications, collaborative office, finance, operations, metric analytics and data integration. It comprises 11 runnable services (ports 8080–8090, gateway 8080), and every service exposes a `GET /healthz` health check. The authoritative reference for service topology, API scale and the data model is [00_overview_and_architecture.md](./00_overview_and_architecture.md).
+The strata serves group-level internal management and covers identity and permissions, process approval, master data, files, notifications, collaborative office, finance, operations, metric analytics and data integration. It comprises 12 runnable services (ports 8080–8091, gateway 8080), and every service exposes a `GET /healthz` health check. The authoritative reference for service topology, API scale and the data model is [00_overview_and_architecture.md](./00_overview_and_architecture.md).
 
 ---
 
@@ -28,8 +28,9 @@ The strata serves group-level internal management and covers identity and permis
 | Main document | [02_deployment_and_startup.md](./02_deployment_and_startup.md) | Prerequisites, `deploy/.env` settings, starting/stopping middleware and services, health checks, Makefile targets, troubleshooting | Bringing up an environment, moving machines, debugging startup failures |
 | Main document | [03_integration_acceptance_record.md](./03_integration_acceptance_record.md) | Acceptance environment, static checks, end-to-end test table, per-domain acceptance summary, security and negative-case verification, fixes and open items | Confirming "what actually works" |
 | Design baseline | [system_architecture_design.md](./system_architecture_design.md) | Design goals and confirmed decisions, overall architecture, service responsibility boundaries, multi-organization model, unified sign-in and permissions, process center, business-domain design, interaction matrix, data-consistency red lines, technology stack, deployment plan, implementation plan | Tracing "why it was designed this way" |
+| Design proposal | [04_ai_agent_design.md](./04_ai_agent_design.md) | AI Agent capability V1 (implemented): workflow AI nodes + MCP tool gateway (shared tool registry), PAT and delegated identity, pending write confirmation, schema impact, milestones and acceptance | Understanding AI capability boundaries and security constraints; maintaining AI nodes / MCP tools |
 | Plan | [development_phase_plan.md](./development_phase_plan.md) | Four milestones, phase tasks and acceptance criteria, dependencies and parallelism, items to finalize before starting | Scheduling, claiming tasks, judging phase completion |
-| Conventions | [naming_and_conventions.md](./naming_and_conventions.md) | Database split (one database per service, 9 in total), Kafka Topic naming, MinIO and ClickHouse naming, change synchronization checklist, current implementation status | Read before adding a table / Topic / Bucket to avoid naming drift |
+| Conventions | [naming_and_conventions.md](./naming_and_conventions.md) | Database split (one database per service, 10 in total), Kafka Topic naming, MinIO and ClickHouse naming, change synchronization checklist, current implementation status | Read before adding a table / Topic / Bucket to avoid naming drift |
 | Batch deliveries | [deliveries/](./deliveries) | Real delivery and test records per batch (see section 4) | Reviewing a batch's file list, APIs, test results and open items |
 | Static prototype | [prototype/index.html](./prototype/index.html) | HTML prototype entry that opens without a back end | Reviewing interaction drafts, external demos |
 
@@ -52,11 +53,11 @@ Strata positioning and technology stack, service topology (port / API count / ro
 
 ### 01_api_inventory.md
 
-A summary first, then one chapter per service: gateway (8080), identity and permissions (8081), process engine (8082), master data (8090), files (8085), notifications (8086), collaborative office (8083), finance (8084), operations (8087), metric analytics (8088), data integration (8089). Every entry includes method and path and can be used directly for integration and test-case writing.
+A summary first, then one chapter per service: gateway (8080), identity and permissions (8081), process engine (8082), master data (8090), files (8085), notifications (8086), collaborative office (8083), finance (8084), operations (8087), metric analytics (8088), data integration (8089), AI service (8091). Every entry includes method and path and can be used directly for integration and test-case writing.
 
 ### 02_deployment_and_startup.md
 
-The zero-to-running handbook: prerequisites → meaning of each variable in `deploy/.env` → starting MySQL / Redis / Kafka / ClickHouse / MinIO → starting the 11 services → health checks and shutdown → Makefile targets (`build` / `vet` / `fmt` / `fmt-check` / `test` / `run-all` / `stop-all` / `health`) → common troubleshooting.
+The zero-to-running handbook: prerequisites → meaning of each variable in `deploy/.env` → starting MySQL / Redis / Kafka / ClickHouse / MinIO → starting the 12 services → health checks and shutdown → Makefile targets (`build` / `vet` / `fmt` / `fmt-check` / `test` / `run-all` / `stop-all` / `health`) → common troubleshooting.
 
 ### 03_integration_acceptance_record.md
 
@@ -68,9 +69,10 @@ Organized as "acceptance environment → static checks → end-to-end test table
 
 | Document | Role | Core content |
 |---|---|---|
-| [system_architecture_design.md](./system_architecture_design.md) | Design baseline (longest) | Design goals and confirmed decisions, overall architecture, responsibility boundaries of the 11 services, multi-organization model, unified sign-in and permissions, process service center, business-domain design, inter-service interaction matrix, data consistency and governance red lines, technology stack selection, deployment plan, implementation plan, engineering directory structure |
+| [system_architecture_design.md](./system_architecture_design.md) | Design baseline (longest) | Design goals and confirmed decisions, overall architecture, responsibility boundaries of the 12 services, multi-organization model, unified sign-in and permissions, process service center, business-domain design, inter-service interaction matrix, data consistency and governance red lines, technology stack selection, deployment plan, implementation plan, engineering directory structure |
 | [development_phase_plan.md](./development_phase_plan.md) | Execution plan | Phase-division principles, four milestones, tasks and acceptance criteria per phase, task dependencies and parallelizable items, three items to finalize before starting; aligns with the implementation-plan chapter of the design document |
-| [naming_and_conventions.md](./naming_and_conventions.md) | Mandatory conventions | Division into 9 databases (one per service), Kafka Topic naming rules, MinIO Bucket and ClickHouse database/table naming, the list of files that must change together when conventions change, current implementation status |
+| [naming_and_conventions.md](./naming_and_conventions.md) | Mandatory conventions | Division into 10 databases (one per service), Kafka Topic naming rules, MinIO Bucket and ClickHouse database/table naming, the list of files that must change together when conventions change, current implementation status |
+| [04_ai_agent_design.md](./04_ai_agent_design.md) | Design proposal (V1, implemented) | Workflow AI nodes (`AI` node type, async event-driven execution, fail-open fallback), MCP tool gateway (PAT, shared tool registry, delegated identity, R1 write confirmation), `strata_ai` tables and `wf_ai_task`, security and governance, milestones and acceptance scenarios |
 
 > When adding to or adjusting any convention, besides changing code you must update `naming_and_conventions.md` and check the related files listed in its "change synchronization checklist".
 

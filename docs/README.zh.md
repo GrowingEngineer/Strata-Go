@@ -15,7 +15,7 @@ AIGC:
 
 本目录是 `strata` 项目的唯一文档入口。项目根目录：`/Users/chenghong/GolandProjects/strata`。
 
-平台面向集团级内部管理，覆盖身份权限、流程审批、基础数据、文件、通知、协同办公、财务、经营、指标分析、数据集成等领域，共 11 个可运行服务（端口 8080–8090，网关 8080），每个服务均提供 `GET /healthz` 健康检查。服务拓扑、接口规模与数据模型的权威口径见 [00_overview_and_architecture.zh.md](./00_overview_and_architecture.zh.md)。
+平台面向集团级内部管理，覆盖身份权限、流程审批、基础数据、文件、通知、协同办公、财务、经营、指标分析、数据集成等领域，共 12 个可运行服务（端口 8080–8091，网关 8080），每个服务均提供 `GET /healthz` 健康检查。服务拓扑、接口规模与数据模型的权威口径见 [00_overview_and_architecture.zh.md](./00_overview_and_architecture.zh.md)。
 
 ---
 
@@ -28,8 +28,9 @@ AIGC:
 | 主文档 | [02_deployment_and_startup.zh.md](./02_deployment_and_startup.zh.md) | 前置条件、`deploy/.env` 配置、中间件与服务启停、健康检查、Makefile 目标、故障排查 | 本地起环境、换机器部署、排查起不来 |
 | 主文档 | [03_integration_acceptance_record.zh.md](./03_integration_acceptance_record.zh.md) | 验收环境、静态检查、全链路实测表、分域验收摘要、安全与反例验证、修复与遗留项 | 确认"到底哪些跑通了"时读 |
 | 设计基线 | [system_architecture_design.zh.md](./system_architecture_design.zh.md) | 设计目标与已确认决策、总体架构、服务职责边界、多组织模型、统一登录与权限、流程中心、业务域设计、交互矩阵、数据一致性红线、技术栈、部署方案、实施计划 | 需要追溯"为什么这样设计"时读 |
+| 设计方案 | [04_ai_agent_design.zh.md](./04_ai_agent_design.zh.md) | 智能体能力 V1（已实施）：流程 AI 节点 + MCP 工具网关（共用工具注册表）、PAT 与委派身份、写操作待确认、数据模型影响、里程碑与验收 | 了解 AI 能力边界与安全约束；维护 AI 节点 / MCP 工具时 |
 | 计划 | [development_phase_plan.zh.md](./development_phase_plan.zh.md) | 四个里程碑、分阶段任务与验收标准、依赖与并行关系、开工前需定稿事项 | 排期、认领任务、判断某阶段是否完成 |
-| 口径 | [naming_and_conventions.zh.md](./naming_and_conventions.zh.md) | 库划分（一服务一库，共 9 库）、Kafka Topic 命名、MinIO 与 ClickHouse 命名、变更同步清单、当前落地状态 | 新增表 / Topic / Bucket 前必读，避免命名漂移 |
+| 口径 | [naming_and_conventions.zh.md](./naming_and_conventions.zh.md) | 库划分（一服务一库，共 10 库）、Kafka Topic 命名、MinIO 与 ClickHouse 命名、变更同步清单、当前落地状态 | 新增表 / Topic / Bucket 前必读，避免命名漂移 |
 | 批次交付 | [deliveries/](./deliveries) | 各批次真实交付与实测记录（见下文第四节） | 核对某批次的文件清单、接口、实测结果与遗留项 |
 | 静态原型 | [prototype/index.html](./prototype/index.html) | 免后端即可打开的 HTML 原型总入口 | 评审交互稿、对外演示 |
 
@@ -52,11 +53,11 @@ AIGC:
 
 ### 01_api_inventory.zh.md
 
-先给出汇总，再按服务分章：网关（8080）、身份权限（8081）、流程引擎（8082）、基础数据（8090）、文件（8085）、通知（8086）、协同办公（8083）、财务（8084）、经营（8087）、指标分析（8088）、数据集成（8089）。接口条目均带方法与路径，可直接用于联调与用例编写。
+先给出汇总，再按服务分章：网关（8080）、身份权限（8081）、流程引擎（8082）、基础数据（8090）、文件（8085）、通知（8086）、协同办公（8083）、财务（8084）、经营（8087）、指标分析（8088）、数据集成（8089）、AI 服务（8091）。接口条目均带方法与路径，可直接用于联调与用例编写。
 
 ### 02_deployment_and_startup.zh.md
 
-从零到可用的操作手册：前置条件 → `deploy/.env` 各项变量含义 → 启动 MySQL / Redis / Kafka / ClickHouse / MinIO → 启动 11 个服务 → 健康检查与停止 → Makefile 目标（`build` / `vet` / `fmt` / `fmt-check` / `test` / `run-all` / `stop-all` / `health`）→ 常见故障排查。
+从零到可用的操作手册：前置条件 → `deploy/.env` 各项变量含义 → 启动 MySQL / Redis / Kafka / ClickHouse / MinIO → 启动 12 个服务 → 健康检查与停止 → Makefile 目标（`build` / `vet` / `fmt` / `fmt-check` / `test` / `run-all` / `stop-all` / `health`）→ 常见故障排查。
 
 ### 03_integration_acceptance_record.zh.md
 
@@ -68,9 +69,10 @@ AIGC:
 
 | 文档 | 定位 | 核心内容 |
 |---|---|---|
-| [system_architecture_design.zh.md](./system_architecture_design.zh.md) | 设计基线（篇幅最长） | 设计目标与已确认决策、总体架构、11 个服务的职责边界、多组织模型、统一登录与权限、流程服务中心、各业务域设计、服务间交互矩阵、数据一致性与治理红线、技术栈选型、部署方案、实施计划、工程目录结构 |
+| [system_architecture_design.zh.md](./system_architecture_design.zh.md) | 设计基线（篇幅最长） | 设计目标与已确认决策、总体架构、12 个服务的职责边界、多组织模型、统一登录与权限、流程服务中心、各业务域设计、服务间交互矩阵、数据一致性与治理红线、技术栈选型、部署方案、实施计划、工程目录结构 |
 | [development_phase_plan.zh.md](./development_phase_plan.zh.md) | 执行计划 | 阶段划分原则、四个里程碑、各阶段任务与验收标准、任务依赖与可并行项、开工前需定稿的三件事，并与说明书实施计划章节相互对应 |
-| [naming_and_conventions.zh.md](./naming_and_conventions.zh.md) | 强制口径 | 一服务一库共 9 库的划分、Kafka Topic 命名规则、MinIO Bucket 与 ClickHouse 库表命名、改口径时必须同步修改的文件清单、当前落地状态 |
+| [naming_and_conventions.zh.md](./naming_and_conventions.zh.md) | 强制口径 | 一服务一库共 10 库的划分、Kafka Topic 命名规则、MinIO Bucket 与 ClickHouse 库表命名、改口径时必须同步修改的文件清单、当前落地状态 |
+| [04_ai_agent_design.zh.md](./04_ai_agent_design.zh.md) | 设计方案（V1，已实施） | 流程 AI 节点（`AI` 节点类型、异步事件驱动执行、失败放行兜底）、MCP 工具网关（PAT、共用工具注册表、委派身份、R1 写操作确认）、`strata_ai` 表与 `wf_ai_task`、安全治理、里程碑与验收场景 |
 
 > 口径类变更新增或调整时，除改代码外，必须同步更新 `naming_and_conventions.zh.md`，并按该文档的"变更同步清单"检查关联文件。
 

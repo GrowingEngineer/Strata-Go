@@ -40,6 +40,13 @@ func (r *Repo) GetUserByID(ctx context.Context, q dbx.Querier, tenantID, id int6
 	return scanUser(row)
 }
 
+// GetUserByIDGlobal 按主键全局查询用户（不限定租户，供内部 claims 接口使用；主键为全局唯一雪花 ID）。 | GetUserByIDGlobal queries a user globally by primary key (not limited to tenant, used by the internal claims endpoint; the primary key is a globally unique Snowflake ID).
+func (r *Repo) GetUserByIDGlobal(ctx context.Context, q dbx.Querier, id int64) (*model.User, error) {
+	row := r.pick(q).QueryRowContext(ctx,
+		"SELECT "+userColumns+" FROM iam_user WHERE id = ? AND deleted = 0", id)
+	return scanUser(row)
+}
+
 // ListUsers 分页查询用户，支持组织子树与关键字过滤。 | ListUsers paginates users, supporting organization subtree and keyword filtering.
 func (r *Repo) ListUsers(ctx context.Context, q dbx.Querier, filter UserFilter) ([]model.User, int64, error) {
 	where := []string{"u.tenant_id = ?", "u.deleted = 0"}

@@ -16,7 +16,9 @@ const (
 	NodeTypeCondition = "CONDITION"
 	NodeTypeParallel  = "PARALLEL"
 	NodeTypeService   = "SERVICE"
-	NodeTypeEnd       = "END"
+	// NodeTypeAI AI 节点：由 ai 服务异步调用大模型产出结构化结果，不自动通过。 | NodeTypeAI AI node: asynchronously invokes the LLM via the ai service to produce structured output and is not auto-passed.
+	NodeTypeAI  = "AI"
+	NodeTypeEnd = "END"
 )
 
 // 多人审批模式（wf_process_node.multi_mode）。 | Multi-person approval mode (wf_process_node.multi_mode).
@@ -66,6 +68,16 @@ const (
 	ActionTransfer = "TRANSFER"
 	ActionResubmit = "RESUBMIT"
 	ActionCC       = "CC"
+	// ActionAISuggest AI 节点建议/结果记录。 | ActionAISuggest AI node suggestion/result record.
+	ActionAISuggest = "AI_SUGGEST"
+)
+
+// AI 任务状态（wf_ai_task.status）。 | AI task status (wf_ai_task.status).
+const (
+	AITaskStatusPending  = "PENDING"
+	AITaskStatusDone     = "DONE"
+	AITaskStatusFailed   = "FAILED"
+	AITaskStatusCanceled = "CANCELED"
 )
 
 // 表单定义状态（wf_form_def.status）。 | Form definition status (wf_form_def.status).
@@ -83,6 +95,9 @@ var (
 	// TopicTaskCreated 待办任务创建事件 topic，每个审批人一条，用于站内消息提醒。 | TopicTaskCreated To-do task creation event topic, one for each approver, used for in-site message notifications.
 	TopicTaskCreated     = mqx.TopicFor("workflow.task.created.v1")
 	EventTypeTaskCreated = "workflow.task.created"
+	// TopicAIWorkflowRequest 工作流 AI 任务请求事件 topic，由 ai 服务消费。 | TopicAIWorkflowRequest Workflow AI task request event topic, consumed by the ai service.
+	TopicAIWorkflowRequest     = mqx.TopicFor("ai.workflow.request.v1")
+	EventTypeAIWorkflowRequest = "ai.workflow.request"
 )
 
 // ProcessDef 是流程定义。 | ProcessDef is the workflow definition.
@@ -120,6 +135,8 @@ type ProcessNode struct {
 	PositionX int `json:"position_x"`
 	// PositionY 画布纵坐标，用于可视化流程设计器还原节点位置。 | PositionY Canvas vertical coordinate, used to restore node positions in the visual process designer.
 	PositionY int `json:"position_y"`
+	// AIConfig 是 AI 节点配置（仅 node_type=AI 时非空）。 | AIConfig is the AI node configuration (non-empty only when node_type=AI).
+	AIConfig json.RawMessage `json:"ai_config,omitempty"`
 }
 
 // IsApproval 判断节点是否需要人工审批。 | IsApproval Determine whether the node requires manual approval.
@@ -238,6 +255,29 @@ type CcItem struct {
 	ProcKey    string  `json:"proc_key"`
 	BizTitle   *string `json:"biz_title"`
 	InstStatus string  `json:"inst_status"`
+}
+
+// AITask 是流程 AI 节点任务（wf_ai_task）。 | AITask is a workflow AI node task (wf_ai_task).
+type AITask struct {
+	ID       int64  `json:"id"`
+	TenantID int64  `json:"tenant_id"`
+	InstID   int64  `json:"inst_id"`
+	NodeKey  string `json:"node_key"`
+	NodeName string `json:"node_name,omitempty"`
+	// TaskType 是节点 ai_config.task_type，仅详情回填，不落库。 | TaskType is the node ai_config.task_type, filled on detail only, not stored.
+	TaskType         string          `json:"task_type,omitempty"`
+	Attempt          int             `json:"attempt"`
+	Status           string          `json:"status"`
+	FailOpen         bool            `json:"fail_open"`
+	TimeoutSeconds   int             `json:"timeout_seconds"`
+	Model            *string         `json:"model"`
+	PromptTokens     int             `json:"prompt_tokens"`
+	CompletionTokens int             `json:"completion_tokens"`
+	DurationMs       int             `json:"duration_ms"`
+	Result           json.RawMessage `json:"result,omitempty"`
+	ErrorMsg         string          `json:"error_msg,omitempty"`
+	CreateTime       time.Time       `json:"create_time"`
+	UpdateTime       time.Time       `json:"update_time"`
 }
 
 // DataScope 是跨库读取的 IAM 角色数据权限配置，供组织过滤条件解析使用。 | DataScope Configuration of IAM role data permissions for cross-database reading, used for parsing organizational filter conditions.

@@ -94,10 +94,11 @@ func run() error {
 	store := repo.New(database)
 	tree := orgtree.New(store, store)
 	svc, err := service.New(service.Options{
-		TenantCode:  config.StringEnv("IAM_TENANT_CODE", "strata"),
-		TokenIssuer: cfg.JWT.Issuer,
-		TokenSecret: cfg.JWT.Secret,
-		TokenTTL:    cfg.JWT.AccessTTL,
+		TenantCode:    config.StringEnv("IAM_TENANT_CODE", "strata"),
+		TokenIssuer:   cfg.JWT.Issuer,
+		TokenSecret:   cfg.JWT.Secret,
+		TokenTTL:      cfg.JWT.AccessTTL,
+		InternalToken: config.StringEnv("INTERNAL_API_TOKEN", ""),
 	}, store, tree, sess)
 	if err != nil {
 		return err

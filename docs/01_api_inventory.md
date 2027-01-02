@@ -2,7 +2,7 @@
 
 # Enterprise Integrated Strata · API Inventory
 
-> Automatically extracted from route registration statements (`HandleFunc`) in the source code: **174 routes** in total (excluding `/healthz` on each service).
+> Automatically extracted from route registration statements (`HandleFunc`) in the source code: **185 routes** in total (excluding `/healthz` on each service and `/internal/*` internal endpoints).
 > All business APIs share the prefix `/api/v1/<service>` and are reached through the gateway `http://127.0.0.1:8080`; calling service ports directly also works but requires carrying the JWT yourself.
 > Except for `/api/v1/iam/auth/login`, every endpoint requires `Authorization: Bearer <token>`.
 
@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | Gateway (gateway) | 8080 | 1 | `—` |
 | Identity & permissions (iam) | 8081 | 23 | `/api/v1/iam` |
-| Process engine (workflow) | 8082 | 21 | `/api/v1/workflow` |
+| Process engine (workflow) | 8082 | 22 | `/api/v1/workflow` |
 | Master data (basedata) | 8090 | 16 | `/api/v1/basedata` |
 | Files (file) | 8085 | 8 | `/api/v1/file` |
 | Notifications (notify) | 8086 | 9 | `/api/v1/notify` |
@@ -21,9 +21,10 @@
 | Operations (operation) | 8087 | 25 | `/api/v1/operation` |
 | Metric analytics (bi) | 8088 | 16 | `/api/v1/bi` |
 | Data integration (etl) | 8089 | 8 | `/api/v1/etl` |
-| **Total** | — | **174** | — |
+| AI service (ai) | 8091 | 10 | `/api/v1/ai` |
+| **Total** | — | **185** | — |
 
-Health checks: all 11 HTTP services expose `GET /healthz`; the gateway additionally exposes `GET /gateway/routes` (current routing table) and `GET /metrics`.
+Health checks: all 12 HTTP services expose `GET /healthz`; the gateway additionally exposes `GET /gateway/routes` (current routing table) and `GET /metrics`.
 
 ---
 
@@ -86,6 +87,7 @@ Health checks: all 11 HTTP services expose `GET /healthz`; the gateway additiona
 | POST | `/api/v1/workflow/tasks/{id}/approve` |
 | POST | `/api/v1/workflow/tasks/{id}/reject` |
 | POST | `/api/v1/workflow/tasks/{id}/transfer` |
+| POST | `/api/v1/workflow/ai-tasks/{id}/retry` |
 
 ## Master Data (basedata, port 8090)
 
@@ -255,3 +257,20 @@ Health checks: all 11 HTTP services expose `GET /healthz`; the gateway additiona
 | POST | `/api/v1/etl/jobs/{id}/run` |
 | GET | `/api/v1/etl/jobs/{id}/watermark` |
 | GET | `/api/v1/etl/summary` |
+
+## AI Service (ai, port 8091)
+
+| Method | Path |
+| --- | --- |
+| POST | `/api/v1/ai/mcp` |
+| GET | `/api/v1/ai/actions` |
+| GET | `/api/v1/ai/actions/{id}` |
+| POST | `/api/v1/ai/actions/{id}/confirm` |
+| POST | `/api/v1/ai/actions/{id}/reject` |
+| GET | `/api/v1/ai/pats` |
+| POST | `/api/v1/ai/pats` |
+| DELETE | `/api/v1/ai/pats/{id}` |
+| GET | `/api/v1/ai/tools` |
+| PUT | `/api/v1/ai/tools/{name}` |
+
+> Notes: `POST /api/v1/ai/mcp` accepts PATs (`plat_pat_*`) only; a JWT returns 401 `MCP_REQUIRES_PAT`. The other endpoints use JWT sessions (tool management is limited to `admin`/`super_admin`). Internal service endpoints are not listed above: `POST /internal/iam/claims` (iam), `POST /internal/workflow/ai-tasks/{id}/context` and `/result` (workflow); all require `X-Internal-Token`.
